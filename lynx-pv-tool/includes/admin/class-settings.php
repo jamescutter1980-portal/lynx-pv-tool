@@ -1,0 +1,290 @@
+<?php
+/**
+ * Settings screen. Capability lynx_pv_tool_manage.
+ *
+ * @package LynxPvTool
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+class Lynx_Pv_Tool_Settings {
+    public static function register() {
+        add_action('admin_init', array(self::class, 'register_setting'));
+        add_action('admin_menu', array(self::class, 'menu'));
+        add_action('admin_enqueue_scripts', array(self::class, 'assets'));
+        add_action('admin_notices', array(self::class, 'notices'));
+        add_action('admin_post_lynx_pv_tool_load_example_costs', array('Lynx_Pv_Tool_Economics', 'load_example'));
+        add_action('admin_post_lynx_pv_tool_clear_costs', array('Lynx_Pv_Tool_Economics', 'clear_costs'));
+    }
+
+    public static function register_setting() {
+        register_setting(
+            'lynx_pv_tool_settings_group',
+            'lynx_pv_tool_settings',
+            array(
+                'type' => 'array',
+                'sanitize_callback' => array('Lynx_Pv_Tool_Options', 'sanitize'),
+                'default' => Lynx_Pv_Tool_Options::defaults(),
+                'capability' => 'lynx_pv_tool_manage',
+            )
+        );
+    }
+
+    public static function menu() {
+        add_menu_page(
+            __('Lynx PV Tool', 'lynx-pv-tool'),
+            __('Lynx PV Tool', 'lynx-pv-tool'),
+            'lynx_pv_tool_manage',
+            'lynx-pv-tool',
+            array(self::class, 'render'),
+            'dashicons-admin-site-alt3',
+            58
+        );
+        add_submenu_page(
+            'lynx-pv-tool',
+            __('Settings', 'lynx-pv-tool'),
+            __('Settings', 'lynx-pv-tool'),
+            'lynx_pv_tool_manage',
+            'lynx-pv-tool',
+            array(self::class, 'render')
+        );
+    }
+
+    public static function assets($hook) {
+        if (strpos((string) $hook, 'lynx-pv-tool') === false) {
+            return;
+        }
+        wp_enqueue_style('lynx-pv-tool-admin', LYNX_PV_TOOL_URL . 'assets/admin.css', array(), LYNX_PV_TOOL_VERSION);
+    }
+
+    public static function notices() {
+        if (!current_user_can('lynx_pv_tool_manage')) {
+            return;
+        }
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        $on_tool = $screen && strpos((string) $screen->id, 'lynx-pv-tool') !== false;
+        $on_dashboard = $screen && $screen->id === 'dashboard';
+        if ($on_tool || !$on_dashboard) {
+            return;
+        }
+        $settings = Lynx_Pv_Tool_Options::get();
+        if (Lynx_Pv_Tool_Encryption::key_bytes() === null) {
+            echo '<div class="notice notice-error"><p>' . esc_html__('Lynx PV Tool cannot store leads until LYNX_PV_TOOL_LEAD_KEY is set in wp-config.php. Leads are not stored in plaintext.', 'lynx-pv-tool') . '</p></div>';
+        }
+        if (trim((string) $settings['notify_emails']) === '') {
+            echo '<div class="notice notice-warning"><p>' . esc_html__('Lynx PV Tool has no notification inbox. Leads can be stored, and no email will be sent.', 'lynx-pv-tool') . '</p></div>';
+        }
+        if ((string) $settings['retention_days'] === '') {
+            echo '<div class="notice notice-warning"><p>' . esc_html__('Lynx PV Tool retention is not set, so stored leads are not purged automatically. This is expected until a retention period is confirmed.', 'lynx-pv-tool') . '</p></div>';
+        }
+        if ((string) $settings['privacy_notice_version'] === '') {
+            echo '<div class="notice notice-info"><p>' . esc_html__('The privacy notice version is empty. Set it when the notice that covers this tool is approved.', 'lynx-pv-tool') . '</p></div>';
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     */
+    private static function render_status($settings) {
+        $items = array();
+        if (Lynx_Pv_Tool_Encryption::key_bytes() === null) {
+            $items[] = array('error', __('Lynx PV Tool cannot store leads until LYNX_PV_TOOL_LEAD_KEY is set in wp-config.php. Leads are not stored in plaintext.', 'lynx-pv-tool'));
+        }
+        if (trim((string) $settings['notify_emails']) === '') {
+            $items[] = array('warning', __('Lynx PV Tool has no notification inbox. Leads can be stored, and no email will be sent.', 'lynx-pv-tool'));
+        }
+        if ((string) $settings['retention_days'] === '') {
+            $items[] = array('warning', __('Lynx PV Tool retention is not set, so stored leads are not purged automatically. This is expected until a retention period is confirmed.', 'lynx-pv-tool'));
+        }
+        if ((string) $settings['privacy_notice_version'] === '') {
+            $items[] = array('info', __('The privacy notice version is empty. Set it when the notice that covers this tool is approved.', 'lynx-pv-tool'));
+        }
+        if ($items === array()) {
+            return;
+        }
+        echo '<div class="lynx-pv-tool-notices">';
+        foreach ($items as $item) {
+            if ($item[1] === '') {
+                continue;
+            }
+            echo '<div class="lynx-pv-tool-status lynx-pv-tool-status-' . esc_attr($item[0]) . '"><p>' . esc_html($item[1]) . '</p></div>';
+        }
+        echo '</div>';
+    }
+
+    public static function render() {
+        if (!current_user_can('lynx_pv_tool_manage')) {
+            wp_die(esc_html__('You do not have permission to manage this tool.', 'lynx-pv-tool'));
+        }
+        $tab = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : 'general';
+        $tabs = array(
+            'general' => __('General', 'lynx-pv-tool'),
+            'contact' => __('Contact handling', 'lynx-pv-tool'),
+            'costs' => __('Costs and payback', 'lynx-pv-tool'),
+            'assumptions' => __('Assumptions and flags', 'lynx-pv-tool'),
+            'privacy' => __('Privacy', 'lynx-pv-tool'),
+            'integrations' => __('Integrations', 'lynx-pv-tool'),
+        );
+        if (!isset($tabs[$tab])) {
+            $tab = 'general';
+        }
+        $settings = Lynx_Pv_Tool_Options::get();
+        $logos = Lynx_Pv_Tool_Public_Config::logos($settings);
+        echo '<div class="wrap lynx-pv-tool-admin">';
+        echo '<header class="lynx-pv-tool-admin-brand">';
+        echo '<img src="' . esc_url($logos['onDark']) . '" alt="' . esc_attr($logos['alt']) . '" width="240" />';
+        echo '<div>';
+        echo '<h1>' . esc_html__('Lynx PV Tool', 'lynx-pv-tool') . '</h1>';
+        echo '<p>' . esc_html__('Draft tool. Do not install it on the live site until Matt Shaw has approved the copy, the figures and the go-live.', 'lynx-pv-tool') . '</p>';
+        echo '</div></header>';
+        echo '<hr class="wp-header-end" />';
+        self::render_status($settings);
+        echo '<nav class="nav-tab-wrapper">';
+        foreach ($tabs as $id => $label) {
+            $url = admin_url('admin.php?page=lynx-pv-tool&tab=' . $id);
+            $class = $id === $tab ? 'nav-tab nav-tab-active' : 'nav-tab';
+            echo '<a class="' . esc_attr($class) . '" href="' . esc_url($url) . '">' . esc_html($label) . '</a>';
+        }
+        echo '</nav>';
+        if ($tab === 'assumptions') {
+            Lynx_Pv_Tool_Assumptions_Editor::render();
+            echo '</div>';
+            return;
+        }
+        if ($tab === 'costs') {
+            self::cost_banner($settings);
+        }
+        echo '<form method="post" action="options.php">';
+        settings_fields('lynx_pv_tool_settings_group');
+        echo '<table class="form-table" role="presentation">';
+        if ($tab === 'general') {
+            self::text_row('tool_title', __('Public tool title', 'lynx-pv-tool'), $settings, __('Leave blank to use the working name from the copy file.', 'lynx-pv-tool'));
+            self::text_row('consultation_url', __('Consultation page URL', 'lynx-pv-tool'), $settings, __('Optional. If empty, the tool confirms the request on the page and does not promise a response time.', 'lynx-pv-tool'));
+            self::text_row('privacy_notice_url', __('Privacy notice URL', 'lynx-pv-tool'), $settings, '');
+            self::text_row('privacy_notice_version', __('Privacy notice version', 'lynx-pv-tool'), $settings, __('Stored with each consent record. Leave empty until the notice is approved.', 'lynx-pv-tool'));
+            self::text_row('contact_path', __('Contact page path', 'lynx-pv-tool'), $settings, __('Relative path used when no public email is set.', 'lynx-pv-tool'));
+            echo '<tr><th scope="row"><label for="lynx-logo-descriptor">' . esc_html__('Logo descriptor', 'lynx-pv-tool') . '</label></th><td>';
+            echo '<select id="lynx-logo-descriptor" name="lynx_pv_tool_settings[logo_descriptor]">';
+            echo '<option value="title-case"' . selected($settings['logo_descriptor'] ?? 'title-case', 'title-case', false) . '>' . esc_html__('Title case: Sustainable / Solutions', 'lynx-pv-tool') . '</option>';
+            echo '<option value="lowercase"' . selected($settings['logo_descriptor'] ?? 'title-case', 'lowercase', false) . '>' . esc_html__('Lowercase descriptor (not supplied)', 'lynx-pv-tool') . '</option>';
+            echo '</select>';
+            echo '<p class="description">' . esc_html__('James Cutter supplied the title-case lockup for this draft. That is the default. The lowercase descriptor is not shipped, so the title-case files stay on screen until Matt Shaw confirms a change. Matt still signs the tool off before it goes live.', 'lynx-pv-tool') . '</p>';
+            echo '</td></tr>';
+        } elseif ($tab === 'costs') {
+            self::render_costs($settings);
+        } elseif ($tab === 'contact') {
+            self::text_row('notify_emails', __('Notification inbox', 'lynx-pv-tool'), $settings, __('Internal addresses, separated by commas. Leave empty to store leads without sending email. Do not guess a public address.', 'lynx-pv-tool'));
+            self::text_row('public_email', __('Public email', 'lynx-pv-tool'), $settings, __('Shown in the tool only when set. Leave empty to hide it.', 'lynx-pv-tool'));
+            self::text_row('public_phone', __('Public phone', 'lynx-pv-tool'), $settings, __('Shown in the tool only when set. Leave empty to hide it.', 'lynx-pv-tool'));
+            self::text_row('from_name', __('From name', 'lynx-pv-tool'), $settings, __('The from address is left to the site mail setup.', 'lynx-pv-tool'));
+        } elseif ($tab === 'privacy') {
+            self::text_row('retention_days', __('Retention period in days', 'lynx-pv-tool'), $settings, __('Leave empty to disable automatic deletion. The warning on this screen is expected until a period is confirmed.', 'lynx-pv-tool'));
+            self::checkbox_row('delete_data_on_uninstall', __('Delete all lead data on uninstall', 'lynx-pv-tool'), $settings, __('Off by default. If you tick this, deleting the plugin also deletes stored leads. Leave it unticked to keep leads when the plugin is removed.', 'lynx-pv-tool'));
+        } else {
+            self::checkbox_row('show_payback', __('Show payback from configured cost bands', 'lynx-pv-tool'), $settings, __('Off. Also stays hidden while cost bands are empty. A visitor can still enter their own cost figure.', 'lynx-pv-tool'));
+            self::checkbox_row('show_carbon', __('Show carbon figures', 'lynx-pv-tool'), $settings, __('Off. Hidden while the carbon factor is empty.', 'lynx-pv-tool'));
+            self::checkbox_row('pdf_requires_lead', __('Require the consultation form before the PDF', 'lynx-pv-tool'), $settings, __('On. Untick only if the report should download without contact details.', 'lynx-pv-tool'));
+            self::checkbox_row('output_jsonld', __('Output JSON-LD on the tool page', 'lynx-pv-tool'), $settings, __('Off. It does not describe the tool as free.', 'lynx-pv-tool'));
+            self::checkbox_row('include_agricultural', __('Include agricultural as a site type', 'lynx-pv-tool'), $settings, __('On until agricultural sites are confirmed or removed (PVF-Q1b).', 'lynx-pv-tool'));
+            echo '<tr><th scope="row"><label for="lynx-crm-mode">' . esc_html__('CRM mode', 'lynx-pv-tool') . '</label></th><td>';
+            echo '<select id="lynx-crm-mode" name="lynx_pv_tool_settings[crm_mode]">';
+            echo '<option value="email"' . selected($settings['crm_mode'], 'email', false) . '>' . esc_html__('Email only', 'lynx-pv-tool') . '</option>';
+            echo '<option value="webhook"' . selected($settings['crm_mode'], 'webhook', false) . '>' . esc_html__('Email plus signed webhook', 'lynx-pv-tool') . '</option>';
+            echo '</select>';
+            echo '<p class="description">' . esc_html__('HubSpot and solarVis are not connected. Choose one only after the destination is confirmed.', 'lynx-pv-tool') . '</p>';
+            echo '</td></tr>';
+            self::text_row('webhook_url', __('Webhook URL', 'lynx-pv-tool'), $settings, __('Used only when CRM mode is the signed webhook. This is not an NZC Solar address.', 'lynx-pv-tool'));
+            echo '<tr><th scope="row"><label for="lynx-webhook-secret">' . esc_html__('Webhook secret', 'lynx-pv-tool') . '</label></th><td>';
+            echo '<input id="lynx-webhook-secret" class="regular-text" type="password" name="lynx_pv_tool_webhook_secret_new" value="" autocomplete="new-password" />';
+            $secret_note = Lynx_Pv_Tool_Options::webhook_secret_is_set()
+                ? __('A secret is stored. Leave this blank to keep it. It is never shown again.', 'lynx-pv-tool')
+                : __('No secret is stored.', 'lynx-pv-tool');
+            echo '<p class="description">' . esc_html($secret_note) . '</p>';
+            echo '</td></tr>';
+            self::text_row('map_style_url', __('Public map style URL', 'lynx-pv-tool'), $settings, __('Leave empty until an imagery provider is confirmed. Do not paste a secret key. A public style URL is sent to the browser. Prefer LYNX_PV_TOOL_MAP_STYLE in wp-config.php when you have one.', 'lynx-pv-tool'));
+            echo '<tr><th scope="row">' . esc_html__('PVGIS cache', 'lynx-pv-tool') . '</th><td>';
+            $purge = wp_nonce_url(admin_url('admin-post.php?action=lynx_pv_tool_purge_cache'), 'lynx_pv_tool_purge_cache');
+            echo '<a class="button" href="' . esc_url($purge) . '">' . esc_html__('Purge PVGIS cache', 'lynx-pv-tool') . '</a>';
+            echo '</td></tr>';
+        }
+        echo '</table>';
+        submit_button(__('Save', 'lynx-pv-tool'));
+        echo '</form></div>';
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     */
+    private static function cost_banner($settings) {
+        $load = wp_nonce_url(admin_url('admin-post.php?action=lynx_pv_tool_load_example_costs'), 'lynx_pv_tool_load_example_costs');
+        $clear = wp_nonce_url(admin_url('admin-post.php?action=lynx_pv_tool_clear_costs'), 'lynx_pv_tool_clear_costs');
+        echo '<div class="lynx-pv-tool-status lynx-pv-tool-status-info"><p>' . esc_html__('Price fields ship empty. A blank field is not zero, and the report then says Lynx will confirm costs at consultation. Do not type a Lynx price until Matt Shaw has approved it.', 'lynx-pv-tool') . '</p></div>';
+        if (!empty($settings['costs_example']) || (isset($_GET['lynx_costs']) && $_GET['lynx_costs'] === 'example')) {
+            echo '<div class="lynx-pv-tool-status lynx-pv-tool-status-warning"><p>' . esc_html__('Example values are loaded. They are not Lynx-approved prices. The tool and the PDF say so.', 'lynx-pv-tool') . '</p></div>';
+        }
+        echo '<p><a class="button" href="' . esc_url($load) . '">' . esc_html__('Load example values (not Lynx-approved)', 'lynx-pv-tool') . '</a> ';
+        echo '<a class="button" href="' . esc_url($clear) . '">' . esc_html__('Clear cost figures', 'lynx-pv-tool') . '</a></p>';
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     */
+    private static function render_costs($settings) {
+        echo '<input type="hidden" name="lynx_pv_tool_settings[costs_example]" value="' . esc_attr(!empty($settings['costs_example']) ? '1' : '0') . '" />';
+        self::text_row('kwp_per_m2', __('Kilowatt-peak per square metre', 'lynx-pv-tool'), $settings, __('Leave empty. Used only to turn a roof or land area into a system size when the visitor does not type kilowatt-peak. Not a Lynx layout.', 'lynx-pv-tool'));
+        self::text_row('import_pence', __('Import price, pence per kWh', 'lynx-pv-tool'), $settings, __('Leave empty. The visitor can still type their own unit rate. An empty field is not 0 pence.', 'lynx-pv-tool'));
+        self::text_row('export_pence', __('Export price, pence per kWh', 'lynx-pv-tool'), $settings, __('Leave empty. Used when exported electricity has no rate from the visitor. An empty field is not 0 pence.', 'lynx-pv-tool'));
+        self::text_row('self_percent', __('Self-consumption, percent', 'lynx-pv-tool'), $settings, __('Leave empty. When set, this share of annual generation is valued at the import price and the rest at the export price. The visitor operating hours are used only when this is empty.', 'lynx-pv-tool'));
+        self::text_row('inflation_percent', __('Annual price change, percent', 'lynx-pv-tool'), $settings, __('Leave empty. It is not assumed to be zero. Year-1 figures do not use it. The 25-year total stays hidden until this is set.', 'lynx-pv-tool'));
+        self::text_row('om_per_kwp', __('Operation and maintenance, pounds per kWp per year', 'lynx-pv-tool'), $settings, __('Leave empty. The long-term total is net of this cost, so it stays hidden until a figure is set. It is not assumed to be zero.', 'lynx-pv-tool'));
+        self::text_row('degradation_percent', __('Panel degradation, percent per year', 'lynx-pv-tool'), $settings, __('Prefilled at 0.5. That is a common crystalline-silicon assumption, not a Lynx measurement of a named module. Year 1 is not degraded. Later years are.', 'lynx-pv-tool'));
+        self::text_row('analysis_years', __('Analysis period, years', 'lynx-pv-tool'), $settings, __('Prefilled at 25. That is a common analysis period, not a Lynx warranty.', 'lynx-pv-tool'));
+        $bands = array(
+            'under50' => __('Capex under 50 kWp, pounds per kWp', 'lynx-pv-tool'),
+            'to250' => __('Capex 50 to 250 kWp, pounds per kWp', 'lynx-pv-tool'),
+            'to1000' => __('Capex 250 to 1,000 kWp, pounds per kWp', 'lynx-pv-tool'),
+            'over1000' => __('Capex over 1,000 kWp, pounds per kWp', 'lynx-pv-tool'),
+        );
+        foreach ($bands as $id => $label) {
+            echo '<tr><th scope="row">' . esc_html($label) . '</th><td>';
+            echo '<label for="lynx-pv-tool-capex-' . esc_attr($id) . '-low">' . esc_html__('Low', 'lynx-pv-tool') . '</label> ';
+            echo '<input class="small-text" type="text" id="lynx-pv-tool-capex-' . esc_attr($id) . '-low" name="lynx_pv_tool_settings[capex_' . esc_attr($id) . '_low]" value="' . esc_attr((string) ($settings['capex_' . $id . '_low'] ?? '')) . '" /> ';
+            echo '<label for="lynx-pv-tool-capex-' . esc_attr($id) . '-high">' . esc_html__('High', 'lynx-pv-tool') . '</label> ';
+            echo '<input class="small-text" type="text" id="lynx-pv-tool-capex-' . esc_attr($id) . '-high" name="lynx_pv_tool_settings[capex_' . esc_attr($id) . '_high]" value="' . esc_attr((string) ($settings['capex_' . $id . '_high'] ?? '')) . '" />';
+            echo '<p class="description">' . esc_html__('Leave both empty. This is not a Lynx price. The report shows a range only after a low or a high figure is saved.', 'lynx-pv-tool') . '</p>';
+            echo '</td></tr>';
+        }
+        self::text_row('carbon_kg_per_kwh', __('Grid electricity factor, kg CO2e per kWh', 'lynx-pv-tool'), $settings, __('Leave empty. Use the DESNZ greenhouse gas conversion factor for UK electricity generated, and name the publication year beside it. The report hides carbon until this is set.', 'lynx-pv-tool'));
+        self::text_row('carbon_year', __('Factor publication year', 'lynx-pv-tool'), $settings, __('For example, 2025. Shown next to the factor in the PDF.', 'lynx-pv-tool'));
+        self::text_row('carbon_source', __('Factor source', 'lynx-pv-tool'), $settings, __('Name the publication. The 2025 DESNZ set was published on 10 June 2025 and uses 2023 grid data: UK electricity generated, 0.177 kg CO2e per kWh.', 'lynx-pv-tool'));
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     */
+    private static function text_row($key, $label, $settings, $help) {
+        $id = 'lynx-pv-tool-' . $key;
+        echo '<tr><th scope="row"><label for="' . esc_attr($id) . '">' . esc_html($label) . '</label></th><td>';
+        echo '<input class="regular-text" type="text" id="' . esc_attr($id) . '" name="lynx_pv_tool_settings[' . esc_attr($key) . ']" value="' . esc_attr((string) ($settings[$key] ?? '')) . '" />';
+        if ($help !== '') {
+            echo '<p class="description">' . esc_html($help) . '</p>';
+        }
+        echo '</td></tr>';
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     */
+    private static function checkbox_row($key, $label, $settings, $help) {
+        echo '<tr><th scope="row">' . esc_html($label) . '</th><td>';
+        echo '<input type="hidden" name="lynx_pv_tool_settings[' . esc_attr($key) . ']" value="0" />';
+        echo '<label><input type="checkbox" name="lynx_pv_tool_settings[' . esc_attr($key) . ']" value="1"' . checked(!empty($settings[$key]), true, false) . ' /> ';
+        echo esc_html($label) . '</label>';
+        if ($help !== '') {
+            echo '<p class="description">' . esc_html($help) . '</p>';
+        }
+        echo '</td></tr>';
+    }
+}

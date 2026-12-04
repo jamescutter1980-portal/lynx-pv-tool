@@ -1,0 +1,935 @@
+import type { ComponentChildren } from 'preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { assumptionLines, numberFrom, kwpForDemand, type AssumptionsFile, type AssumptionLine } from '../../core/src/index';
+import { ApiError, apiFetch, readError, type PublicConfig } from './api';
+import { CashflowChart, ChartBlock, MonthlyChart, type ChartRow } from './charts';
+import { formatNumber, reportFileName, ukLongDate } from './format';
+import { costLines, economicsFrom, quoteCosts } from './money';
+import { list, text, type CopyTree } from './i18n';
+import type { MapHandle } from './map/createMap';
+import { annualLoad, buildAssessment, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
+import { emptyPlane, initialState, loadDraft, saveDraft, type PlaneDraft, type ToolState } from './state';
+
+const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+
+function BrandLogo({ config, tone }: { config: PublicConfig; tone: 'on-light' | 'on-dark' }) {
+  const src = tone === 'on-dark' ? config.logos?.onDark : config.logos?.onLight;
+  const alt = config.logos?.alt || text(config.copy, 'brand.logoAlt') || text(config.copy, 'brandName');
+  if (!src) {
+    return <p className="lss-pvf-wordmark">{text(config.copy, 'brandName')}</p>;
+  }
+  return <img className={`lss-pvf-logo lss-pvf-logo-${tone}`} src={src} alt={alt} />;
+}
+
+function Field({
+  id,
+  label,
+  help,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  help?: string;
+  error?: string;
+  children: ComponentChildren;
+}) {
+  const described = [help ? `${id}-help` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ');
+  return (
+    <div className="lss-pvf-field">
+      <label for={id}>{label}</label>
+      {children}
+      {help ? <p id={`${id}-help`} className="lss-pvf-help">{help}</p> : null}
+      {error ? <p id={`${id}-error`} className="lss-pvf-error">{error}</p> : null}
+      <span hidden>{described}</span>
+    </div>
+  );
+}
+
+function Source({ label, detail }: { label: string; detail: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useMemo(() => `src-${label.replace(/\s+/g, '-').toLowerCase()}`, [label]);
+  return (
+    <span className="lss-pvf-source">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        i<span className="lss-pvf-sr">{label}</span>
+      </button>
+      {open ? <span id={id} role="note">{detail}</span> : null}
+    </span>
+  );
+}
+
+export function App({ config, hero, title }: { config: PublicConfig; hero: boolean; title: string }) {
+  const copy = config.copy;
+  const assumptions = config.assumptions as AssumptionsFile;
+  const [state, setState] = useState<ToolState>(() => loadDraft() ?? initialState());
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState('');
+  const [yieldRows, setYieldRows] = useState<Array<Record<string, unknown> | null>>([]);
+  const [yieldStatus, setYieldStatus] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  const [yieldError, setYieldError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [live, setLive] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const mapRef = useRef<MapHandle | null>(null);
+  const mapNode = useRef<HTMLDivElement>(null);
+  const heading = title || config.toolTitle || text(copy, 'toolName');
+
+  useEffect(() => {
+    setState((current) => ({
+      ...current,
+      lossPercent: current.lossPercent || String(numberFrom(assumptions, 'pvgis.lossPercent') ?? ''),
+      kMatch: current.kMatch || String(numberFrom(assumptions, 'match.kDefault') ?? ''),
+    }));
+  }, [assumptions]);
+
+  useEffect(() => {
+    saveDraft(state);
+  }, [state]);
+
+  useEffect(() => {
+    if (state.step === 6 && state.lead.renderedAt === 0) {
+      setState((current) => ({ ...current, lead: { ...current.lead, renderedAt: Date.now() } }));
+    }
+  }, [state.step, state.lead.renderedAt]);
+
+  const economics = economicsFrom(config);
+  const prepared = useMemo(() => preparePlanes(state, assumptions, economics.kwpPerM2), [state, assumptions, economics.kwpPerM2]);
+  const blocked = shadeBlocks(state, assumptions);
+  const signature = JSON.stringify({
+    lat: state.lat,
+    lon: state.lon,
+    planes: state.planes,
+    loss: state.lossPercent,
+    userKwp: state.userKwp,
+    sizing: state.sizing,
+    kMatch: state.kMatch,
+    annualKwh: state.annualKwh,
+    annualSpend: state.annualSpend,
+    importRate: state.importRate,
+    usePence: state.usePence,
+    retry,
+  });
+
+  useEffect(() => {
+    const queries = prepared.map((plane) => plane.query);
+    if (blocked || queries.some((query) => query === null)) {
+      setYieldRows(prepared.map(() => null));
+      setYieldStatus('idle');
+      if (!blocked) {
+        setYieldError('');
+      }
+      return;
+    }
+    const ready = queries as YieldQuery[];
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setYieldStatus('loading');
+      postYield(config, copy, ready, state, prepared.every((plane) => plane.referenceOnly))
+        .then((rows) => {
+          if (cancelled) return;
+          setYieldRows(rows);
+          setYieldStatus('ok');
+          setYieldError('');
+          setLive(text(copy, 'live.updated'));
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return;
+          setYieldRows(prepared.map(() => null));
+          setYieldStatus('error');
+          setYieldError(error instanceof Error ? error.message : text(copy, 'errors.pvgis'));
+        });
+    }, 400);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [signature, blocked]);
+
+  useEffect(() => {
+    if (state.step !== 1 || state.lat === null || state.lon === null || !mapNode.current) {
+      return;
+    }
+    let gone = false;
+    const node = mapNode.current;
+    const lat = state.lat;
+    const lon = state.lon;
+    const vertices = state.planes[0]?.vertices ?? [];
+    import('./map/createMap').then(({ mountMap }) => {
+      if (gone) return;
+      return mountMap(node, {
+        lat,
+        lon,
+        styleUrl: config.mapStyleUrl || '',
+        vertices,
+        onClick: (clickLon, clickLat) => {
+          setState((current) => {
+            const planes = current.planes.map((plane, index) => {
+              if (index !== 0 || plane.mode !== 'draw') return plane;
+              return { ...plane, vertices: [...plane.vertices, [clickLon, clickLat] as [number, number]] };
+            });
+            return { ...current, planes };
+          });
+        },
+      }).then((handle) => {
+        if (gone) {
+          handle.remove();
+          return;
+        }
+        mapRef.current = handle;
+      });
+    });
+    return () => {
+      gone = true;
+      mapRef.current?.remove();
+      mapRef.current = null;
+    };
+  }, [state.step, state.postcode, config.mapStyleUrl]);
+
+  useEffect(() => {
+    mapRef.current?.setVertices(state.planes[0]?.vertices ?? []);
+    if (state.lat !== null && state.lon !== null) {
+      mapRef.current?.setPin(state.lat, state.lon);
+    }
+  }, [state.planes, state.lat, state.lon]);
+
+  const view = useMemo(
+    () => buildAssessment(state, assumptions, yieldRows, config.flags, economics.kwpPerM2),
+    [state, assumptions, yieldRows, config.flags, economics.kwpPerM2],
+  );
+  const money = useMemo(
+    () => quoteCosts(config, state, view.annualKwh, view.kwp, view.balance?.selfConsumedKwh ?? null, view.balance?.exportedKwh ?? null),
+    [config, state, view.annualKwh, view.kwp, view.balance],
+  );
+  const lines = costLines(copy, economics, money, state);
+  const load = annualLoad(state);
+
+  function patch(partial: Partial<ToolState>) {
+    setState((current) => ({ ...current, ...partial }));
+  }
+
+  function patchPlane(index: number, partial: Partial<PlaneDraft>) {
+    setState((current) => ({
+      ...current,
+      planes: current.planes.map((plane, planeIndex) => (planeIndex === index ? { ...plane, ...partial } : plane)),
+    }));
+  }
+
+  function validate(step: number): Record<string, string> {
+    const next: Record<string, string> = {};
+    if (step === 1) {
+      if (!state.postcode.trim() || state.lat === null) next.postcode = text(copy, 'errors.postcode');
+      if (!state.pinConfirmed) next.pin = text(copy, 'errors.pin');
+      if (!state.siteType) next.siteType = text(copy, 'errors.siteType');
+    }
+    if (step === 2) {
+      state.planes.forEach((plane, index) => {
+        const area = plane.mode === 'type' ? Number(plane.typedArea) : prepared[index]?.area;
+        const min = numberFrom(assumptions, 'geometry.areaMinM2') ?? 0;
+        const max = numberFrom(assumptions, 'geometry.areaMaxM2') ?? Number.POSITIVE_INFINITY;
+        if (area === null || !Number.isFinite(area) || area < min || area > max) next[`area-${index}`] = text(copy, 'errors.area');
+        if (!plane.mount) next[`mount-${index}`] = text(copy, 'errors.mount');
+        const pitch = Number(plane.pitch);
+        const pitchMax = numberFrom(assumptions, 'geometry.pitchMaxDeg') ?? 70;
+        if (plane.pitch.trim() === '' || pitch < 0 || pitch > pitchMax) next[`pitch-${index}`] = text(copy, 'errors.pitch');
+        const orientation = Number(plane.orientation);
+        if (plane.orientation.trim() === '' || orientation < 0 || orientation > 359) next[`orientation-${index}`] = text(copy, 'errors.orientation');
+      });
+    }
+    if (step === 3) {
+      if (load.kwh === null) next.kwh = text(copy, 'errors.kwh');
+      const rate = rateInPounds(state.importRate, state.usePence);
+      const maxRate = numberFrom(assumptions, 'energy.importRateMax') ?? 2;
+      if (rate === null || rate <= 0 || rate > maxRate) next.import = text(copy, 'errors.import');
+      const days = Number(state.daysPerWeek);
+      if (state.daysPerWeek.trim() === '' || days < 1 || days > 7) next.days = text(copy, 'errors.days');
+      const start = Number(state.hourStart);
+      const end = Number(state.hourEnd);
+      if (state.hourStart.trim() === '' || state.hourEnd.trim() === '' || start === end || start < 0 || end > 24) next.hours = text(copy, 'errors.hours');
+      const weekend = Number(state.weekendUsePercent);
+      if (state.weekendUsePercent.trim() === '' || weekend < 0 || weekend > 100) next.weekend = text(copy, 'errors.weekend');
+    }
+    if (step === 4 && !state.ppaNeeded) next.ppa = text(copy, 'errors.ppa');
+    return next;
+  }
+
+  function go(nextStep: number) {
+    if (nextStep > state.step) {
+      const found = validate(state.step);
+      setErrors(found);
+      if (Object.keys(found).length) return;
+    }
+    patch({ step: nextStep });
+    setNotice('');
+  }
+
+  async function findPostcode() {
+    setNotice('');
+    const response = await apiFetch(config, `geocode?postcode=${encodeURIComponent(state.postcode.trim())}`);
+    if (!response.ok) {
+      setErrors({ postcode: await readError(response, text(copy, 'errors.postcodeMissing')) });
+      return;
+    }
+    const body = (await response.json()) as { lat: number; lon: number; country: string; adminDistrict: string; postcode: string };
+    patch({
+      lat: body.lat,
+      lon: body.lon,
+      country: body.country,
+      adminDistrict: body.adminDistrict,
+      postcode: body.postcode || state.postcode,
+      pinConfirmed: false,
+    });
+    setErrors({});
+  }
+
+  async function submitLead() {
+    const found: Record<string, string> = {};
+    if (!state.lead.name.trim()) found.name = text(copy, 'errors.name');
+    if (!state.lead.organisation.trim()) found.organisation = text(copy, 'errors.organisation');
+    if (!state.lead.role) found.role = text(copy, 'errors.role');
+    if (!state.lead.email.includes('@')) found.email = text(copy, 'errors.email');
+    if (!state.lead.interests.length) found.interests = text(copy, 'errors.interests');
+    setErrors(found);
+    if (Object.keys(found).length) return;
+    setSubmitting(true);
+    const response = await apiFetch(config, 'lead', {
+      method: 'POST',
+      body: JSON.stringify({
+        honeypot: state.lead.honeypot,
+        formRenderedAt: state.lead.renderedAt,
+        contact: {
+          name: state.lead.name,
+          organisation: state.lead.organisation,
+          role: state.lead.role,
+          email: state.lead.email,
+          phone: state.lead.phone,
+        },
+        interests: state.lead.interests,
+        timescale: state.lead.timescale,
+        message: state.lead.message,
+        marketingOptIn: state.lead.marketing,
+        nzcReferralOptIn: state.ppaNeeded === 'yes' && state.lead.nzc,
+        ppaOrBillingNeeded: state.ppaNeeded === 'yes',
+        wording: config.wordingHashes,
+        site: {
+          name: state.siteName,
+          postcode: state.postcode,
+          lat: state.lat,
+          lon: state.lon,
+          country: state.country,
+          siteType: state.siteType,
+        },
+        design: { kwpTotal: view.kwp, loss: state.lossPercent, planes: prepared.map((plane) => ({ area: plane.area, kwp: plane.kwp, modules: plane.moduleCount, mount: plane.draft.mount })) },
+        energy: { annualKwh: load.kwh, source: load.source, importRate: rateInPounds(state.importRate, state.usePence), exportRate: state.exportRate },
+        results: { eYear: view.annualKwh, specificYield: view.specificYield, saving1: view.year1Benefit, payback: view.paybackYears },
+        assumptionsVersion: assumptions.version,
+      }),
+    });
+    setSubmitting(false);
+    if (!response.ok) {
+      setNotice(await readError(response, text(copy, 'errors.lead')));
+      return;
+    }
+    const body = (await response.json()) as { ref: string };
+    patch({ ref: body.ref });
+    setNotice(text(copy, 'report.success'));
+  }
+
+  async function downloadPdf() {
+    if (config.flags.pdfRequiresLead && !state.ref) {
+      setNotice(text(copy, 'report.locked'));
+      return;
+    }
+    const { buildPdf } = await import('./pdf/buildPdf');
+    const [regular, semibold, bold, logoOnDark, logoOnLight] = await Promise.all([
+      fetch(config.fonts.regular).then((response) => response.arrayBuffer()),
+      fetch(config.fonts.semibold).then((response) => response.arrayBuffer()),
+      fetch(config.fonts.bold).then((response) => response.arrayBuffer()),
+      config.logos?.onDark ? fetch(config.logos.onDark).then((response) => response.arrayBuffer()) : Promise.resolve(undefined),
+      config.logos?.onLight ? fetch(config.logos.onLight).then((response) => response.arrayBuffer()) : Promise.resolve(undefined),
+    ]);
+    const contactLines = [
+      ...(config.contact.email ? [config.contact.email] : []),
+      ...(config.contact.phone ? [config.contact.phone] : []),
+    ];
+    const plane = state.planes[0];
+    const bytes = await buildPdf({
+      title: text(copy, 'costs.pdfTitle'),
+      preparedLabel: text(copy, 'costs.preparedFor'),
+      preparedFor: state.siteName || text(copy, 'tbc.consultation'),
+      siteLine: [state.siteName, state.postcode, state.country].filter(Boolean).join(', ') || state.postcode || text(copy, 'tbc.consultation'),
+      dateLine: ukLongDate(),
+      indicative: text(copy, 'costs.indicative'),
+      example: economics.example,
+      exampleBadge: text(copy, 'costs.exampleBadge'),
+      glanceTitle: text(copy, 'costs.glance'),
+      glance: [
+        { label: text(copy, 'site.postcode'), value: state.postcode || text(copy, 'tbc.consultation') },
+        { label: text(copy, 'plane.orientation'), value: plane?.orientation ? `${plane.orientation}°` : text(copy, 'tbc.consultation') },
+        { label: text(copy, 'plane.pitch'), value: plane?.pitch ? `${plane.pitch}°` : text(copy, 'tbc.consultation') },
+        { label: text(copy, 'plane.mount'), value: plane?.mount ? text(copy, `mounts.${plane.mount}`) : text(copy, 'tbc.consultation') },
+        { label: text(copy, 'results.size'), value: view.kwp === null ? text(copy, 'tbc.consultation') : `${formatNumber(view.kwp, 1)} kWp` },
+      ],
+      kpis: [
+        { label: text(copy, 'results.size'), value: view.kwp === null ? null : `${formatNumber(view.kwp, 1)} kWp`, hint: text(copy, 'tbc.consultation'), icon: 'sun' },
+        { label: text(copy, 'results.generation'), value: view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} kWh`, hint: text(copy, 'results.generationUnknown'), icon: 'bolt' },
+        { label: text(copy, 'costs.year1'), value: lines.year1, hint: text(copy, 'costs.empty'), icon: 'pound' },
+        { label: text(copy, 'costs.payback'), value: lines.payback, hint: text(copy, 'costs.empty'), icon: 'leaf' },
+      ],
+      energyTitle: text(copy, 'costs.energyTitle'),
+      monthlyTitle: text(copy, 'costs.chartMonthly'),
+      monthly: view.monthlyKwh,
+      months: list(copy, 'costs.months'),
+      monthlyMissing: text(copy, 'results.generationUnknown'),
+      specificLabel: text(copy, 'costs.specific'),
+      specificValue: view.specificYield === null ? text(copy, 'tbc.consultation') : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}`,
+      generationLabel: text(copy, 'results.generation'),
+      generationValue: view.annualKwh === null ? text(copy, 'results.generationUnknown') : `${formatNumber(view.annualKwh)} kWh`,
+      assumptions: assumptionSentences(assumptions, copy),
+      costsTitle: text(copy, 'costs.title'),
+      costsEmpty: text(copy, 'costs.empty'),
+      costs: lines.capex || lines.year1 || lines.payback || lines.cumulative ? [
+        { label: text(copy, 'costs.capex'), value: lines.capex ?? text(copy, 'costs.empty'), icon: 'pound' as const },
+        { label: text(copy, 'costs.year1'), value: lines.year1 ?? text(copy, 'costs.empty'), icon: 'bolt' as const },
+        { label: text(copy, 'costs.payback'), value: lines.payback ?? text(copy, 'costs.empty'), icon: 'sun' as const },
+        { label: text(copy, 'costs.cumulativeShort'), value: lines.cumulative ?? text(copy, 'costs.empty'), icon: 'leaf' as const },
+      ] : [],
+      cashflow: lines.capex || lines.cumulative ? money.cashflow : null,
+      breakevenYear: money.breakevenYear,
+      breakevenMark: money.breakevenYear === null ? '' : text(copy, 'costs.breakevenMark', { year: money.breakevenYear }),
+      cashTitle: text(copy, 'costs.chartCash'),
+      cashHelp: text(copy, 'costs.chartCashHelp'),
+      tariff: lines.tariff,
+      environmentTitle: text(copy, 'costs.environmentTitle'),
+      carbonLines: [
+        ...(lines.carbonAnnual ? [{ label: text(copy, 'costs.carbonAnnual'), value: lines.carbonAnnual }] : []),
+        ...(lines.carbonLife ? [{ label: text(copy, 'costs.carbonLife'), value: lines.carbonLife }] : []),
+      ],
+      carbonSource: economics.carbonSource || economics.carbonYear,
+      carbonHidden: text(copy, 'costs.carbonHidden'),
+      nextTitle: text(copy, 'costs.nextTitle'),
+      nextSteps: list(copy, 'costs.nextSteps'),
+      contactTitle: text(copy, 'costs.contactTitle'),
+      contactLines: contactLines.length ? contactLines : [text(copy, 'costs.contactEmpty')],
+      disclaimer: text(copy, 'disclaimer.full'),
+      footer: text(copy, 'costs.footer'),
+      fonts: { regular, semibold, bold },
+      logoOnDark,
+      logoOnLight,
+    });
+    const blob = new Blob([Uint8Array.from(bytes)], { type: 'application/pdf' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = reportFileName(state.postcode);
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  const siteTypes = Object.entries({
+    warehouse: text(copy, 'siteTypes.warehouse'),
+    industrial: text(copy, 'siteTypes.industrial'),
+    office: text(copy, 'siteTypes.office'),
+    retail: text(copy, 'siteTypes.retail'),
+    education: text(copy, 'siteTypes.education'),
+    healthcare: text(copy, 'siteTypes.healthcare'),
+    leisure: text(copy, 'siteTypes.leisure'),
+    ...(config.flags.includeAgricultural ? { agricultural: text(copy, 'siteTypes.agricultural') } : {}),
+    other: text(copy, 'siteTypes.other'),
+  });
+
+  return (
+    <div lang="en-GB">
+      <p className="lss-pvf-live" aria-live="polite">{live}</p>
+      <header className="lss-pvf-hero">
+        <BrandLogo config={config} tone="on-dark" />
+        <h1>{heading}</h1>
+        {hero ? <p>{text(copy, 'hero.intro')}</p> : null}
+      </header>
+      <nav aria-label={text(copy, 'stepper.label')}>
+        <ol className="lss-pvf-stepper">
+          {[0, 1, 2, 3, 4, 5, 6].map((step) => (
+            <li key={step}>
+              <button type="button" aria-current={state.step === step ? 'step' : undefined} onClick={() => go(step)}>
+                {text(copy, `stepper.names.${step}`)}
+                {step < state.step ? <span className="lss-pvf-sr"> {text(copy, 'stepper.completed')}</span> : null}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+      <p>{state.step === 0 ? text(copy, 'stepper.introduction') : text(copy, 'stepper.stepOf', { step: state.step })}</p>
+      <div className="lss-pvf-layout">
+        <div className="lss-pvf-card">
+          {state.step === 0 ? (
+            <section>
+              <p>{text(copy, 'intro.commercial')}</p>
+              <p>{text(copy, 'intro.purpose')}</p>
+              <p>{text(copy, 'disclaimer.short')}</p>
+              <p>{text(copy, 'intro.units')}</p>
+              <h2>{text(copy, 'intro.needTitle')}</h2>
+              <ul>
+                <li>{text(copy, 'intro.needPostcode')}</li>
+                <li>{text(copy, 'intro.needEnergy')}</li>
+                <li>{text(copy, 'intro.needTariff')}</li>
+              </ul>
+            </section>
+          ) : null}
+          {state.step === 1 ? (
+            <section>
+              <Field id="postcode" label={text(copy, 'site.postcode')} help={text(copy, 'site.postcodeHelp')} error={errors.postcode}>
+                <input id="postcode" autocomplete="postal-code" aria-invalid={errors.postcode ? 'true' : 'false'} aria-describedby="postcode-help" value={state.postcode} onInput={(event) => patch({ postcode: event.currentTarget.value })} />
+              </Field>
+              <Field id="building" label={text(copy, 'site.building')} help={text(copy, 'site.buildingHelp')}>
+                <input id="building" maxLength={100} value={state.siteName} onInput={(event) => patch({ siteName: event.currentTarget.value })} />
+              </Field>
+              <button className="lss-pvf-btn lss-pvf-btn-secondary" type="button" onClick={findPostcode}>{text(copy, 'site.find')}</button>
+              {state.country ? (
+                <p>{text(copy, 'site.country')}: {state.country}. {text(copy, 'site.district')}: {state.adminDistrict}.</p>
+              ) : null}
+              {state.lat !== null ? (
+                <>
+                  <p>{text(copy, 'site.mapNote')}</p>
+                  <div className="lss-pvf-map" ref={mapNode} role="application" aria-label={text(copy, 'site.mapTitle')} />
+                  <div className="lss-pvf-inline" aria-label={text(copy, 'site.mapPan')}>
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => mapRef.current?.pan(0, -80)}>{text(copy, 'site.north')}</button>
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => mapRef.current?.pan(0, 80)}>{text(copy, 'site.south')}</button>
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => mapRef.current?.pan(-80, 0)}>{text(copy, 'site.west')}</button>
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => mapRef.current?.pan(80, 0)}>{text(copy, 'site.east')}</button>
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => mapRef.current?.zoom(1)}>{text(copy, 'site.zoomIn')}</button>
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => mapRef.current?.zoom(-1)}>{text(copy, 'site.zoomOut')}</button>
+                  </div>
+                  <fieldset>
+                    <legend>{text(copy, 'site.nudgeLegend')}</legend>
+                    <div className="lss-pvf-inline">
+                      <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => nudge(patch, state, 0.0001, 0)}>{text(copy, 'site.north')}</button>
+                      <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => nudge(patch, state, -0.0001, 0)}>{text(copy, 'site.south')}</button>
+                      <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => nudge(patch, state, 0, 0.0001)}>{text(copy, 'site.east')}</button>
+                      <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => nudge(patch, state, 0, -0.0001)}>{text(copy, 'site.west')}</button>
+                    </div>
+                  </fieldset>
+                  <label><input type="checkbox" checked={state.pinConfirmed} onChange={(event) => patch({ pinConfirmed: event.currentTarget.checked })} /> {text(copy, 'site.confirm')}</label>
+                  {errors.pin ? <p className="lss-pvf-error">{errors.pin}</p> : null}
+                </>
+              ) : null}
+              <Field id="site-type" label={text(copy, 'site.type')} error={errors.siteType}>
+                <select id="site-type" value={state.siteType} onChange={(event) => patch({ siteType: event.currentTarget.value })}>
+                  <option value="">{text(copy, 'site.typePlaceholder')}</option>
+                  {siteTypes.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </Field>
+            </section>
+          ) : null}
+          {state.step === 2 ? (
+            <section>
+              {state.planes.map((plane, index) => (
+                <fieldset key={plane.id}>
+                  <legend>{text(copy, 'plane.title', { index: index + 1 })}</legend>
+                  <div className="lss-pvf-inline">
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => patchPlane(index, { mode: 'type' })}>{text(copy, 'plane.modeType')}</button>
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => patchPlane(index, { mode: 'draw' })}>{text(copy, 'plane.modeDraw')}</button>
+                  </div>
+                  {plane.mode === 'type' ? (
+                    <Field id={`area-${index}`} label={text(copy, 'plane.area')} help={text(copy, 'plane.areaHelp')} error={errors[`area-${index}`]}>
+                      <input id={`area-${index}`} inputMode="decimal" value={plane.typedArea} onInput={(event) => patchPlane(index, { typedArea: event.currentTarget.value })} />
+                    </Field>
+                  ) : (
+                    <p>{text(copy, 'plane.drawHelp')} {prepared[index]?.area ? `${text(copy, 'plane.plan')}: ${formatNumber(prepared[index].area ?? 0)} ${text(copy, 'units.m2')}.` : ''}</p>
+                  )}
+                  <Field id={`mount-${index}`} label={text(copy, 'plane.mount')} error={errors[`mount-${index}`]}>
+                    <select id={`mount-${index}`} value={plane.mount} onChange={(event) => patchPlane(index, { mount: event.currentTarget.value })}>
+                      <option value="">{text(copy, 'site.typePlaceholder')}</option>
+                      {Object.entries({
+                        pitched_tile: text(copy, 'mounts.pitched_tile'),
+                        pitched_slate: text(copy, 'mounts.pitched_slate'),
+                        pitched_metal: text(copy, 'mounts.pitched_metal'),
+                        pitched_standing_seam: text(copy, 'mounts.pitched_standing_seam'),
+                        flat_membrane: text(copy, 'mounts.flat_membrane'),
+                        flat_concrete: text(copy, 'mounts.flat_concrete'),
+                        flat_other: text(copy, 'mounts.flat_other'),
+                      }).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                    </select>
+                  </Field>
+                  <Field id={`pitch-${index}`} label={text(copy, 'plane.pitch')} help={text(copy, 'plane.pitchHelp')} error={errors[`pitch-${index}`]}>
+                    <input id={`pitch-${index}`} inputMode="decimal" value={plane.pitch} onInput={(event) => patchPlane(index, { pitch: event.currentTarget.value })} />
+                  </Field>
+                  <Field id={`orientation-${index}`} label={text(copy, 'plane.orientation')} help={text(copy, 'plane.orientationHelp')} error={errors[`orientation-${index}`]}>
+                    <input id={`orientation-${index}`} inputMode="decimal" value={plane.orientation} onInput={(event) => patchPlane(index, { orientation: event.currentTarget.value })} />
+                  </Field>
+                  {prepared[index]?.suggestion !== null && prepared[index]?.suggestion !== undefined ? (
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => patchPlane(index, { orientation: String(Math.round(prepared[index].suggestion ?? 0)) })}>{text(copy, 'plane.suggest')}</button>
+                  ) : null}
+                  <Field id={`shading-${index}`} label={text(copy, 'plane.shading')}>
+                    <select id={`shading-${index}`} value={plane.shading} onChange={(event) => patchPlane(index, { shading: event.currentTarget.value as PlaneDraft['shading'] })}>
+                      {(['not_assessed', 'little', 'some', 'significant'] as const).map((level) => <option key={level} value={level}>{text(copy, `shading.${level}`)}</option>)}
+                    </select>
+                  </Field>
+                  <p>{text(copy, 'plane.allowance')} {text(copy, 'plane.usable')}</p>
+                  <p>{prepared[index]?.moduleCount === null || prepared[index]?.moduleCount === undefined ? text(copy, 'plane.module') : text(copy, 'results.moduleCount', { count: prepared[index]?.moduleCount ?? 0 })}</p>
+                  {state.planes.length > 1 ? <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => patch({ planes: state.planes.filter((_, planeIndex) => planeIndex !== index) })}>{text(copy, 'plane.remove')}</button> : null}
+                </fieldset>
+              ))}
+              {state.planes.length < (numberFrom(assumptions, 'geometry.maxPlanes') ?? 4) ? (
+                <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => patch({ planes: [...state.planes, emptyPlane(`plane-${state.planes.length + 1}`)] })}>{text(copy, 'plane.add')}</button>
+              ) : null}
+            </section>
+          ) : null}
+          {state.step === 3 ? (
+            <section>
+              <Field id="kwh" label={text(copy, 'energy.kwh')} help={text(copy, 'energy.kwhHelp')} error={errors.kwh}>
+                <input id="kwh" inputMode="decimal" value={state.annualKwh} onInput={(event) => patch({ annualKwh: event.currentTarget.value })} />
+              </Field>
+              <Field id="spend" label={text(copy, 'energy.spend')} help={text(copy, 'energy.spendHelp')}>
+                <input id="spend" inputMode="decimal" value={state.annualSpend} onInput={(event) => patch({ annualSpend: event.currentTarget.value })} />
+              </Field>
+              {load.source === 'derived' ? <p>{text(copy, 'energy.derived')}</p> : null}
+              <Field id="import" label={text(copy, 'energy.import')} help={text(copy, 'energy.importHelp')} error={errors.import}>
+                <input id="import" inputMode="decimal" value={state.importRate} onInput={(event) => patch({ importRate: event.currentTarget.value })} />
+              </Field>
+              <label><input type="checkbox" checked={state.usePence} onChange={(event) => patch({ usePence: event.currentTarget.checked })} /> {text(copy, 'energy.unitToggle')}</label>
+              <Field id="export" label={text(copy, 'energy.export')} help={text(copy, 'energy.exportHelp')}>
+                <input id="export" inputMode="decimal" value={state.exportRate} onInput={(event) => patch({ exportRate: event.currentTarget.value })} />
+              </Field>
+              <Field id="days" label={text(copy, 'energy.days')} error={errors.days}>
+                <input id="days" inputMode="numeric" value={state.daysPerWeek} onInput={(event) => patch({ daysPerWeek: event.currentTarget.value })} />
+              </Field>
+              <Field id="start" label={text(copy, 'energy.start')} help={text(copy, 'energy.hoursHelp')} error={errors.hours}>
+                <input id="start" inputMode="numeric" value={state.hourStart} onInput={(event) => patch({ hourStart: event.currentTarget.value })} />
+              </Field>
+              <Field id="end" label={text(copy, 'energy.end')}>
+                <input id="end" inputMode="numeric" value={state.hourEnd} onInput={(event) => patch({ hourEnd: event.currentTarget.value })} />
+              </Field>
+              <Field id="weekend" label={text(copy, 'energy.weekend')} help={text(copy, 'energy.weekendHelp')} error={errors.weekend}>
+                <input id="weekend" inputMode="decimal" value={state.weekendUsePercent} onInput={(event) => patch({ weekendUsePercent: event.currentTarget.value })} />
+              </Field>
+              <p>{text(copy, 'energy.profile')}</p>
+            </section>
+          ) : null}
+          {state.step === 4 ? (
+            <section>
+              <fieldset>
+                <legend>{text(copy, 'design.roof')}</legend>
+                <label><input type="radio" name="sizing" checked={state.sizing === 'roof'} onChange={() => patch({ sizing: 'roof' })} /> {text(copy, 'design.roof')}</label>
+                <label><input type="radio" name="sizing" checked={state.sizing === 'match'} onChange={() => patch({ sizing: 'match' })} /> {text(copy, 'design.match')}</label>
+              </fieldset>
+              <p>{text(copy, 'design.matchHelp')}</p>
+              <Field id="user-kwp" label={text(copy, 'design.kwp')} help={text(copy, 'design.kwpHelp')}>
+                <input id="user-kwp" inputMode="decimal" value={state.userKwp} onInput={(event) => patch({ userKwp: event.currentTarget.value })} />
+              </Field>
+              {state.userKwp.trim() === '' && economics.kwpPerM2 !== null && view.kwp !== null ? <p>{text(copy, 'costs.sizeFromArea', { kwp: formatNumber(view.kwp, 1) })}</p> : null}
+              <details>
+                <summary>{text(copy, 'design.advanced')}</summary>
+                <Field id="kmatch" label={text(copy, 'design.kMatch')}>
+                  <input id="kmatch" inputMode="decimal" value={state.kMatch} onInput={(event) => patch({ kMatch: event.currentTarget.value })} />
+                </Field>
+                <Field id="loss" label={text(copy, 'design.loss')} help={text(copy, 'design.lossHelp')}>
+                  <input id="loss" inputMode="decimal" value={state.lossPercent} onInput={(event) => patch({ lossPercent: event.currentTarget.value })} />
+                </Field>
+                <Field id="capex" label={text(copy, 'design.capex')} help={text(copy, 'design.capexHelp')}>
+                  <input id="capex" inputMode="decimal" value={state.userCapex} onInput={(event) => patch({ userCapex: event.currentTarget.value })} />
+                </Field>
+                <p>{text(copy, 'design.mounting')}</p>
+              </details>
+              <fieldset>
+                <legend>{text(copy, 'nzc.question')}</legend>
+                <label><input type="radio" name="ppa" checked={state.ppaNeeded === 'yes'} onChange={() => patch({ ppaNeeded: 'yes' })} /> {text(copy, 'design.yes')}</label>
+                <label><input type="radio" name="ppa" checked={state.ppaNeeded === 'no'} onChange={() => patch({ ppaNeeded: 'no' })} /> {text(copy, 'design.no')}</label>
+                {errors.ppa ? <p className="lss-pvf-error">{errors.ppa}</p> : null}
+              </fieldset>
+              {state.ppaNeeded === 'yes' ? (
+                <aside>
+                  <p>{text(copy, 'nzc.sentence')}</p>
+                  <p><a href="https://nzcsolar.co.uk/">{text(copy, 'nzc.link')}</a></p>
+                </aside>
+              ) : null}
+            </section>
+          ) : null}
+          {state.step === 5 ? (
+            <section>
+              <h2>{text(copy, 'results.title')}</h2>
+              {yieldStatus === 'error' ? (
+                <p>
+                  {yieldError || text(copy, 'errors.pvgis')}
+                  <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => setRetry((value) => value + 1)}>{text(copy, 'actions.retry')}</button>
+                </p>
+              ) : null}
+              {blocked ? <p>{text(copy, 'results.shade')}</p> : null}
+              {economics.example ? <p className="lss-pvf-badge">{text(copy, 'costs.exampleBadge')}</p> : null}
+              <div className="lss-pvf-kpis">
+                <Kpi icon="sun" label={text(copy, 'results.size')} value={view.kwp === null ? null : `${formatNumber(view.kwp, 1)} kWp`} hint={text(copy, 'tbc.consultation')} />
+                <Kpi icon="bolt" label={text(copy, 'results.generation')} value={view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} kWh`} hint={text(copy, 'results.generationUnknown')} />
+                <Kpi icon="pound" label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.empty')} />
+                <Kpi icon="leaf" label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.empty')} />
+              </div>
+              <p>{text(copy, 'costs.indicative')}</p>
+              {view.monthlyKwh ? (
+                <section>
+                  <h3>{text(copy, 'costs.chartMonthly')}</h3>
+                  <MonthlyChart title={text(copy, 'costs.chartMonthly')} values={view.monthlyKwh} labels={list(copy, 'costs.months')} />
+                </section>
+              ) : null}
+              <h3>{text(copy, 'costs.title')}</h3>
+              {!lines.capex && !lines.payback && !lines.cumulative ? <p>{text(copy, 'costs.empty')}</p> : (
+                <div className="lss-pvf-kpis">
+                  <Kpi icon="pound" label={text(copy, 'costs.capex')} value={lines.capex} hint={text(copy, 'costs.empty')} />
+                  <Kpi icon="bolt" label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.empty')} />
+                  <Kpi icon="sun" label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.empty')} />
+                  <Kpi icon="leaf" label={text(copy, 'costs.cumulativeShort')} value={lines.cumulative} hint={text(copy, 'costs.empty')} />
+                </div>
+              )}
+              {money.cashflow && money.cashflow.length > 1 && (lines.capex || lines.cumulative) ? (
+                <section>
+                  <h3>{text(copy, 'costs.chartCash')}</h3>
+                  <p>{text(copy, 'costs.chartCashHelp')}</p>
+                  <CashflowChart points={money.cashflow} breakeven={money.breakevenYear} breakevenLabel={money.breakevenYear === null ? '' : text(copy, 'costs.breakevenMark', { year: money.breakevenYear })} />
+                </section>
+              ) : null}
+              <Charts copy={copy} view={view} hideMonthly={Boolean(view.monthlyKwh)} />
+              <h3>{text(copy, 'results.assumptionsTitle')}</h3>
+              <table className="lss-pvf-assumptions">
+                <tbody>
+                  {assumptionSentences(assumptions, copy).map((line) => {
+                    const split = line.indexOf(':');
+                    const label = split > 0 ? line.slice(0, split) : line;
+                    const value = split > 0 ? line.slice(split + 1).trim() : '';
+                    return <tr key={line}><th scope="row">{label}</th><td>{value}</td></tr>;
+                  })}
+                </tbody>
+              </table>
+              <h3>{text(copy, 'results.cannotTitle')}</h3>
+              <ul>{list(copy, 'results.cannot').map((item) => <li key={item}>{item}</li>)}</ul>
+              <p>{text(copy, 'results.cannotClose')}</p>
+              <p>{text(copy, 'disclaimer.full')}</p>
+            </section>
+          ) : null}
+          {state.step === 6 ? (
+            <section>
+              <h2>{text(copy, 'report.title')}</h2>
+              <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={downloadPdf}>{text(copy, 'report.download')}</button>
+              {config.flags.pdfRequiresLead && !state.ref ? <p>{text(copy, 'report.locked')}</p> : null}
+              <Field id="name" label={text(copy, 'form.name')} error={errors.name}>
+                <input id="name" autocomplete="name" value={state.lead.name} onInput={(event) => patchLead(setState, { name: event.currentTarget.value })} />
+              </Field>
+              <Field id="organisation" label={text(copy, 'form.organisation')} error={errors.organisation}>
+                <input id="organisation" autocomplete="organization" value={state.lead.organisation} onInput={(event) => patchLead(setState, { organisation: event.currentTarget.value })} />
+              </Field>
+              <Field id="role" label={text(copy, 'form.role')} error={errors.role}>
+                <select id="role" value={state.lead.role} onChange={(event) => patchLead(setState, { role: event.currentTarget.value })}>
+                  <option value="">{text(copy, 'form.rolePlaceholder')}</option>
+                  {Object.entries({ owner: text(copy, 'roles.owner'), landlord: text(copy, 'roles.landlord'), developer: text(copy, 'roles.developer'), facilities: text(copy, 'roles.facilities'), consultant: text(copy, 'roles.consultant'), other: text(copy, 'roles.other') }).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </Field>
+              <Field id="email" label={text(copy, 'form.email')} error={errors.email}>
+                <input id="email" autocomplete="email" type="email" value={state.lead.email} onInput={(event) => patchLead(setState, { email: event.currentTarget.value })} />
+              </Field>
+              <Field id="phone" label={text(copy, 'form.phone')} help={text(copy, 'form.phoneHelp')}>
+                <input id="phone" autocomplete="tel" value={state.lead.phone} onInput={(event) => patchLead(setState, { phone: event.currentTarget.value })} />
+              </Field>
+              <Field id="timescale" label={text(copy, 'form.timescale')}>
+                <select id="timescale" value={state.lead.timescale} onChange={(event) => patchLead(setState, { timescale: event.currentTarget.value })}>
+                  <option value="">{text(copy, 'form.timescalePlaceholder')}</option>
+                  {Object.entries({ exploring: text(copy, 'timescales.exploring'), m12: text(copy, 'timescales.m12'), m6: text(copy, 'timescales.m6'), now: text(copy, 'timescales.now') }).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </Field>
+              <fieldset>
+                <legend>{text(copy, 'form.interests')}</legend>
+                {(['design', 'installation', 'om', 'inherited'] as const).map((interest) => (
+                  <label key={interest}>
+                    <input
+                      type="checkbox"
+                      checked={state.lead.interests.includes(interest)}
+                      onChange={(event) => {
+                        const interests = event.currentTarget.checked
+                          ? [...state.lead.interests, interest]
+                          : state.lead.interests.filter((item) => item !== interest);
+                        patchLead(setState, { interests });
+                      }}
+                    /> {text(copy, `interests.${interest}`)}
+                  </label>
+                ))}
+              </fieldset>
+              <Field id="message" label={text(copy, 'form.message')}>
+                <textarea id="message" maxLength={2000} value={state.lead.message} onInput={(event) => patchLead(setState, { message: event.currentTarget.value })} />
+              </Field>
+              <p>{text(copy, 'privacy.sentence')} <a href={config.privacyNoticeUrl}>{text(copy, 'privacy.link')}</a></p>
+              <p>{text(copy, 'privacy.session')}</p>
+              <label><input type="checkbox" checked={state.lead.marketing} onChange={(event) => patchLead(setState, { marketing: event.currentTarget.checked })} /> {text(copy, 'marketing.label')}</label>
+              {state.ppaNeeded === 'yes' ? (
+                <label><input type="checkbox" checked={state.lead.nzc} onChange={(event) => patchLead(setState, { nzc: event.currentTarget.checked })} /> {text(copy, 'nzc.checkbox')}</label>
+              ) : null}
+              {state.ppaNeeded === 'yes' ? <p>{text(copy, 'nzc.notSent')}</p> : null}
+              <div className="lss-pvf-honeypot">
+                <label for="company_website">{text(copy, 'form.honeypot')}</label>
+                <input id="company_website" tabIndex={-1} autocomplete="off" value={state.lead.honeypot} onInput={(event) => patchLead(setState, { honeypot: event.currentTarget.value })} />
+              </div>
+              <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" disabled={submitting} onClick={submitLead}>{text(copy, 'form.submit')}</button>
+              {notice ? <p>{notice}</p> : null}
+              {state.ref ? <p>{text(copy, 'report.reference', { ref: state.ref })} {text(copy, 'report.noPromise')}</p> : null}
+              {config.consultationUrl && state.ref ? <p><a href={config.consultationUrl}>{text(copy, 'report.next')}</a></p> : null}
+            </section>
+          ) : null}
+          <div className="lss-pvf-actions">
+            {state.step > 0 ? <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => go(state.step - 1)}>{text(copy, 'actions.back')}</button> : null}
+            {state.step === 0 ? <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" onClick={() => go(1)}>{text(copy, 'intro.start')}</button> : null}
+            {state.step > 0 && state.step < 6 ? <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" onClick={() => go(state.step + 1)}>{text(copy, 'actions.next')}</button> : null}
+          </div>
+          {Object.keys(errors).length ? <p className="lss-pvf-error" role="alert">{text(copy, 'errors.summary')}</p> : null}
+        </div>
+        <Results copy={copy} view={view} lines={lines} yieldStatus={yieldStatus} yieldError={yieldError} blocked={blocked} onRetry={() => setRetry((value) => value + 1)} />
+      </div>
+      <div className="lss-pvf-summary" aria-hidden="false">
+        <p>{view.annualKwh !== null ? text(copy, 'results.generation') : view.specificYield !== null ? `${text(copy, 'results.yield')}, ${text(copy, 'results.yieldUnit')}` : text(copy, 'results.yield')}</p>
+        {view.annualKwh !== null ? <strong>{formatNumber(view.annualKwh)}</strong> : view.specificYield !== null ? <strong>{formatNumber(view.specificYield)}</strong> : <p className="lss-pvf-placeholder">{text(copy, 'results.waiting')}</p>}
+      </div>
+      <footer className="lss-pvf-footer">
+        {config.logos?.mark ? <img className="lss-pvf-logo lss-pvf-logo-mark" src={config.logos.mark} alt="" /> : null}
+        <p>{text(copy, 'footer.pvgis', { years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '', database: view.radiationDb || 'PVGIS' })}</p>
+        <p>{text(copy, 'footer.postcodes')}</p>
+        <p>{text(copy, 'footer.imagery')}</p>
+        <p><a href={config.privacyNoticeUrl}>{text(copy, 'footer.privacy')}</a></p>
+        {config.contact.email ? <p><a href={`mailto:${config.contact.email}`}>{config.contact.email}</a></p> : null}
+        {config.contact.phone ? <p>{config.contact.phone}</p> : null}
+      </footer>
+    </div>
+  );
+}
+
+function KpiIcon({ name }: { name: 'sun' | 'bolt' | 'pound' | 'leaf' }) {
+  if (name === 'sun') {
+    return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="#65BC46" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" stroke="#65BC46" stroke-width="2" /></svg>;
+  }
+  if (name === 'bolt') {
+    return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="#65BC46" /></svg>;
+  }
+  if (name === 'leaf') {
+    return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 10 12 4 20 4c0 8-6 15-15 15z" fill="#65BC46" /></svg>;
+  }
+  return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#65BC46" stroke-width="2" /><text x="12" y="16" text-anchor="middle" fill="#65BC46" font-size="12">£</text></svg>;
+}
+
+function Kpi({ icon, label, value, hint }: { icon: 'sun' | 'bolt' | 'pound' | 'leaf'; label: string; value: string | null; hint: string }) {
+  return (
+    <div className="lss-pvf-kpi">
+      <p><KpiIcon name={icon} /> {label}</p>
+      {value === null ? <p className="lss-pvf-placeholder">{hint}</p> : <strong>{value}</strong>}
+    </div>
+  );
+}
+
+function Results({
+  copy,
+  view,
+  lines,
+  yieldStatus,
+  yieldError,
+  blocked,
+  onRetry,
+}: {
+  copy: CopyTree;
+  view: ReturnType<typeof buildAssessment>;
+  lines: ReturnType<typeof costLines>;
+  yieldStatus: string;
+  yieldError: string;
+  blocked: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <aside className="lss-pvf-results" aria-label={text(copy, 'results.title')}>
+      <h2>{text(copy, 'results.title')}</h2>
+      {yieldStatus === 'loading' ? <p>{text(copy, 'results.loading')}</p> : null}
+      <Figure label={text(copy, 'results.size')} detail={view.moduleCount === null ? text(copy, 'plane.module') : text(copy, 'results.yourArea')} value={view.kwp === null ? null : `${formatNumber(view.kwp, 1)} ${text(copy, 'units.kwp')}`} placeholder={text(copy, 'tbc.consultation')} />
+      <Figure label={text(copy, 'results.generation')} detail={text(copy, 'results.generationNote')} value={view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} ${text(copy, 'units.kwh')}`} placeholder={blocked ? text(copy, 'results.shade') : yieldStatus === 'error' ? yieldError || text(copy, 'errors.pvgis') : text(copy, 'results.generationUnknown')} note={view.annualLow !== null && view.annualHigh !== null ? text(copy, 'results.range', { low: formatNumber(view.annualLow), high: formatNumber(view.annualHigh) }) : undefined} />
+      {yieldStatus === 'error' ? <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={onRetry}>{text(copy, 'actions.retry')}</button> : null}
+      <Figure label={text(copy, 'results.yield')} detail={view.annualKwh === null && view.specificYield !== null ? text(copy, 'results.yieldWhenSizeUnknown') : text(copy, 'results.pvgisSource', { database: view.radiationDb, years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '' })} value={view.specificYield === null ? null : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}`} placeholder={text(copy, 'results.waiting')} />
+      <Figure label={text(copy, 'results.split')} detail={text(copy, 'results.profileSource')} value={view.balance ? text(copy, 'results.selfLine', { self: formatNumber(view.balance.selfConsumedKwh), exported: formatNumber(view.balance.exportedKwh) }) : null} placeholder={text(copy, 'results.generationUnknown')} />
+      <Figure label={text(copy, 'costs.year1')} detail={text(copy, 'costs.indicative')} value={lines.year1} placeholder={text(copy, 'costs.empty')} />
+      <Figure label={text(copy, 'costs.payback')} detail={text(copy, 'costs.indicative')} value={lines.payback} placeholder={text(copy, 'costs.empty')} />
+      <Figure label={text(copy, 'costs.carbonAnnual')} detail={lines.carbonSource || text(copy, 'costs.carbonHidden')} value={lines.carbonAnnual} placeholder={text(copy, 'costs.carbonHidden')} />
+      <p>{text(copy, 'results.confidenceTitle')}: {view.confidence.rating ? text(copy, `results.confidence${capitalise(view.confidence.rating)}`) : text(copy, 'tbc.consultation')}</p>
+      <p>{text(copy, 'results.confidenceNote')}</p>
+    </aside>
+  );
+}
+
+function Charts({ copy, view, hideMonthly = false }: { copy: CopyTree; view: ReturnType<typeof buildAssessment>; hideMonthly?: boolean }) {
+  if (!view.balance) return null;
+  const monthly: ChartRow[] = view.balance.monthlyGenerationKwh.map((generation, index) => ({
+    label: MONTHS[index],
+    generation,
+    load: view.balance?.monthlyLoadKwh[index] ?? 0,
+  }));
+  const summer: ChartRow[] = view.balance.summerDay.generation.map((generation, hour) => ({
+    label: String(hour),
+    generation,
+    load: view.balance?.summerDay.load[hour] ?? 0,
+  }));
+  return (
+    <>
+      {hideMonthly ? null : <ChartBlock title={text(copy, 'results.chartMonthly')} summary={text(copy, 'results.chartMonthlySummary')} rows={monthly} copy={copy} mode="monthly" />}
+      <ChartBlock title={text(copy, 'results.chartDay')} summary={text(copy, 'results.chartDaySummary')} rows={summer} copy={copy} mode="day" />
+      <ChartBlock
+        title={text(copy, 'results.chartSplit')}
+        summary={text(copy, 'results.chartSplitSummary')}
+        rows={[{ label: text(copy, 'results.split'), generation: view.balance.exportedKwh, load: view.balance.selfConsumedKwh }]}
+        copy={copy}
+        mode="split"
+      />
+    </>
+  );
+}
+
+function Figure({ label, detail, value, placeholder, note }: { label: string; detail: string; value: string | null; placeholder: string; note?: string }) {
+  return (
+    <figure className="lss-pvf-figure">
+      <figcaption>{label} <Source label={label} detail={detail} /></figcaption>
+      {value === null ? <p className="lss-pvf-placeholder">{placeholder}</p> : <strong>{value}</strong>}
+      {note ? <p>{note}</p> : null}
+    </figure>
+  );
+}
+
+export function assumptionSentences(file: AssumptionsFile, copy: CopyTree): string[] {
+  return assumptionLines(file).map((line: AssumptionLine) => {
+    if (line.id === 'losses' || line.id === 'escalation') {
+      return text(copy, `results.assumptionLines.${line.id}`, { value: String(line.value ?? '') });
+    }
+    return text(copy, `results.assumptionLines.${line.id}`);
+  }).filter((line) => line !== '' && !/[a-z]+\.[a-zA-Z]/.test(line));
+}
+
+function capitalise(value: string): string {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}
+
+function nudge(patch: (partial: Partial<ToolState>) => void, state: ToolState, dLat: number, dLon: number) {
+  if (state.lat === null || state.lon === null) return;
+  patch({ lat: state.lat + dLat, lon: state.lon + dLon, pinConfirmed: false });
+}
+
+function patchLead(setState: (value: ToolState | ((current: ToolState) => ToolState)) => void, partial: Partial<ToolState['lead']>) {
+  setState((current) => ({ ...current, lead: { ...current.lead, ...partial } }));
+}
+
+async function postYield(config: PublicConfig, copy: CopyTree, queries: YieldQuery[], state: ToolState, referenceOnly: boolean): Promise<Array<Record<string, unknown>>> {
+  let next = queries;
+  const response = await apiFetch(config, 'yield', { method: 'POST', body: JSON.stringify({ planes: next }) });
+  if (!response.ok) {
+    throw new ApiError(await readError(response, text(copy, 'errors.pvgis')), response.status);
+  }
+  const body = (await response.json()) as { planes: Array<Record<string, unknown>> };
+  if (referenceOnly || state.sizing !== 'match') return body.planes;
+  const load = annualLoad(state).kwh;
+  const kMatch = Number(state.kMatch);
+  const totalKwp = next.reduce((sum, query) => sum + query.peakpower, 0);
+  const totalGen = body.planes.reduce((sum, plane) => sum + Number(plane.eY ?? 0), 0);
+  if (!load || !kMatch || totalGen <= 0) return body.planes;
+  const target = kwpForDemand(totalKwp, totalGen, load, kMatch);
+  if (target >= totalKwp * 0.98) return body.planes;
+  const factor = target / totalKwp;
+  next = queries.map((query) => ({ ...query, peakpower: Math.round(query.peakpower * factor * 100) / 100 }));
+  const second = await apiFetch(config, 'yield', { method: 'POST', body: JSON.stringify({ planes: next }) });
+  if (!second.ok) {
+    throw new ApiError(await readError(second, text(copy, 'errors.pvgis')), second.status);
+  }
+  const again = (await second.json()) as { planes: Array<Record<string, unknown>> };
+  return again.planes;
+}

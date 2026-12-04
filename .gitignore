@@ -1,0 +1,15 @@
+node_modules/
+vendor/
+.phpunit.cache/
+.phpunit.result.cache
+.DS_Store
+.env
+.env.*
+*.map
+/tmp-wp/
+/wordpress-local/
+playwright-report/
+test-results/
+blob-report/
+.idea/
+*.log

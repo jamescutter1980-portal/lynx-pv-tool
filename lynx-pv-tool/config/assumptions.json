@@ -1,0 +1,455 @@
+{
+  "version": "0.1.0",
+  "assumptions": {
+    "pvgis.lossPercent": {
+      "value": 14,
+      "unit": "%",
+      "source": "Value used in the PVGIS 5.3 API documentation's own example call (loss=14). PVGIS has no built-in default. Lynx engineering to confirm.",
+      "sourceUrl": "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "pvgis.technology": {
+      "value": "crystSi",
+      "unit": "",
+      "source": "PVGIS 5.3 pvtechchoice parameter named in the build brief. Lynx engineering to confirm the module technology.",
+      "sourceUrl": "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "pvgis.useHorizon": {
+      "value": 1,
+      "unit": "",
+      "source": "PVGIS usehorizon=1 includes far-horizon shading from the PVGIS DEM. Specified in the build brief.",
+      "sourceUrl": "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "mounting.pitched": {
+      "value": "building",
+      "unit": "",
+      "source": "PVGIS mountingplace=building for roof-integrated or flush mounting. Mapping from Lynx roof types is unconfirmed.",
+      "sourceUrl": "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "mounting.flat": {
+      "value": "free",
+      "unit": "",
+      "source": "PVGIS mountingplace=free for racked mounting. Mapping from Lynx flat roofs is unconfirmed.",
+      "sourceUrl": "https://joint-research-centre.ec.europa.eu/photovoltaic-geographical-information-system-pvgis/getting-started-pvgis/api-non-interactive-service_en",
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "module.wattPeak": {
+      "value": null,
+      "unit": "Wp",
+      "source": "Lynx standard module datasheet",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "module.widthMm": {
+      "value": null,
+      "unit": "mm",
+      "source": "Lynx standard module datasheet",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "module.heightMm": {
+      "value": null,
+      "unit": "mm",
+      "source": "Lynx standard module datasheet",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "module.degradation": {
+      "value": null,
+      "unit": "%/yr",
+      "source": "Manufacturer performance warranty",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "module.gapXMm": {
+      "value": null,
+      "unit": "mm",
+      "source": "Lynx engineering design allowance (PVF-Q15)",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "module.gapYMm": {
+      "value": null,
+      "unit": "mm",
+      "source": "Lynx engineering design allowance (PVF-Q15)",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "layout.edgeSetbackM": {
+      "value": null,
+      "unit": "m",
+      "source": "Lynx engineering design allowance (PVF-Q15)",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "layout.obstructionSetbackM": {
+      "value": null,
+      "unit": "m",
+      "source": "Lynx engineering design allowance (PVF-Q15)",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "layout.flatTiltSouthDeg": {
+      "value": null,
+      "unit": "°",
+      "source": "Lynx engineering flat-roof racking tilt (PVF-Q15)",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "layout.flatTiltEastWestDeg": {
+      "value": null,
+      "unit": "°",
+      "source": "Lynx engineering flat-roof east-west tilt (PVF-Q15)",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "layout.designSunAltitudeDeg": {
+      "value": null,
+      "unit": "°",
+      "source": "Lynx engineering inter-row design sun elevation (PVF-Q15)",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "layout.performanceGuardCells": {
+      "value": 20000,
+      "unit": "cells",
+      "source": "Browser performance guard so a very large outline does not freeze the page. It is not a design limit and it does not change the yield.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-04",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "shading.notAssessed": {
+      "value": 1,
+      "unit": "factor",
+      "source": "Build brief: near shading that is not assessed applies no adjustment (factor 1.0), labelled as not assessed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "shading.little": {
+      "value": null,
+      "unit": "factor",
+      "source": "Lynx engineering near-shading factor (PVF-Q15). Not taken from any other tool.",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "shading.some": {
+      "value": null,
+      "unit": "factor",
+      "source": "Lynx engineering near-shading factor (PVF-Q15). Not taken from any other tool.",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "shading.significant": {
+      "value": null,
+      "unit": "factor",
+      "source": "Lynx engineering near-shading factor (PVF-Q15). Not taken from any other tool.",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "capex.bands": {
+      "value": null,
+      "unit": "£/kWp",
+      "source": "Lynx pricing",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "om.annualCost": {
+      "value": null,
+      "unit": "£/yr",
+      "source": "Lynx operations and maintenance pricing (PVF-Q10)",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "carbon.factor": {
+      "value": null,
+      "unit": "kgCO2e/kWh",
+      "source": "DESNZ GHG conversion factors (year to be confirmed)",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "tariff.escalation": {
+      "value": 0,
+      "unit": "%/yr",
+      "source": "Today's prices convention (no escalation). Lynx to confirm whether a sourced escalation should be used (PVF-Q11).",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "lifetime.years": {
+      "value": null,
+      "unit": "yr",
+      "source": "Lynx analysis period (PVF-Q17)",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "match.kDefault": {
+      "value": 1,
+      "unit": "ratio",
+      "source": "Lynx method: match annual generation to annual electricity use. Default ratio from the build brief, awaiting approval.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "match.kMin": {
+      "value": 0.5,
+      "unit": "ratio",
+      "source": "Build brief editable range for the match-demand ratio.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "match.kMax": {
+      "value": 1.5,
+      "unit": "ratio",
+      "source": "Build brief editable range for the match-demand ratio.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "energy.kwhMin": {
+      "value": 1000,
+      "unit": "kWh/yr",
+      "source": "Build brief sanity bound. Confirm in PVF-Q11.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "energy.kwhMax": {
+      "value": 50000000,
+      "unit": "kWh/yr",
+      "source": "Build brief sanity bound. Confirm in PVF-Q11.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "energy.importRateMax": {
+      "value": 2,
+      "unit": "£/kWh",
+      "source": "Build brief hard bound. Confirm in PVF-Q11.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "energy.exportRateMax": {
+      "value": 1,
+      "unit": "£/kWh",
+      "source": "Build brief hard bound.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "loss.minPercent": {
+      "value": 5,
+      "unit": "%",
+      "source": "Build brief editable range for system losses.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "loss.maxPercent": {
+      "value": 30,
+      "unit": "%",
+      "source": "Build brief editable range for system losses.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "geometry.areaMinM2": {
+      "value": 10,
+      "unit": "m²",
+      "source": "Build brief validation bound.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "geometry.areaMaxM2": {
+      "value": 200000,
+      "unit": "m²",
+      "source": "Build brief validation bound.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "geometry.pitchMaxDeg": {
+      "value": 70,
+      "unit": "°",
+      "source": "Build brief validation bound for pitched roofs.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "geometry.maxPlanes": {
+      "value": 4,
+      "unit": "",
+      "source": "Build brief MVP limit.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "geometry.maxVertices": {
+      "value": 100,
+      "unit": "",
+      "source": "Build brief validation bound.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "geo.ukLatMin": {
+      "value": 49.8,
+      "unit": "°",
+      "source": "Approximate WGS84 southern extent used only to reject pins outside the UK. Not a legal boundary.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "geo.ukLatMax": {
+      "value": 60.9,
+      "unit": "°",
+      "source": "Approximate WGS84 northern extent used only to reject pins outside the UK. Not a legal boundary.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "geo.ukLonMin": {
+      "value": -8.7,
+      "unit": "°",
+      "source": "Approximate WGS84 western extent used only to reject pins outside the UK. Not a legal boundary.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "geo.ukLonMax": {
+      "value": 1.8,
+      "unit": "°",
+      "source": "Approximate WGS84 eastern extent used only to reject pins outside the UK. Not a legal boundary.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-02",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "yield.maxKwp": {
+      "value": 100000,
+      "unit": "kWp",
+      "source": "Request-size guard so one PVGIS call cannot ask for an unbounded system. Not a Lynx design limit.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-04",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "confidence.pointsForGood": {
+      "value": 2,
+      "unit": "points",
+      "source": "Lynx method awaiting approval. Below this score the label is Indicative.",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "confidence.pointsForStrong": {
+      "value": 3,
+      "unit": "points",
+      "source": "Lynx method awaiting approval. At or above this score the label is Strong.",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.baseLoadFraction": {
+      "value": null,
+      "unit": "fraction",
+      "source": "Lynx operating-profile method (PVF-Q12). No base-load share is applied while this is unset.",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.seasonalWinter": {
+      "value": null,
+      "unit": "multiplier",
+      "source": "Lynx seasonal profile (PVF-Q12). Seasonal profiles stay unavailable while this is unset.",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.seasonalSummer": {
+      "value": null,
+      "unit": "multiplier",
+      "source": "Lynx seasonal profile (PVF-Q12). Seasonal profiles stay unavailable while this is unset.",
+      "sourceUrl": null,
+      "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    }
+  }
+}
