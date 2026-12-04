@@ -33,7 +33,7 @@ James Cutter confirmed on 2 December 2026 that this tool is commercial only. The
 | PVF-Q15 | Setbacks, flat-roof tilts, row spacing, gaps and near-shading factors are empty. Only "Not assessed" (factor 1, labelled) produces a yield adjustment. |
 | PVF-Q16 | No battery. |
 | PVF-Q17 | No lifetime. |
-| PVF-Q18 | No logo files. Text wordmark only. |
+| PVF-Q18 | James Cutter supplied the title-case lockup on 4 December 2026. This draft uses that transparent PNG on light backgrounds and the white lockup on dark backgrounds. The lowercase descriptor is not the default. Matt still signs the tool off before it goes live. |
 | PVF-Q19 | Comfortaa only. No second typeface. |
 | PVF-Q20 | No aerial imagery and no map snapshot in the PDF. A public style URL can be added later. |
 | PVF-Q21 | No G98/G99 notice and no DC/AC ratio. The approved disclaimer still says those assessments are not included. |

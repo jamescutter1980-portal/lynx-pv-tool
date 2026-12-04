@@ -98,9 +98,14 @@ class Lynx_Pv_Tool_Settings {
             $tab = 'general';
         }
         $settings = Lynx_Pv_Tool_Options::get();
+        $logos = Lynx_Pv_Tool_Public_Config::logos($settings);
         echo '<div class="wrap lynx-pv-tool-admin">';
+        echo '<header class="lynx-pv-tool-admin-brand">';
+        echo '<img src="' . esc_url($logos['onDark']) . '" alt="' . esc_attr($logos['alt']) . '" width="240" />';
+        echo '<div>';
         echo '<h1>' . esc_html__('Lynx PV Tool', 'lynx-pv-tool') . '</h1>';
         echo '<p>' . esc_html__('Draft tool. Do not install it on the live site until Matt Shaw has approved the copy, the figures and the go-live.', 'lynx-pv-tool') . '</p>';
+        echo '</div></header>';
         echo '<nav class="nav-tab-wrapper">';
         foreach ($tabs as $id => $label) {
             $url = admin_url('admin.php?page=lynx-pv-tool&tab=' . $id);
@@ -122,6 +127,13 @@ class Lynx_Pv_Tool_Settings {
             self::text_row('privacy_notice_url', __('Privacy notice URL', 'lynx-pv-tool'), $settings, '');
             self::text_row('privacy_notice_version', __('Privacy notice version', 'lynx-pv-tool'), $settings, __('Stored with each consent record. Leave empty until the notice is approved.', 'lynx-pv-tool'));
             self::text_row('contact_path', __('Contact page path', 'lynx-pv-tool'), $settings, __('Relative path used when no public email is set.', 'lynx-pv-tool'));
+            echo '<tr><th scope="row"><label for="lynx-logo-descriptor">' . esc_html__('Logo descriptor', 'lynx-pv-tool') . '</label></th><td>';
+            echo '<select id="lynx-logo-descriptor" name="lynx_pv_tool_settings[logo_descriptor]">';
+            echo '<option value="title-case"' . selected($settings['logo_descriptor'] ?? 'title-case', 'title-case', false) . '>' . esc_html__('Title case: Sustainable / Solutions', 'lynx-pv-tool') . '</option>';
+            echo '<option value="lowercase"' . selected($settings['logo_descriptor'] ?? 'title-case', 'lowercase', false) . '>' . esc_html__('Lowercase descriptor (not supplied)', 'lynx-pv-tool') . '</option>';
+            echo '</select>';
+            echo '<p class="description">' . esc_html__('James Cutter supplied the title-case lockup for this draft. That is the default. The lowercase descriptor is not shipped, so the title-case files stay on screen until Matt Shaw confirms a change. Matt still signs the tool off before it goes live.', 'lynx-pv-tool') . '</p>';
+            echo '</td></tr>';
         } elseif ($tab === 'contact') {
             self::text_row('notify_emails', __('Notification inbox', 'lynx-pv-tool'), $settings, __('Internal addresses, separated by commas. Leave empty to store leads without sending email. Do not guess a public address.', 'lynx-pv-tool'));
             self::text_row('public_email', __('Public email', 'lynx-pv-tool'), $settings, __('Shown in the tool only when set. Leave empty to hide it.', 'lynx-pv-tool'));

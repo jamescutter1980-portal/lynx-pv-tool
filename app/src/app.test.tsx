@@ -31,6 +31,12 @@ function config(): PublicConfig {
     fonts: { regular: '/font.ttf', semibold: '/font.ttf', bold: '/font.ttf' },
     assumptions,
     copy,
+    logos: {
+      style: 'title-case',
+      onLight: '/logos/lss-logo-full-dark.png',
+      onDark: '/logos/lss-logo-full-white.png',
+      alt: 'Lynx Sustainable Solutions',
+    },
   };
 }
 
@@ -53,5 +59,12 @@ describe('tool shell', () => {
     expect(text).toContain('Carbon impact: Lynx can provide this at consultation.');
     expect(root.querySelector('a[href^="mailto:"]')).toBeNull();
     expect(root.querySelector('input[type="checkbox"]')).toBeNull();
+    const light = root.querySelectorAll('img.lss-pvf-logo-on-light');
+    const dark = root.querySelectorAll('img.lss-pvf-logo-on-dark');
+    expect(light.length).toBeGreaterThan(0);
+    expect(dark.length).toBeGreaterThan(0);
+    expect(light[0].getAttribute('src')).toContain('lss-logo-full-dark.png');
+    expect(dark[0].getAttribute('src')).toContain('lss-logo-full-white.png');
+    expect(light[0].getAttribute('alt')).toBe('Lynx Sustainable Solutions');
   });
 });

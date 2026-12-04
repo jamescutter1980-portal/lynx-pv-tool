@@ -40,7 +40,9 @@
         el(
           'div',
           { style: { background: '#0E1A14', color: '#fff', padding: '24px', borderRadius: '20px' } },
-          el('p', { style: { color: '#52D11E', margin: 0 } }, copy.eyebrow || 'Lynx Sustainable Solutions'),
+          copy.logo
+            ? el('img', { src: copy.logo, alt: copy.logoAlt || 'Lynx Sustainable Solutions', style: { width: '220px', height: 'auto', display: 'block', marginBottom: '12px' } })
+            : el('p', { style: { color: '#52D11E', margin: 0 } }, copy.eyebrow || 'Lynx Sustainable Solutions'),
           el('h2', { style: { color: '#fff', fontWeight: 600, margin: '8px 0' } }, attributes.title || copy.name || 'Solar PV feasibility and design tool'),
           el('p', { style: { margin: 0 } }, copy.preview || 'The tool appears on the published page.')
         )

@@ -52,14 +52,32 @@ class Lynx_Pv_Tool_Public_Config {
             'mapStyleUrl' => (string) ($context['mapStyleUrl'] ?? ''),
             'wordingHashes' => is_array($context['wordingHashes'] ?? null) ? $context['wordingHashes'] : array(),
             'fonts' => is_array($context['fonts'] ?? null) ? $context['fonts'] : array(),
+            'logos' => is_array($context['logos'] ?? null) ? $context['logos'] : array(),
             'assumptions' => $assumptions,
             'copy' => $copy,
         );
     }
 
     /**
-     * @return WP_REST_Response
+     * Title-case lockups are the files James Cutter supplied. A lowercase
+     * descriptor is not the default, and those files are not in this build,
+     * so the title-case artwork is used either way until Matt confirms a change.
+     *
+     * @param array<string, mixed> $settings
+     * @return array<string, string>
      */
+    public static function logos($settings) {
+        $requested = (($settings['logo_descriptor'] ?? 'title-case') === 'lowercase') ? 'lowercase' : 'title-case';
+        $base = LYNX_PV_TOOL_URL . 'assets/logos/';
+        return array(
+            'style' => 'title-case',
+            'requested' => $requested,
+            'onLight' => $base . 'lss-logo-full-dark.png',
+            'onDark' => $base . 'lss-logo-full-white.png',
+            'alt' => 'Lynx Sustainable Solutions',
+        );
+    }
+
     public static function handle() {
         $limit = Lynx_Pv_Tool_Rest::limit('config');
         if ($limit instanceof WP_REST_Response) {
@@ -95,6 +113,7 @@ class Lynx_Pv_Tool_Public_Config {
                     'semibold' => LYNX_PV_TOOL_URL . 'assets/fonts/comfortaa/comfortaa-600.ttf',
                     'bold' => LYNX_PV_TOOL_URL . 'assets/fonts/comfortaa/comfortaa-700.ttf',
                 ),
+                'logos' => self::logos($settings),
             )
         );
     }

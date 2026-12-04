@@ -32,6 +32,8 @@ class Lynx_Pv_Tool_Block {
                     'heroLabel' => Lynx_Pv_Tool_Content::text('block.heroLabel'),
                     'titleLabel' => Lynx_Pv_Tool_Content::text('block.titleLabel'),
                     'panelTitle' => Lynx_Pv_Tool_Content::text('block.panelTitle'),
+                    'logo' => Lynx_Pv_Tool_Public_Config::logos(Lynx_Pv_Tool_Options::get())['onDark'],
+                    'logoAlt' => 'Lynx Sustainable Solutions',
                 )
             ) . ';',
             'before'

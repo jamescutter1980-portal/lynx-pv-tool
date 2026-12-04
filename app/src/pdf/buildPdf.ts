@@ -1,3 +1,4 @@
+import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
 
 export interface PdfLine {
@@ -19,8 +20,10 @@ export async function buildPdf(input: {
   mapNote: string;
   footer: string;
   fonts: { regular: ArrayBuffer; semibold: ArrayBuffer; bold: ArrayBuffer };
+  logoOnDark?: ArrayBuffer;
 }): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
   pdf.setTitle(input.title);
   pdf.setLanguage('en-GB');
   pdf.setAuthor(input.brand);
@@ -34,10 +37,22 @@ export async function buildPdf(input: {
   const bright = rgb(82 / 255, 209 / 255, 30 / 255);
   let page = pdf.addPage([595.28, 841.89]);
   pages.push(page);
-  page.drawRectangle({ x: 0, y: 760, width: 595.28, height: 82, color: dark });
-  page.drawText(input.brand, { x: margin, y: 804, size: 12, font: semibold, color: bright });
-  page.drawText(input.title, { x: margin, y: 778, size: 16, font: bold, color: rgb(1, 1, 1) });
-  let y = 730;
+  let y = 720;
+  if (input.logoOnDark) {
+    const logo = await pdf.embedPng(input.logoOnDark);
+    const logoWidth = 170;
+    const logoHeight = (logo.height / logo.width) * logoWidth;
+    const logoY = 841.89 - 18 - logoHeight;
+    page.drawRectangle({ x: 0, y: logoY - 28, width: 595.28, height: 841.89 - (logoY - 28), color: dark });
+    page.drawImage(logo, { x: margin, y: logoY, width: logoWidth, height: logoHeight });
+    page.drawText(input.title, { x: margin, y: logoY - 22, size: 14, font: bold, color: rgb(1, 1, 1) });
+    y = logoY - 48;
+  } else {
+    page.drawRectangle({ x: 0, y: 760, width: 595.28, height: 82, color: dark });
+    page.drawText(input.brand, { x: margin, y: 804, size: 12, font: semibold, color: bright });
+    page.drawText(input.title, { x: margin, y: 778, size: 16, font: bold, color: rgb(1, 1, 1) });
+    y = 730;
+  }
   const write = (value: string, font: PDFFont, size: number, color = dark) => {
     const lines = wrap(value, font, size, 595.28 - margin * 2);
     for (const line of lines) {

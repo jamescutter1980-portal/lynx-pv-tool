@@ -3,6 +3,9 @@
   "locale": "en-GB",
   "toolName": "Solar PV feasibility and design tool",
   "brandName": "Lynx Sustainable Solutions",
+  "brand": {
+    "logoAlt": "Lynx Sustainable Solutions"
+  },
   "metaTitle": "Solar PV feasibility and design tool | Lynx Sustainable Solutions",
   "disclaimer": {
     "short": "This is an indicative estimate to help you decide whether to explore solar further. It is not a quote, a design or a guarantee of performance or savings.",

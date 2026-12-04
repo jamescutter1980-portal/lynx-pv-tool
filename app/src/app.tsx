@@ -11,6 +11,15 @@ import { emptyPlane, initialState, loadDraft, saveDraft, type PlaneDraft, type T
 
 const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
 
+function BrandLogo({ config, tone }: { config: PublicConfig; tone: 'on-light' | 'on-dark' }) {
+  const src = tone === 'on-dark' ? config.logos?.onDark : config.logos?.onLight;
+  const alt = config.logos?.alt || text(config.copy, 'brand.logoAlt') || text(config.copy, 'brandName');
+  if (!src) {
+    return <p className="lss-pvf-wordmark">{text(config.copy, 'brandName')}</p>;
+  }
+  return <img className={`lss-pvf-logo lss-pvf-logo-${tone}`} src={src} alt={alt} />;
+}
+
 function Field({
   id,
   label,
@@ -325,10 +334,11 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       return;
     }
     const { buildPdf } = await import('./pdf/buildPdf');
-    const [regular, semibold, bold] = await Promise.all([
+    const [regular, semibold, bold, logoOnDark] = await Promise.all([
       fetch(config.fonts.regular).then((response) => response.arrayBuffer()),
       fetch(config.fonts.semibold).then((response) => response.arrayBuffer()),
       fetch(config.fonts.bold).then((response) => response.arrayBuffer()),
+      config.logos?.onDark ? fetch(config.logos.onDark).then((response) => response.arrayBuffer()) : Promise.resolve(undefined),
     ]);
     const bytes = await buildPdf({
       title: text(copy, 'pdf.title'),
@@ -351,6 +361,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       mapNote: text(copy, 'report.pdfMapOmitted'),
       footer: text(copy, 'pdf.footer', { date: londonDate(), ref: state.ref || text(copy, 'pdf.localRef') }),
       fonts: { regular, semibold, bold },
+      logoOnDark,
     });
     const blob = new Blob([Uint8Array.from(bytes)], { type: 'application/pdf' });
     const link = document.createElement('a');
@@ -377,6 +388,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       <p className="lss-pvf-live" aria-live="polite">{live}</p>
       {hero ? (
         <header className="lss-pvf-hero">
+          <BrandLogo config={config} tone="on-dark" />
           <p className="lss-pvf-eyebrow">{text(copy, 'hero.eyebrow')}</p>
           <h1>{heading}</h1>
           <p>{text(copy, 'hero.intro')}</p>
@@ -399,6 +411,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       <p>{state.step === 0 ? text(copy, 'stepper.introduction') : text(copy, 'stepper.stepOf', { step: state.step })}</p>
       <div className="lss-pvf-layout">
         <div className="lss-pvf-card">
+          <BrandLogo config={config} tone="on-light" />
           {state.step === 0 ? (
             <section>
               <p>{text(copy, 'intro.commercial')}</p>
@@ -677,13 +690,15 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
           </div>
           {Object.keys(errors).length ? <p className="lss-pvf-error" role="alert">{text(copy, 'errors.summary')}</p> : null}
         </div>
-        <Results copy={copy} view={view} yieldStatus={yieldStatus} yieldError={yieldError} blocked={blocked} markTbc={config.flags.markTbc} onRetry={() => setRetry((value) => value + 1)} />
+        <Results config={config} copy={copy} view={view} yieldStatus={yieldStatus} yieldError={yieldError} blocked={blocked} markTbc={config.flags.markTbc} onRetry={() => setRetry((value) => value + 1)} />
       </div>
       <div className="lss-pvf-summary" aria-hidden="false">
+        <BrandLogo config={config} tone="on-dark" />
         <p>{text(copy, 'results.generation')}</p>
         <strong>{view.annualKwh === null ? text(copy, 'results.waiting') : formatNumber(view.annualKwh)}</strong>
       </div>
       <footer className="lss-pvf-footer">
+        <BrandLogo config={config} tone="on-light" />
         <p>{text(copy, 'footer.pvgis', { years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '', database: view.radiationDb || 'PVGIS' })}</p>
         <p>{text(copy, 'footer.postcodes')}</p>
         <p>{text(copy, 'footer.imagery')}</p>
@@ -696,6 +711,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
 }
 
 function Results({
+  config,
   copy,
   view,
   yieldStatus,
@@ -704,6 +720,7 @@ function Results({
   markTbc,
   onRetry,
 }: {
+  config: PublicConfig;
   copy: CopyTree;
   view: ReturnType<typeof buildAssessment>;
   yieldStatus: string;
@@ -721,6 +738,7 @@ function Results({
         : `${formatNumber(view.annualKwh)} ${text(copy, 'units.kwh')}`;
   return (
     <aside className="lss-pvf-results" aria-label={text(copy, 'results.title')}>
+      <BrandLogo config={config} tone="on-dark" />
       <h2>{text(copy, 'results.title')}</h2>
       {yieldStatus === 'loading' ? <p>{text(copy, 'results.loading')}</p> : null}
       <figure className="lss-pvf-figure">

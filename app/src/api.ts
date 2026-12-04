@@ -21,6 +21,12 @@ export interface PublicConfig {
   mapStyleUrl: string;
   wordingHashes: { privacy: string; marketing: string; nzc: string };
   fonts: { regular: string; semibold: string; bold: string };
+  logos?: {
+    style: 'title-case' | 'lowercase';
+    onLight: string;
+    onDark: string;
+    alt: string;
+  };
   assumptions: import('../../core/src/assumptions').AssumptionsFile;
   copy: import('./i18n').CopyTree;
 }

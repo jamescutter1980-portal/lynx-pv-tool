@@ -34,6 +34,7 @@ class Lynx_Pv_Tool_Options {
             'crm_mode' => 'email',
             'webhook_url' => '',
             'map_style_url' => '',
+            'logo_descriptor' => 'title-case',
         );
     }
 
@@ -80,6 +81,8 @@ class Lynx_Pv_Tool_Options {
         $clean['crm_mode'] = in_array($mode, array('email', 'webhook'), true) ? $mode : 'email';
         $clean['webhook_url'] = esc_url_raw($input['webhook_url'] ?? '');
         $clean['map_style_url'] = esc_url_raw($input['map_style_url'] ?? '');
+        $descriptor = sanitize_key($input['logo_descriptor'] ?? 'title-case');
+        $clean['logo_descriptor'] = $descriptor === 'lowercase' ? 'lowercase' : 'title-case';
 
         self::maybe_store_webhook_secret();
         return $clean;

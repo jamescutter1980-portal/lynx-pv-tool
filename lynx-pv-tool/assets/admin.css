@@ -1,3 +1,27 @@
+.lynx-pv-tool-admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  background: #0e1a14;
+  color: #fff;
+  border-radius: 20px;
+  padding: 20px 24px;
+  margin: 12px 0 16px;
+  box-shadow: 0 8px 20px rgba(14, 26, 20, 0.12);
+}
+
+.lynx-pv-tool-admin-brand img {
+  width: 240px;
+  max-width: 46%;
+  height: auto;
+}
+
+.lynx-pv-tool-admin-brand h1,
+.lynx-pv-tool-admin-brand p {
+  color: #fff;
+  margin: 0 0 6px;
+}
+
 .lynx-pv-tool-admin .lynx-pv-tool-json {
   max-width: 100%;
   overflow: auto;
