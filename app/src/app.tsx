@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { assumptionLines, numberFrom, kwpForDemand, type AssumptionsFile, type AssumptionLine } from '../../core/src/index';
 import { ApiError, apiFetch, readError, type PublicConfig } from './api';
-import { CashflowChart, ChartBlock, type ChartRow } from './charts';
+import { CashflowChart, ChartBlock, MonthlyChart, type ChartRow } from './charts';
 import { formatNumber, reportFileName, ukLongDate } from './format';
 import { costLines, economicsFrom, quoteCosts } from './money';
 import { list, text, type CopyTree } from './i18n';
@@ -341,44 +341,62 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       return;
     }
     const { buildPdf } = await import('./pdf/buildPdf');
-    const [regular, semibold, bold, logoOnDark] = await Promise.all([
+    const [regular, semibold, bold, logoOnDark, logoOnLight] = await Promise.all([
       fetch(config.fonts.regular).then((response) => response.arrayBuffer()),
       fetch(config.fonts.semibold).then((response) => response.arrayBuffer()),
       fetch(config.fonts.bold).then((response) => response.arrayBuffer()),
       config.logos?.onDark ? fetch(config.logos.onDark).then((response) => response.arrayBuffer()) : Promise.resolve(undefined),
+      config.logos?.onLight ? fetch(config.logos.onLight).then((response) => response.arrayBuffer()) : Promise.resolve(undefined),
     ]);
     const contactLines = [
       ...(config.contact.email ? [config.contact.email] : []),
       ...(config.contact.phone ? [config.contact.phone] : []),
     ];
+    const plane = state.planes[0];
     const bytes = await buildPdf({
       title: text(copy, 'costs.pdfTitle'),
+      preparedLabel: text(copy, 'costs.preparedFor'),
+      preparedFor: state.siteName || text(copy, 'tbc.consultation'),
       siteLine: [state.siteName, state.postcode, state.country].filter(Boolean).join(', ') || state.postcode || text(copy, 'tbc.consultation'),
       dateLine: ukLongDate(),
       indicative: text(copy, 'costs.indicative'),
+      example: economics.example,
+      exampleBadge: text(copy, 'costs.exampleBadge'),
+      glanceTitle: text(copy, 'costs.glance'),
+      glance: [
+        { label: text(copy, 'site.postcode'), value: state.postcode || text(copy, 'tbc.consultation') },
+        { label: text(copy, 'plane.orientation'), value: plane?.orientation ? `${plane.orientation}°` : text(copy, 'tbc.consultation') },
+        { label: text(copy, 'plane.pitch'), value: plane?.pitch ? `${plane.pitch}°` : text(copy, 'tbc.consultation') },
+        { label: text(copy, 'plane.mount'), value: plane?.mount ? text(copy, `mounts.${plane.mount}`) : text(copy, 'tbc.consultation') },
+        { label: text(copy, 'results.size'), value: view.kwp === null ? text(copy, 'tbc.consultation') : `${formatNumber(view.kwp, 1)} kWp` },
+      ],
       kpis: [
-        { label: text(copy, 'results.size'), value: view.kwp === null ? null : `${formatNumber(view.kwp, 1)} kWp`, hint: text(copy, 'tbc.consultation') },
-        { label: text(copy, 'results.generation'), value: view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} kWh`, hint: text(copy, 'results.generationUnknown') },
-        { label: text(copy, 'costs.year1'), value: lines.year1, hint: text(copy, 'costs.empty') },
-        { label: text(copy, 'costs.payback'), value: lines.payback, hint: text(copy, 'costs.empty') },
+        { label: text(copy, 'results.size'), value: view.kwp === null ? null : `${formatNumber(view.kwp, 1)} kWp`, hint: text(copy, 'tbc.consultation'), icon: 'sun' },
+        { label: text(copy, 'results.generation'), value: view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} kWh`, hint: text(copy, 'results.generationUnknown'), icon: 'bolt' },
+        { label: text(copy, 'costs.year1'), value: lines.year1, hint: text(copy, 'costs.empty'), icon: 'pound' },
+        { label: text(copy, 'costs.payback'), value: lines.payback, hint: text(copy, 'costs.empty'), icon: 'leaf' },
       ],
       energyTitle: text(copy, 'costs.energyTitle'),
+      monthlyTitle: text(copy, 'costs.chartMonthly'),
       monthly: view.monthlyKwh,
       months: list(copy, 'costs.months'),
       monthlyMissing: text(copy, 'results.generationUnknown'),
       specificLabel: text(copy, 'costs.specific'),
       specificValue: view.specificYield === null ? text(copy, 'tbc.consultation') : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}`,
+      generationLabel: text(copy, 'results.generation'),
+      generationValue: view.annualKwh === null ? text(copy, 'results.generationUnknown') : `${formatNumber(view.annualKwh)} kWh`,
       assumptions: assumptionSentences(assumptions, copy),
       costsTitle: text(copy, 'costs.title'),
       costsEmpty: text(copy, 'costs.empty'),
-      costs: [
-        ...(lines.capex ? [{ label: text(copy, 'costs.capex'), value: lines.capex }] : []),
-        ...(lines.year1 ? [{ label: text(copy, 'costs.year1'), value: lines.year1 }] : []),
-        ...(lines.payback ? [{ label: text(copy, 'costs.payback'), value: lines.payback }] : []),
-        ...(lines.cumulative ? [{ label: text(copy, 'costs.cumulative'), value: lines.cumulative }] : []),
-        ...(lines.breakeven ? [{ label: text(copy, 'costs.chartCash'), value: lines.breakeven }] : []),
-      ],
-      cashflow: money.cashflow,
+      costs: lines.capex || lines.year1 || lines.payback || lines.cumulative ? [
+        { label: text(copy, 'costs.capex'), value: lines.capex ?? text(copy, 'costs.empty'), icon: 'pound' as const },
+        { label: text(copy, 'costs.year1'), value: lines.year1 ?? text(copy, 'costs.empty'), icon: 'bolt' as const },
+        { label: text(copy, 'costs.payback'), value: lines.payback ?? text(copy, 'costs.empty'), icon: 'sun' as const },
+        { label: text(copy, 'costs.cumulativeShort'), value: lines.cumulative ?? text(copy, 'costs.empty'), icon: 'leaf' as const },
+      ] : [],
+      cashflow: lines.capex || lines.cumulative ? money.cashflow : null,
+      breakevenYear: money.breakevenYear,
+      breakevenMark: money.breakevenYear === null ? '' : text(copy, 'costs.breakevenMark', { year: money.breakevenYear }),
       cashTitle: text(copy, 'costs.chartCash'),
       cashHelp: text(copy, 'costs.chartCashHelp'),
       tariff: lines.tariff,
@@ -397,6 +415,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       footer: text(copy, 'costs.footer'),
       fonts: { regular, semibold, bold },
       logoOnDark,
+      logoOnLight,
     });
     const blob = new Blob([Uint8Array.from(bytes)], { type: 'application/pdf' });
     const link = document.createElement('a');
@@ -634,40 +653,48 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 </p>
               ) : null}
               {blocked ? <p>{text(copy, 'results.shade')}</p> : null}
+              {economics.example ? <p className="lss-pvf-badge">{text(copy, 'costs.exampleBadge')}</p> : null}
               <div className="lss-pvf-kpis">
-                <Kpi label={text(copy, 'results.size')} value={view.kwp === null ? null : `${formatNumber(view.kwp, 1)} kWp`} hint={text(copy, 'tbc.consultation')} />
-                <Kpi label={text(copy, 'results.generation')} value={view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} kWh`} hint={text(copy, 'results.generationUnknown')} />
-                <Kpi label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.empty')} />
-                <Kpi label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.empty')} />
+                <Kpi icon="sun" label={text(copy, 'results.size')} value={view.kwp === null ? null : `${formatNumber(view.kwp, 1)} kWp`} hint={text(copy, 'tbc.consultation')} />
+                <Kpi icon="bolt" label={text(copy, 'results.generation')} value={view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} kWh`} hint={text(copy, 'results.generationUnknown')} />
+                <Kpi icon="pound" label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.empty')} />
+                <Kpi icon="leaf" label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.empty')} />
               </div>
               <p>{text(copy, 'costs.indicative')}</p>
+              {view.monthlyKwh ? (
+                <section>
+                  <h3>{text(copy, 'costs.chartMonthly')}</h3>
+                  <MonthlyChart title={text(copy, 'costs.chartMonthly')} values={view.monthlyKwh} labels={list(copy, 'costs.months')} />
+                </section>
+              ) : null}
               <h3>{text(copy, 'costs.title')}</h3>
-              {economics.example ? <p>{text(copy, 'costs.exampleBanner')}</p> : null}
               {!lines.capex && !lines.payback && !lines.cumulative ? <p>{text(copy, 'costs.empty')}</p> : (
-                <ul>
-                  {lines.capex ? <li>{text(copy, 'costs.capex')}: {lines.capex}</li> : null}
-                  {lines.year1 ? <li>{text(copy, 'costs.year1')}: {lines.year1}</li> : null}
-                  {lines.payback ? <li>{text(copy, 'costs.payback')}: {lines.payback}</li> : null}
-                  {lines.cumulative ? <li>{text(copy, 'costs.cumulative')}: {lines.cumulative}</li> : null}
-                  {lines.breakeven ? <li>{lines.breakeven}</li> : null}
-                  {lines.carbonAnnual ? <li>{text(copy, 'costs.carbonAnnual')}: {lines.carbonAnnual}</li> : null}
-                  {lines.carbonLife ? <li>{text(copy, 'costs.carbonLife')}: {lines.carbonLife}</li> : null}
-                </ul>
+                <div className="lss-pvf-kpis">
+                  <Kpi icon="pound" label={text(copy, 'costs.capex')} value={lines.capex} hint={text(copy, 'costs.empty')} />
+                  <Kpi icon="bolt" label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.empty')} />
+                  <Kpi icon="sun" label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.empty')} />
+                  <Kpi icon="leaf" label={text(copy, 'costs.cumulativeShort')} value={lines.cumulative} hint={text(copy, 'costs.empty')} />
+                </div>
               )}
-              {money.cashflow && money.cashflow.length > 1 ? (
+              {money.cashflow && money.cashflow.length > 1 && (lines.capex || lines.cumulative) ? (
                 <section>
                   <h3>{text(copy, 'costs.chartCash')}</h3>
                   <p>{text(copy, 'costs.chartCashHelp')}</p>
-                  <CashflowChart points={money.cashflow} breakeven={money.breakevenYear} />
+                  <CashflowChart points={money.cashflow} breakeven={money.breakevenYear} breakevenLabel={money.breakevenYear === null ? '' : text(copy, 'costs.breakevenMark', { year: money.breakevenYear })} />
                 </section>
               ) : null}
-              <Charts copy={copy} view={view} />
+              <Charts copy={copy} view={view} hideMonthly={Boolean(view.monthlyKwh)} />
               <h3>{text(copy, 'results.assumptionsTitle')}</h3>
-              <ul>
-                {assumptionSentences(assumptions, copy).map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
+              <table className="lss-pvf-assumptions">
+                <tbody>
+                  {assumptionSentences(assumptions, copy).map((line) => {
+                    const split = line.indexOf(':');
+                    const label = split > 0 ? line.slice(0, split) : line;
+                    const value = split > 0 ? line.slice(split + 1).trim() : '';
+                    return <tr key={line}><th scope="row">{label}</th><td>{value}</td></tr>;
+                  })}
+                </tbody>
+              </table>
               <h3>{text(copy, 'results.cannotTitle')}</h3>
               <ul>{list(copy, 'results.cannot').map((item) => <li key={item}>{item}</li>)}</ul>
               <p>{text(copy, 'results.cannotClose')}</p>
@@ -766,10 +793,23 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   );
 }
 
-function Kpi({ label, value, hint }: { label: string; value: string | null; hint: string }) {
+function KpiIcon({ name }: { name: 'sun' | 'bolt' | 'pound' | 'leaf' }) {
+  if (name === 'sun') {
+    return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="#65BC46" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" stroke="#65BC46" stroke-width="2" /></svg>;
+  }
+  if (name === 'bolt') {
+    return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="#65BC46" /></svg>;
+  }
+  if (name === 'leaf') {
+    return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 10 12 4 20 4c0 8-6 15-15 15z" fill="#65BC46" /></svg>;
+  }
+  return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#65BC46" stroke-width="2" /><text x="12" y="16" text-anchor="middle" fill="#65BC46" font-size="12">£</text></svg>;
+}
+
+function Kpi({ icon, label, value, hint }: { icon: 'sun' | 'bolt' | 'pound' | 'leaf'; label: string; value: string | null; hint: string }) {
   return (
     <div className="lss-pvf-kpi">
-      <p>{label}</p>
+      <p><KpiIcon name={icon} /> {label}</p>
       {value === null ? <p className="lss-pvf-placeholder">{hint}</p> : <strong>{value}</strong>}
     </div>
   );
@@ -810,7 +850,7 @@ function Results({
   );
 }
 
-function Charts({ copy, view }: { copy: CopyTree; view: ReturnType<typeof buildAssessment> }) {
+function Charts({ copy, view, hideMonthly = false }: { copy: CopyTree; view: ReturnType<typeof buildAssessment>; hideMonthly?: boolean }) {
   if (!view.balance) return null;
   const monthly: ChartRow[] = view.balance.monthlyGenerationKwh.map((generation, index) => ({
     label: MONTHS[index],
@@ -824,7 +864,7 @@ function Charts({ copy, view }: { copy: CopyTree; view: ReturnType<typeof buildA
   }));
   return (
     <>
-      <ChartBlock title={text(copy, 'results.chartMonthly')} summary={text(copy, 'results.chartMonthlySummary')} rows={monthly} copy={copy} mode="monthly" />
+      {hideMonthly ? null : <ChartBlock title={text(copy, 'results.chartMonthly')} summary={text(copy, 'results.chartMonthlySummary')} rows={monthly} copy={copy} mode="monthly" />}
       <ChartBlock title={text(copy, 'results.chartDay')} summary={text(copy, 'results.chartDaySummary')} rows={summer} copy={copy} mode="day" />
       <ChartBlock
         title={text(copy, 'results.chartSplit')}

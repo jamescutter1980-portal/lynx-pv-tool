@@ -150,9 +150,37 @@
 .lss-pvf-kpi strong {
   display: block;
   color: var(--lss-pvf-dark);
-  font-size: 1.35rem;
+  font-size: 1.7rem;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.2;
+}
+
+.lss-pvf-kpi-icon {
+  width: 18px;
+  height: 18px;
+  vertical-align: -3px;
+  margin-right: 6px;
+}
+
+.lss-pvf-badge {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 6px 14px;
+  border-radius: 30px;
+  background: var(--lss-pvf-pale);
+  color: var(--lss-pvf-dark);
+  font-weight: 600;
+}
+
+.lss-pvf-assumptions {
+  width: 100%;
+  background: var(--lss-pvf-white);
+  border-radius: 16px;
+}
+
+.lss-pvf-assumptions th {
+  width: 42%;
+  font-weight: 600;
 }
 
 .lss-pvf-figure strong {
