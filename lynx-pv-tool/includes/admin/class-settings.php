@@ -64,7 +64,7 @@ class Lynx_Pv_Tool_Settings {
         $screen = function_exists('get_current_screen') ? get_current_screen() : null;
         $on_tool = $screen && strpos((string) $screen->id, 'lynx-pv-tool') !== false;
         $on_dashboard = $screen && $screen->id === 'dashboard';
-        if (!$on_tool && !$on_dashboard) {
+        if ($on_tool || !$on_dashboard) {
             return;
         }
         $settings = Lynx_Pv_Tool_Options::get();
@@ -80,6 +80,36 @@ class Lynx_Pv_Tool_Settings {
         if ((string) $settings['privacy_notice_version'] === '') {
             echo '<div class="notice notice-info"><p>' . esc_html__('The privacy notice version is empty. Set it when the notice that covers this tool is approved.', 'lynx-pv-tool') . '</p></div>';
         }
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     */
+    private static function render_status($settings) {
+        $items = array();
+        if (Lynx_Pv_Tool_Encryption::key_bytes() === null) {
+            $items[] = array('error', __('Lynx PV Tool cannot store leads until LYNX_PV_TOOL_LEAD_KEY is set in wp-config.php. Leads are not stored in plaintext.', 'lynx-pv-tool'));
+        }
+        if (trim((string) $settings['notify_emails']) === '') {
+            $items[] = array('warning', __('Lynx PV Tool has no notification inbox. Leads can be stored, and no email will be sent.', 'lynx-pv-tool'));
+        }
+        if ((string) $settings['retention_days'] === '') {
+            $items[] = array('warning', __('Lynx PV Tool retention is not set, so stored leads are not purged automatically. This is expected until a retention period is confirmed.', 'lynx-pv-tool'));
+        }
+        if ((string) $settings['privacy_notice_version'] === '') {
+            $items[] = array('info', __('The privacy notice version is empty. Set it when the notice that covers this tool is approved.', 'lynx-pv-tool'));
+        }
+        if ($items === array()) {
+            return;
+        }
+        echo '<div class="lynx-pv-tool-notices">';
+        foreach ($items as $item) {
+            if ($item[1] === '') {
+                continue;
+            }
+            echo '<div class="lynx-pv-tool-status lynx-pv-tool-status-' . esc_attr($item[0]) . '"><p>' . esc_html($item[1]) . '</p></div>';
+        }
+        echo '</div>';
     }
 
     public static function render() {
@@ -106,6 +136,8 @@ class Lynx_Pv_Tool_Settings {
         echo '<h1>' . esc_html__('Lynx PV Tool', 'lynx-pv-tool') . '</h1>';
         echo '<p>' . esc_html__('Draft tool. Do not install it on the live site until Matt Shaw has approved the copy, the figures and the go-live.', 'lynx-pv-tool') . '</p>';
         echo '</div></header>';
+        echo '<hr class="wp-header-end" />';
+        self::render_status($settings);
         echo '<nav class="nav-tab-wrapper">';
         foreach ($tabs as $id => $label) {
             $url = admin_url('admin.php?page=lynx-pv-tool&tab=' . $id);

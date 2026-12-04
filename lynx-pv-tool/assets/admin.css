@@ -22,6 +22,52 @@
   margin: 0 0 6px;
 }
 
+.lynx-pv-tool-status {
+  color: #1d2327;
+  background: #fff;
+  border: 1px solid #dcdcde;
+  border-left-width: 4px;
+  border-left-style: solid;
+  padding: 8px 12px;
+  margin: 12px 0;
+}
+
+.lynx-pv-tool-status p {
+  color: #1d2327;
+  background: transparent;
+  margin: 0.4em 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.lynx-pv-tool-status-warning {
+  background: #fcf9e8;
+  border-left-color: #8a6d00;
+}
+
+.lynx-pv-tool-status-error {
+  background: #fcf0f1;
+  border-left-color: #8a2424;
+}
+
+.lynx-pv-tool-status-info {
+  background: #f0f6fc;
+  border-left-color: #1d4f79;
+}
+
+.lynx-pv-tool-notices:empty,
+.lynx-pv-tool-status:empty,
+body.toplevel_page_lynx-pv-tool .notice:empty {
+  display: none;
+}
+
+body.toplevel_page_lynx-pv-tool .notice,
+body.toplevel_page_lynx-pv-tool .notice p,
+body.toplevel_page_lynx-pv-tool .update-nag,
+body.toplevel_page_lynx-pv-tool .update-nag p {
+  color: #1d2327;
+}
+
 .lynx-pv-tool-admin .lynx-pv-tool-json {
   max-width: 100%;
   overflow: auto;

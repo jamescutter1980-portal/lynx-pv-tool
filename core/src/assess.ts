@@ -17,6 +17,8 @@ export interface PlaneAssessmentInput {
   exclusions: Array<Array<[number, number]>>;
   kwp: number | null;
   moduleCount: number | null;
+  /** PVGIS was called at 1 kWp because the system size is not known. E_y is a specific yield, not the site total. */
+  referenceOnly?: boolean;
   pvgis: unknown;
 }
 
@@ -90,6 +92,8 @@ export function assess(input: {
   let radiationDb = '';
   let yearMin: number | null = null;
   let yearMax: number | null = null;
+  let referenceSpecific = ZERO;
+  let referenceCount = ZERO;
   let drawn = false;
   let orientationSet = input.planes.length > ZERO;
 
@@ -141,6 +145,17 @@ export function assess(input: {
       monthlyKnown = false;
       continue;
     }
+    if (plane.kwp === null || plane.referenceOnly) {
+      kwpKnown = false;
+      annualKnown = false;
+      monthlyKnown = false;
+      referenceSpecific += adjusted.kwh;
+      referenceCount += ONE;
+      radiationDb = parsed.radiationDb || radiationDb;
+      yearMin = parsed.yearMin;
+      yearMax = parsed.yearMax;
+      continue;
+    }
     annual += adjusted.kwh;
     if (parsed.sdY === null) {
       sdKnown = false;
@@ -159,8 +174,10 @@ export function assess(input: {
     yearMax = parsed.yearMax;
   }
 
-  const annualKwh = input.planes.length === ZERO || !annualKnown || shadeBlocked ? null : annual;
-  const specific = annualKwh !== null && kwpKnown && kwp > ZERO ? specificYield(annualKwh, kwp) : null;
+  const annualKwh = input.planes.length === ZERO || !kwpKnown || !annualKnown || shadeBlocked ? null : annual;
+  const specificFromSystem = annualKwh !== null && kwp > ZERO ? specificYield(annualKwh, kwp) : null;
+  const specificFromReference = referenceCount > ZERO && !shadeBlocked ? referenceSpecific / referenceCount : null;
+  const specific = specificFromSystem ?? specificFromReference;
   const patternReady =
     input.annualLoadKwh !== null &&
     input.daysPerWeek !== null &&

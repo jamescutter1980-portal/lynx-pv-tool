@@ -6,5 +6,6 @@ export * from './balance';
 export * from './finance';
 export * from './confidence';
 export * from './assess';
+export * from './presentation';
 export * from './math';
 export * from './patterns';

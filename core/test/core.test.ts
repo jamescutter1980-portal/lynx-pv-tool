@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { assess } from '../src/assess';
+import { assumptionLines } from '../src/presentation';
 import type { AssumptionsFile } from '../src/assumptions';
 import { spreadDailyLoad, balanceSeries, typicalDayBalance } from '../src/balance';
 import { rateConfidence } from '../src/confidence';
@@ -257,6 +258,44 @@ describe('assessment gating', () => {
     expect(view.balance?.method).toBe('typical-day-from-monthly');
   });
 
+  it('does not present a 1 kWp PVGIS total as the site annual generation when the system size is unknown', () => {
+    const view = assess({
+      assumptions,
+      planes: [
+        {
+          mount: 'pitched',
+          pitchDeg: 35,
+          compassDeg: 180,
+          shading: 'not_assessed',
+          ring: null,
+          typedAreaM2: 500,
+          exclusions: [],
+          kwp: null,
+          moduleCount: null,
+          referenceOnly: true,
+          pvgis: warrington,
+        },
+      ],
+      latitude: 53.39,
+      annualLoadKwh: 20000,
+      importRate: 0.25,
+      exportRate: 0,
+      daysPerWeek: 5,
+      hourStart: 8,
+      hourEnd: 18,
+      weekendUsePercent: 0,
+      userCapex: null,
+      showPayback: false,
+      showCarbon: false,
+    });
+    expect(view.kwp).toBeNull();
+    expect(view.annualKwh).toBeNull();
+    expect(view.year1Benefit).toBeNull();
+    expect(view.importSaving).toBeNull();
+    expect(view.balance).toBeNull();
+    expect(view.specificYield).toBeCloseTo(937.49, 2);
+  });
+
   it('does not substitute a yield when near shading has no factor', () => {
     const view = assess({
       assumptions,
@@ -289,6 +328,21 @@ describe('assessment gating', () => {
     expect(view.shadeBlocked).toBe(true);
     expect(view.annualKwh).toBeNull();
     expect(view.importSaving).toBeNull();
+  });
+});
+
+describe('visitor assumption wording', () => {
+  it('does not hand the visitor a config key', () => {
+    const copy = JSON.parse(readFileSync(new URL('../../lynx-pv-tool/copy/en-GB.json', import.meta.url), 'utf8')) as {
+      results: { assumptionLines: Record<string, string> };
+    };
+    const rendered = assumptionLines(assumptions).map((line) => {
+      const template = copy.results.assumptionLines[line.id] ?? '';
+      return template.replace('{value}', String(line.value ?? ''));
+    });
+    expect(rendered.join('\n')).toContain('System losses: 14%');
+    expect(rendered.join('\n')).toContain('to be confirmed by Lynx');
+    expect(rendered.join('\n')).not.toMatch(/pvgis\.lossPercent|module\.wattPeak|mounting\.pitched|mounting\.flat|capex\.bands/);
   });
 });
 

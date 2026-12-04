@@ -22,6 +22,7 @@ export interface PlanePrep {
   layoutStatus: string;
   query: YieldQuery | null;
   suggestion: number | null;
+  referenceOnly: boolean;
 }
 
 function pitched(mount: string): boolean {
@@ -72,12 +73,13 @@ export function preparePlanes(state: ToolState, assumptions: AssumptionsFile): P
     const orientation = numberOrNull(plane.orientation);
     const mountValue = pitched(plane.mount) ? assumptions.assumptions['mounting.pitched']?.value : assumptions.assumptions['mounting.flat']?.value;
     const mounting = mountValue === 'free' || mountValue === 'building' ? mountValue : null;
+    const sizeKnown = kwp !== null && kwp > 0;
     const query: YieldQuery | null =
-      state.lat !== null && state.lon !== null && kwp !== null && pitch !== null && orientation !== null && loss !== null && mounting && plane.mount
+      state.lat !== null && state.lon !== null && pitch !== null && orientation !== null && loss !== null && mounting && plane.mount
         ? {
             lat: state.lat,
             lon: state.lon,
-            peakpower: kwp,
+            peakpower: sizeKnown && kwp !== null ? kwp : 1,
             loss,
             angle: pitch,
             aspect: compassToPvgis(orientation),
@@ -89,12 +91,13 @@ export function preparePlanes(state: ToolState, assumptions: AssumptionsFile): P
     return {
       draft: plane,
       area,
-      kwp,
+      kwp: sizeKnown ? kwp : null,
       moduleCount: layout?.count ?? null,
       gapsLabel: layout?.gapsLabel ?? null,
       layoutStatus: layout?.status ?? (module ? 'no_geometry' : 'module_unconfigured'),
       query,
       suggestion: ring ? longestEdgeBearing(ring) : null,
+      referenceOnly: query !== null && !sizeKnown,
     };
   });
 }
@@ -140,8 +143,9 @@ export function buildAssessment(
       ring: plane.draft.mode === 'draw' ? plane.draft.vertices : null,
       typedAreaM2: plane.draft.mode === 'type' ? numberOrNull(plane.draft.typedArea) : plane.area,
       exclusions: [],
-      kwp: plane.kwp,
+      kwp: plane.referenceOnly ? null : plane.kwp,
       moduleCount: plane.layoutStatus === 'module_unconfigured' ? null : plane.moduleCount,
+      referenceOnly: plane.referenceOnly,
       pvgis: yields[index] ?? null,
     })),
     latitude: state.lat,

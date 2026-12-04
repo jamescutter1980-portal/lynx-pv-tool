@@ -25,6 +25,7 @@ export interface PublicConfig {
     style: 'title-case' | 'lowercase';
     onLight: string;
     onDark: string;
+    mark?: string;
     alt: string;
   };
   assumptions: import('../../core/src/assumptions').AssumptionsFile;

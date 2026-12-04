@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import assumptionsFile from '../../lynx-pv-tool/config/assumptions.json';
 import copyFile from '../../lynx-pv-tool/copy/en-GB.json';
 import type { AssumptionsFile } from '../../core/src/assumptions';
-import { App } from './app';
+import { App, assumptionSentences } from './app';
 import type { PublicConfig } from './api';
 import type { CopyTree } from './i18n';
 
@@ -35,6 +35,7 @@ function config(): PublicConfig {
       style: 'title-case',
       onLight: '/logos/lss-logo-full-dark.png',
       onDark: '/logos/lss-logo-full-white.png',
+      mark: '/logos/lss-logo-mark-dark.png',
       alt: 'Lynx Sustainable Solutions',
     },
   };
@@ -59,12 +60,19 @@ describe('tool shell', () => {
     expect(text).toContain('Carbon impact: Lynx can provide this at consultation.');
     expect(root.querySelector('a[href^="mailto:"]')).toBeNull();
     expect(root.querySelector('input[type="checkbox"]')).toBeNull();
-    const light = root.querySelectorAll('img.lss-pvf-logo-on-light');
     const dark = root.querySelectorAll('img.lss-pvf-logo-on-dark');
-    expect(light.length).toBeGreaterThan(0);
-    expect(dark.length).toBeGreaterThan(0);
-    expect(light[0].getAttribute('src')).toContain('lss-logo-full-dark.png');
+    expect(dark).toHaveLength(1);
     expect(dark[0].getAttribute('src')).toContain('lss-logo-full-white.png');
-    expect(light[0].getAttribute('alt')).toBe('Lynx Sustainable Solutions');
+    expect(dark[0].getAttribute('alt')).toBe('Lynx Sustainable Solutions');
+    expect(root.querySelector('.lss-pvf-card img')).toBeNull();
+    expect(root.querySelector('.lss-pvf-results img')).toBeNull();
+    expect(root.querySelector('img.lss-pvf-logo-mark')?.getAttribute('alt')).toBe('');
+  });
+
+  it('writes assumptions as sentences and never as config keys', () => {
+    const lines = assumptionSentences(assumptions, copy);
+    expect(lines.join('\n')).toContain('System losses: 14% (PVGIS standard, to be confirmed by Lynx)');
+    expect(lines.join('\n')).toContain('to be confirmed by Lynx');
+    expect(lines.join('\n')).not.toMatch(/pvgis\.lossPercent|module\.wattPeak|mounting\.pitched/);
   });
 });

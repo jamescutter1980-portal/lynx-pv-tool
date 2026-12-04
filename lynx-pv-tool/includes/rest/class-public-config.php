@@ -74,6 +74,7 @@ class Lynx_Pv_Tool_Public_Config {
             'requested' => $requested,
             'onLight' => $base . 'lss-logo-full-dark.png',
             'onDark' => $base . 'lss-logo-full-white.png',
+            'mark' => $base . 'lss-logo-mark-dark.png',
             'alt' => 'Lynx Sustainable Solutions',
         );
     }

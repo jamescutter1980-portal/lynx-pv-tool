@@ -14,6 +14,7 @@ export async function buildPdf(input: {
   dateLine: string;
   lines: PdfLine[];
   assumptions: PdfLine[];
+  cannotTitle: string;
   cannot: string[];
   disclaimer: string;
   attributions: string[];
@@ -73,16 +74,21 @@ export async function buildPdf(input: {
   y -= 8;
   for (const line of input.lines) {
     write(line.label, semibold, 11);
-    write(line.value, regular, 11);
+    if (line.value && line.value !== line.label) {
+      write(line.value, regular, 11);
+    }
     y -= 4;
   }
   y -= 6;
   write(input.mapNote, regular, 10);
   y -= 8;
   for (const line of input.assumptions) {
-    write(`${line.label}: ${line.value}`, regular, 9);
+    write(line.value ? `${line.label}: ${line.value}` : line.label, regular, 9);
   }
   y -= 8;
+  if (input.cannotTitle) {
+    write(input.cannotTitle, semibold, 12);
+  }
   for (const item of input.cannot) {
     write(item, regular, 10);
   }
@@ -94,8 +100,11 @@ export async function buildPdf(input: {
   }
   const total = pages.length;
   pages.forEach((item, index) => {
-    item.drawText(input.footer, { x: margin, y: 36, size: 8, font: regular, color: dark });
-    item.drawText(`Page ${index + 1} of ${total}`, { x: 470, y: 36, size: 8, font: regular, color: dark });
+    const footerLines = wrap(input.footer, regular, 8, 430);
+    footerLines.forEach((line, lineIndex) => {
+      item.drawText(line, { x: margin, y: 40 - lineIndex * 10, size: 8, font: regular, color: dark });
+    });
+    item.drawText(`Page ${index + 1} of ${total}`, { x: 500, y: 40, size: 8, font: regular, color: dark });
   });
   return pdf.save();
 }

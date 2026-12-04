@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { numberFrom, kwpForDemand, type AssumptionsFile } from '../../core/src/index';
+import { assumptionLines, numberFrom, kwpForDemand, type AssumptionsFile, type AssumptionLine } from '../../core/src/index';
 import { ApiError, apiFetch, readError, type PublicConfig } from './api';
 import { ChartBlock, type ChartRow } from './charts';
 import { formatGbp, formatNumber, londonDate, reportFileName } from './format';
@@ -123,7 +123,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
     let cancelled = false;
     const timer = window.setTimeout(() => {
       setYieldStatus('loading');
-      postYield(config, copy, ready, state, assumptions)
+      postYield(config, copy, ready, state, prepared.every((plane) => plane.referenceOnly))
         .then((rows) => {
           if (cancelled) return;
           setYieldRows(rows);
@@ -347,10 +347,8 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       prepared: state.ref ? text(copy, 'pdf.prepared', { name: state.lead.name, organisation: state.lead.organisation }) : '',
       dateLine: londonDate(),
       lines: figureLines(copy, view, yieldError, blocked),
-      assumptions: Object.entries(assumptions.assumptions).slice(0, 12).map(([key, entry]) => ({
-        label: key,
-        value: `${entry.value === null ? text(copy, 'tbc.consultation') : String(entry.value)} ${entry.unit ?? ''} · ${entry.source}`,
-      })),
+      assumptions: assumptionSentences(assumptions, copy).map((line) => ({ label: line, value: '' })),
+      cannotTitle: text(copy, 'results.cannotTitle'),
       cannot: list(copy, 'results.cannot'),
       disclaimer: text(copy, 'disclaimer.full'),
       attributions: [
@@ -386,16 +384,11 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   return (
     <div lang="en-GB">
       <p className="lss-pvf-live" aria-live="polite">{live}</p>
-      {hero ? (
-        <header className="lss-pvf-hero">
-          <BrandLogo config={config} tone="on-dark" />
-          <p className="lss-pvf-eyebrow">{text(copy, 'hero.eyebrow')}</p>
-          <h1>{heading}</h1>
-          <p>{text(copy, 'hero.intro')}</p>
-        </header>
-      ) : (
+      <header className="lss-pvf-hero">
+        <BrandLogo config={config} tone="on-dark" />
         <h1>{heading}</h1>
-      )}
+        {hero ? <p>{text(copy, 'hero.intro')}</p> : null}
+      </header>
       <nav aria-label={text(copy, 'stepper.label')}>
         <ol className="lss-pvf-stepper">
           {[0, 1, 2, 3, 4, 5, 6].map((step) => (
@@ -411,7 +404,6 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       <p>{state.step === 0 ? text(copy, 'stepper.introduction') : text(copy, 'stepper.stepOf', { step: state.step })}</p>
       <div className="lss-pvf-layout">
         <div className="lss-pvf-card">
-          <BrandLogo config={config} tone="on-light" />
           {state.step === 0 ? (
             <section>
               <p>{text(copy, 'intro.commercial')}</p>
@@ -607,8 +599,8 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               <Charts copy={copy} view={view} />
               <h3>{text(copy, 'results.assumptionsTitle')}</h3>
               <ul>
-                {Object.entries(assumptions.assumptions).slice(0, 8).map(([key, entry]) => (
-                  <li key={key}>{key}: {entry.value === null ? text(copy, 'tbc.consultation') : String(entry.value)} {entry.unit}. {entry.source}</li>
+                {assumptionSentences(assumptions, copy).map((line) => (
+                  <li key={line}>{line}</li>
                 ))}
               </ul>
               <h3>{text(copy, 'results.cannotTitle')}</h3>
@@ -690,15 +682,14 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
           </div>
           {Object.keys(errors).length ? <p className="lss-pvf-error" role="alert">{text(copy, 'errors.summary')}</p> : null}
         </div>
-        <Results config={config} copy={copy} view={view} yieldStatus={yieldStatus} yieldError={yieldError} blocked={blocked} markTbc={config.flags.markTbc} onRetry={() => setRetry((value) => value + 1)} />
+        <Results copy={copy} view={view} yieldStatus={yieldStatus} yieldError={yieldError} blocked={blocked} onRetry={() => setRetry((value) => value + 1)} />
       </div>
       <div className="lss-pvf-summary" aria-hidden="false">
-        <BrandLogo config={config} tone="on-dark" />
-        <p>{text(copy, 'results.generation')}</p>
-        <strong>{view.annualKwh === null ? text(copy, 'results.waiting') : formatNumber(view.annualKwh)}</strong>
+        <p>{view.annualKwh !== null ? text(copy, 'results.generation') : view.specificYield !== null ? `${text(copy, 'results.yield')}, ${text(copy, 'results.yieldUnit')}` : text(copy, 'results.yield')}</p>
+        {view.annualKwh !== null ? <strong>{formatNumber(view.annualKwh)}</strong> : view.specificYield !== null ? <strong>{formatNumber(view.specificYield)}</strong> : <p className="lss-pvf-placeholder">{text(copy, 'results.waiting')}</p>}
       </div>
       <footer className="lss-pvf-footer">
-        <BrandLogo config={config} tone="on-light" />
+        {config.logos?.mark ? <img className="lss-pvf-logo lss-pvf-logo-mark" src={config.logos.mark} alt="" /> : null}
         <p>{text(copy, 'footer.pvgis', { years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '', database: view.radiationDb || 'PVGIS' })}</p>
         <p>{text(copy, 'footer.postcodes')}</p>
         <p>{text(copy, 'footer.imagery')}</p>
@@ -711,64 +702,32 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
 }
 
 function Results({
-  config,
   copy,
   view,
   yieldStatus,
   yieldError,
   blocked,
-  markTbc,
   onRetry,
 }: {
-  config: PublicConfig;
   copy: CopyTree;
   view: ReturnType<typeof buildAssessment>;
   yieldStatus: string;
   yieldError: string;
   blocked: boolean;
-  markTbc: boolean;
   onRetry: () => void;
 }) {
-  const generation = blocked
-    ? text(copy, 'results.shade')
-    : yieldStatus === 'error'
-      ? yieldError || text(copy, 'errors.pvgis')
-      : view.annualKwh === null
-        ? text(copy, 'results.waiting')
-        : `${formatNumber(view.annualKwh)} ${text(copy, 'units.kwh')}`;
   return (
     <aside className="lss-pvf-results" aria-label={text(copy, 'results.title')}>
-      <BrandLogo config={config} tone="on-dark" />
       <h2>{text(copy, 'results.title')}</h2>
       {yieldStatus === 'loading' ? <p>{text(copy, 'results.loading')}</p> : null}
-      <figure className="lss-pvf-figure">
-        <figcaption>{text(copy, 'results.size')} <Source label={text(copy, 'results.size')} detail={view.moduleCount === null ? text(copy, 'plane.module') : text(copy, 'results.yourArea')} /></figcaption>
-        <strong>{view.kwp === null ? text(copy, 'tbc.consultation') : `${formatNumber(view.kwp, 1)} ${text(copy, 'units.kwp')}`}</strong>
-        {markTbc && view.kwp === null ? <span className="lss-pvf-tbc">{text(copy, 'tbc.badge')}</span> : null}
-      </figure>
-      <figure className="lss-pvf-figure">
-        <figcaption>{text(copy, 'results.generation')} <Source label={text(copy, 'results.generation')} detail={text(copy, 'results.generationNote')} /></figcaption>
-        <strong>{generation}</strong>
-        {view.annualLow !== null && view.annualHigh !== null ? <p>{text(copy, 'results.range', { low: formatNumber(view.annualLow), high: formatNumber(view.annualHigh) })}</p> : null}
-      </figure>
+      <Figure label={text(copy, 'results.size')} detail={view.moduleCount === null ? text(copy, 'plane.module') : text(copy, 'results.yourArea')} value={view.kwp === null ? null : `${formatNumber(view.kwp, 1)} ${text(copy, 'units.kwp')}`} placeholder={text(copy, 'tbc.consultation')} />
+      <Figure label={text(copy, 'results.generation')} detail={text(copy, 'results.generationNote')} value={view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} ${text(copy, 'units.kwh')}`} placeholder={blocked ? text(copy, 'results.shade') : yieldStatus === 'error' ? yieldError || text(copy, 'errors.pvgis') : text(copy, 'results.generationUnknown')} note={view.annualLow !== null && view.annualHigh !== null ? text(copy, 'results.range', { low: formatNumber(view.annualLow), high: formatNumber(view.annualHigh) }) : undefined} />
       {yieldStatus === 'error' ? <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={onRetry}>{text(copy, 'actions.retry')}</button> : null}
-      <figure className="lss-pvf-figure">
-        <figcaption>{text(copy, 'results.yield')} <Source label={text(copy, 'results.yield')} detail={text(copy, 'results.pvgisSource', { database: view.radiationDb, years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '' })} /></figcaption>
-        <strong>{view.specificYield === null ? text(copy, 'tbc.consultation') : `${formatNumber(view.specificYield)} kWh/kWp`}</strong>
-      </figure>
-      <figure className="lss-pvf-figure">
-        <figcaption>{text(copy, 'results.split')} <Source label={text(copy, 'results.split')} detail={text(copy, 'results.profileSource')} /></figcaption>
-        <strong>{view.balance ? text(copy, 'results.selfLine', { self: formatNumber(view.balance.selfConsumedKwh), exported: formatNumber(view.balance.exportedKwh) }) : text(copy, 'results.waiting')}</strong>
-      </figure>
-      <figure className="lss-pvf-figure">
-        <figcaption>{text(copy, 'results.saving')} <Source label={text(copy, 'results.saving')} detail={text(copy, 'results.savingNote')} /></figcaption>
-        <strong>{view.year1Benefit === null ? text(copy, 'results.waiting') : formatGbp(view.year1Benefit)}</strong>
-      </figure>
-      <figure className="lss-pvf-figure">
-        <figcaption>{text(copy, 'results.payback')} <Source label={text(copy, 'results.payback')} detail={view.paybackMode === 'user' ? text(copy, 'results.paybackUser') : text(copy, 'results.price')} /></figcaption>
-        <strong>{view.paybackYears === null ? text(copy, 'results.price') : `${formatNumber(view.paybackYears, 1)} ${text(copy, 'units.years')}`}</strong>
-      </figure>
-      {view.carbonHidden ? <p>{text(copy, 'results.carbon')}</p> : null}
+      <Figure label={text(copy, 'results.yield')} detail={view.annualKwh === null && view.specificYield !== null ? text(copy, 'results.yieldWhenSizeUnknown') : text(copy, 'results.pvgisSource', { database: view.radiationDb, years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '' })} value={view.specificYield === null ? null : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}`} placeholder={text(copy, 'results.waiting')} />
+      <Figure label={text(copy, 'results.split')} detail={text(copy, 'results.profileSource')} value={view.balance ? text(copy, 'results.selfLine', { self: formatNumber(view.balance.selfConsumedKwh), exported: formatNumber(view.balance.exportedKwh) }) : null} placeholder={text(copy, 'results.generationUnknown')} />
+      <Figure label={text(copy, 'results.saving')} detail={text(copy, 'results.savingNote')} value={view.annualKwh !== null && view.year1Benefit !== null ? formatGbp(view.year1Benefit) : null} placeholder={text(copy, 'results.savingUnknown')} />
+      <Figure label={text(copy, 'results.payback')} detail={view.paybackMode === 'user' ? text(copy, 'results.paybackUser') : text(copy, 'results.price')} value={view.paybackYears === null ? null : `${formatNumber(view.paybackYears, 1)} ${text(copy, 'units.years')}`} placeholder={text(copy, 'results.price')} />
+      {view.carbonHidden ? <p className="lss-pvf-placeholder">{text(copy, 'results.carbon')}</p> : null}
       <p>{text(copy, 'results.confidenceTitle')}: {view.confidence.rating ? text(copy, `results.confidence${capitalise(view.confidence.rating)}`) : text(copy, 'tbc.consultation')}</p>
       <p>{text(copy, 'results.confidenceNote')}</p>
     </aside>
@@ -802,11 +761,31 @@ function Charts({ copy, view }: { copy: CopyTree; view: ReturnType<typeof buildA
   );
 }
 
+function Figure({ label, detail, value, placeholder, note }: { label: string; detail: string; value: string | null; placeholder: string; note?: string }) {
+  return (
+    <figure className="lss-pvf-figure">
+      <figcaption>{label} <Source label={label} detail={detail} /></figcaption>
+      {value === null ? <p className="lss-pvf-placeholder">{placeholder}</p> : <strong>{value}</strong>}
+      {note ? <p>{note}</p> : null}
+    </figure>
+  );
+}
+
+export function assumptionSentences(file: AssumptionsFile, copy: CopyTree): string[] {
+  return assumptionLines(file).map((line: AssumptionLine) => {
+    if (line.id === 'losses' || line.id === 'escalation') {
+      return text(copy, `results.assumptionLines.${line.id}`, { value: String(line.value ?? '') });
+    }
+    return text(copy, `results.assumptionLines.${line.id}`);
+  }).filter((line) => line !== '' && !/[a-z]+\.[a-zA-Z]/.test(line));
+}
+
 function figureLines(copy: CopyTree, view: ReturnType<typeof buildAssessment>, yieldError: string, blocked: boolean): Array<{ label: string; value: string }> {
   return [
     { label: text(copy, 'results.size'), value: view.kwp === null ? text(copy, 'tbc.consultation') : `${formatNumber(view.kwp, 1)} kWp` },
-    { label: text(copy, 'results.generation'), value: blocked ? text(copy, 'results.shade') : yieldError || (view.annualKwh === null ? text(copy, 'tbc.consultation') : `${formatNumber(view.annualKwh)} kWh`) },
-    { label: text(copy, 'results.saving'), value: view.year1Benefit === null ? text(copy, 'results.waiting') : formatGbp(view.year1Benefit) },
+    { label: text(copy, 'results.yield'), value: view.specificYield === null ? text(copy, 'results.waiting') : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}` },
+    { label: text(copy, 'results.generation'), value: view.annualKwh === null ? (blocked ? text(copy, 'results.shade') : yieldError || text(copy, 'results.generationUnknown')) : `${formatNumber(view.annualKwh)} kWh` },
+    { label: text(copy, 'results.saving'), value: view.annualKwh === null || view.year1Benefit === null ? text(copy, 'results.savingUnknown') : formatGbp(view.year1Benefit) },
     { label: text(copy, 'results.payback'), value: view.paybackYears === null ? text(copy, 'results.price') : formatNumber(view.paybackYears, 1) },
     { label: text(copy, 'results.carbon'), value: text(copy, 'results.carbon') },
   ];
@@ -825,14 +804,14 @@ function patchLead(setState: (value: ToolState | ((current: ToolState) => ToolSt
   setState((current) => ({ ...current, lead: { ...current.lead, ...partial } }));
 }
 
-async function postYield(config: PublicConfig, copy: CopyTree, queries: YieldQuery[], state: ToolState, assumptions: AssumptionsFile): Promise<Array<Record<string, unknown>>> {
+async function postYield(config: PublicConfig, copy: CopyTree, queries: YieldQuery[], state: ToolState, referenceOnly: boolean): Promise<Array<Record<string, unknown>>> {
   let next = queries;
   const response = await apiFetch(config, 'yield', { method: 'POST', body: JSON.stringify({ planes: next }) });
   if (!response.ok) {
     throw new ApiError(await readError(response, text(copy, 'errors.pvgis')), response.status);
   }
   const body = (await response.json()) as { planes: Array<Record<string, unknown>> };
-  if (state.sizing !== 'match') return body.planes;
+  if (referenceOnly || state.sizing !== 'match') return body.planes;
   const load = annualLoad(state).kwh;
   const kMatch = Number(state.kMatch);
   const totalKwp = next.reduce((sum, query) => sum + query.peakpower, 0);
