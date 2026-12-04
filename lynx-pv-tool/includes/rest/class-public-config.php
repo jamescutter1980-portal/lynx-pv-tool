@@ -55,6 +55,7 @@ class Lynx_Pv_Tool_Public_Config {
             'logos' => is_array($context['logos'] ?? null) ? $context['logos'] : array(),
             'assumptions' => $assumptions,
             'copy' => $copy,
+            'economics' => Lynx_Pv_Tool_Economics::public_payload($settings),
         );
     }
 

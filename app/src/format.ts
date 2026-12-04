@@ -14,6 +14,15 @@ export function formatGbp(value: number): string {
   }).format(value);
 }
 
+export function ukLongDate(date = new Date()): string {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/London',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+}
+
 export function londonDate(date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Europe/London',

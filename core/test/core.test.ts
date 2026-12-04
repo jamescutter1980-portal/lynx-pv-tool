@@ -5,7 +5,7 @@ import { assumptionLines } from '../src/presentation';
 import type { AssumptionsFile } from '../src/assumptions';
 import { spreadDailyLoad, balanceSeries, typicalDayBalance } from '../src/balance';
 import { rateConfidence } from '../src/confidence';
-import { escalated, resolvePayback, yearOne } from '../src/finance';
+import { bandForSize, escalated, projectCosts, resolvePayback, yearOne, type CostBand } from '../src/finance';
 import { compassToPvgis, describeArea, fromLocalMetres, planAreaM2, pvgisToCompass, ringSelfIntersects, slopeAreaM2 } from '../src/geometry';
 import { layoutModules } from '../src/layout';
 import { HALF_TURN_DEG, ZERO } from '../src/math';
@@ -190,6 +190,121 @@ describe('finance and confidence', () => {
     const own = resolvePayback({ userCapex: 8000, bandPerKwp: null, kwp: 40, showPayback: false, year1Benefit: 1000 });
     expect(own.mode).toBe('user');
     expect(own.years).toBeCloseTo(8, 5);
+  });
+
+  it('does not turn an empty cost setting into zero', () => {
+    const bands = (JSON.parse(readFileSync(new URL('../../lynx-pv-tool/config/cost-bands.json', import.meta.url), 'utf8')) as { bands: CostBand[] }).bands.map((band) => ({
+      ...band,
+      lowPerKwp: null,
+      highPerKwp: null,
+    }));
+    const result = projectCosts({
+      annualKwh: 93749,
+      kwp: 100,
+      profileSelfKwh: 40000,
+      profileExportKwh: 53749,
+      selfPercent: null,
+      importGbp: null,
+      exportGbp: null,
+      inflationPercent: null,
+      degradationPercent: 0.5,
+      years: 25,
+      omPerKwp: null,
+      bands,
+      userCapex: null,
+      carbonKgPerKwh: null,
+    });
+    expect(result.capexLow).toBeNull();
+    expect(result.capexHigh).toBeNull();
+    expect(result.year1Saving).toBeNull();
+    expect(result.paybackLow).toBeNull();
+    expect(result.cumulativeNet).toBeNull();
+    expect(result.cashflow).toBeNull();
+    expect(result.carbonAnnualKg).toBeNull();
+    expect(result.breakevenYear).toBeNull();
+  });
+
+  it('prices a sized system from bands, a self-consumption share, degradation and O&M', () => {
+    const edges = (JSON.parse(readFileSync(new URL('../../lynx-pv-tool/config/cost-bands.json', import.meta.url), 'utf8')) as { bands: CostBand[] }).bands;
+    expect(bandForSize(49, edges.map((band) => ({ ...band, lowPerKwp: 1, highPerKwp: 1 })))?.id).toBe('under50');
+    expect(bandForSize(50, edges.map((band) => ({ ...band, lowPerKwp: 1, highPerKwp: 1 })))?.id).toBe('to250');
+    expect(bandForSize(100, edges.map((band) => ({ ...band, lowPerKwp: 1, highPerKwp: 1 })))?.id).toBe('to250');
+    expect(bandForSize(250, edges.map((band) => ({ ...band, lowPerKwp: 1, highPerKwp: 1 })))?.id).toBe('to250');
+    expect(bandForSize(1000, edges.map((band) => ({ ...band, lowPerKwp: 1, highPerKwp: 1 })))?.id).toBe('to1000');
+    expect(bandForSize(1001, edges.map((band) => ({ ...band, lowPerKwp: 1, highPerKwp: 1 })))?.id).toBe('over1000');
+
+    const bands = edges.map((band) => ({ ...band, lowPerKwp: band.id === 'to250' ? 1000 : 1, highPerKwp: band.id === 'to250' ? 2000 : 1 }));
+    const priced = projectCosts({
+      annualKwh: 1000,
+      kwp: 100,
+      profileSelfKwh: null,
+      profileExportKwh: null,
+      selfPercent: 50,
+      importGbp: 0.2,
+      exportGbp: 0.1,
+      inflationPercent: 0,
+      degradationPercent: 0,
+      years: 2,
+      omPerKwp: 0,
+      bands,
+      userCapex: null,
+      carbonKgPerKwh: 0.2,
+    });
+    expect(priced.capexLow).toBeCloseTo(100000, 5);
+    expect(priced.capexHigh).toBeCloseTo(200000, 5);
+    expect(priced.year1Saving).toBeCloseTo(150, 5);
+    expect(priced.paybackLow).toBeCloseTo(100000 / 150, 5);
+    expect(priced.paybackHigh).toBeCloseTo(200000 / 150, 5);
+    expect(priced.cumulativeNet).toBeCloseTo(300, 5);
+    expect(priced.cashflow?.[0].cumulative).toBeCloseTo(-150000, 5);
+    expect(priced.breakevenYear).toBeNull();
+    expect(priced.carbonAnnualKg).toBeCloseTo(200, 5);
+    expect(priced.carbonLifetimeKg).toBeCloseTo(400, 5);
+    expect(priced.split).toBe('setting');
+
+    const early = projectCosts({
+      annualKwh: 1000,
+      kwp: 1,
+      profileSelfKwh: null,
+      profileExportKwh: null,
+      selfPercent: 100,
+      importGbp: 0.5,
+      exportGbp: null,
+      inflationPercent: 0,
+      degradationPercent: 10,
+      years: 2,
+      omPerKwp: 0,
+      bands: edges.map((band) => ({ ...band, lowPerKwp: 100, highPerKwp: 100 })),
+      userCapex: 80,
+      carbonKgPerKwh: 0.2,
+    });
+    expect(early.year1Saving).toBeCloseTo(500, 5);
+    expect(early.cumulativeNet).toBeCloseTo(500 + 450, 5);
+    expect(early.carbonLifetimeKg).toBeCloseTo(380, 5);
+    expect(early.userPayback).toBeCloseTo(80 / 500, 5);
+    expect(early.cashflow?.[0].cumulative).toBeCloseTo(-100, 5);
+    expect(early.breakevenYear).toBe(1);
+
+    const withoutOm = projectCosts({
+      annualKwh: 1000,
+      kwp: 100,
+      profileSelfKwh: 500,
+      profileExportKwh: 500,
+      selfPercent: null,
+      importGbp: 0.2,
+      exportGbp: 0.1,
+      inflationPercent: 0,
+      degradationPercent: 0,
+      years: 2,
+      omPerKwp: null,
+      bands,
+      userCapex: null,
+      carbonKgPerKwh: null,
+    });
+    expect(withoutOm.year1Saving).toBeCloseTo(150, 5);
+    expect(withoutOm.cumulativeNet).toBeNull();
+    expect(withoutOm.cashflow).toBeNull();
+    expect(withoutOm.split).toBe('profile');
   });
 
   it('rates confidence from the shown rubric and hides it when thresholds are null', () => {

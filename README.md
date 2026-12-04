@@ -23,6 +23,16 @@ Full steps for the site manager are in [docs/install.md](docs/install.md). Short
 
 Rollback: deactivate the plugin, or replace the folder with the previous zip and activate it again. Leads stay unless **Delete all lead data on uninstall** was ticked before the plugin was deleted.
 
+## Try it without the live site
+
+Do not install this on https://lynxsustainablesolutions.co.uk/.
+
+WordPress Playground opens a temporary site in the browser. Cost fields start empty. The download does not ask for the consultation form. Leads on that site use a public demo key that must not be copied to a real server. The site disappears when the tab is closed.
+
+https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/jamescutter1980-portal/lynx-pv-tool/cursor/lynx-pv-tool-mvp-b664/docs/playground-blueprint.json
+
+Local WP, Local, or any other local WordPress 6.6 or newer: upload `dist/lynx-pv-tool-0.1.0.zip`, activate it, add a page with `[lynx_pv_tool hero="true"]`, and open **Lynx PV Tool → Costs and payback**. Leave the prices empty, or click **Load example values (not Lynx-approved)** and save. Details are in [docs/install.md](docs/install.md).
+
 ## Tests
 
 Local only. PHP 8.1 or newer and Node 22 are enough for the automated suite. A full WordPress activation check is in [docs/test-plan.md](docs/test-plan.md).

@@ -30,6 +30,7 @@ export interface PublicConfig {
   };
   assumptions: import('../../core/src/assumptions').AssumptionsFile;
   copy: import('./i18n').CopyTree;
+  economics?: import('./money').Economics;
 }
 
 export class ApiError extends Error {

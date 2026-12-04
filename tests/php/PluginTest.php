@@ -146,6 +146,15 @@ class PluginTest extends TestCase {
         $this->assertTrue($config['flags']['pdfRequiresLead']);
         $this->assertArrayNotHasKey('residentialMode', $config['flags']);
         $this->assertSame(array(), $config['contact']);
+        $this->assertFalse($config['economics']['example']);
+        $this->assertNull($config['economics']['importPence']);
+        $this->assertNull($config['economics']['exportPence']);
+        $this->assertNull($config['economics']['kwpPerM2']);
+        $this->assertNull($config['economics']['omPerKwp']);
+        $this->assertNull($config['economics']['carbonKgPerKwh']);
+        $this->assertSame(0.5, $config['economics']['degradationPercent']);
+        $this->assertSame(25.0, $config['economics']['years']);
+        $this->assertNull($config['economics']['bands'][0]['lowPerKwp']);
         $this->assertSame(array('lynx_pv_tool_cache'), Lynx_Pv_Tool_Plugin::tables_to_drop(false));
         $this->assertContains('lynx_pv_tool_leads', Lynx_Pv_Tool_Plugin::tables_to_drop(true));
         $this->assertFalse(Lynx_Pv_Tool_Plugin::https_decision(false, 'production', 'lynxsustainablesolutions.co.uk'));

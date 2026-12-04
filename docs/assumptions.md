@@ -31,7 +31,13 @@ Self-consumption uses a typical day fitted to the PVGIS monthly totals, not an h
 
 Year-1 import saving is self-consumed kilowatt-hours times the visitor's import rate. Export income uses their export rate. Escalation is 0% ("today's prices") and is still marked to be confirmed, so it does not change year 1.
 
-Payback is hidden unless the visitor types a cost, in which case it is labelled as their figure. Lynx cost bands are null and the payback flag is off, so no Lynx payback is shown. O&M, carbon, degradation and lifetime are hidden.
+Payback, capex, O&M, inflation, the self-consumption share and the grid carbon factor ship empty in the Costs and payback settings. An empty price is not treated as zero. Until those fields are filled, the report shows "Costs and payback: Lynx will confirm at consultation."
+
+Panel degradation is prefilled at 0.5% per year and the analysis period at 25 years. Both are labelled as industry assumptions, not Lynx measurements or a warranty. Year 1 is not degraded. Later years reduce generation by that percentage, compound. Price change and operation and maintenance, once entered, are applied to each later year. Simple payback is the indicative cost divided by the year-1 saving and does not include degradation. The cash-flow chart starts at the midpoint of the cost range.
+
+The example file `config/example-costs.json` is loaded only when an administrator clicks "Load example values (not Lynx-approved)". Those numbers are round placeholders.
+
+The carbon setting is the DESNZ greenhouse gas conversion factor for UK electricity generated, in kg CO2e per kWh, with the publication year named. It is empty until someone enters it. The 2025 factor published on 10 June 2025 is 0.177 kg CO2e per kWh and uses 2023 grid data. No tree, car or home equivalent is shown.
 
 ## Confidence
 

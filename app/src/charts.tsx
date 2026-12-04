@@ -7,6 +7,26 @@ export interface ChartRow {
   load: number;
 }
 
+export function CashflowChart({ points, breakeven }: { points: Array<{ year: number; cumulative: number }>; breakeven: number | null }) {
+  const width = 640;
+  const height = 220;
+  const values = points.map((point) => point.cumulative);
+  const min = Math.min(0, ...values);
+  const max = Math.max(0, ...values);
+  const span = Math.max(max - min, 1);
+  const xFor = (year: number) => 36 + (year / Math.max(points[points.length - 1]?.year ?? 1, 1)) * (width - 52);
+  const yFor = (value: number) => 24 + ((max - value) / span) * 160;
+  const line = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${xFor(point.year)} ${yFor(point.cumulative)}`).join(' ');
+  const zero = yFor(0);
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Cumulative cash flow">
+      <line x1="36" y1={zero} x2={width - 16} y2={zero} stroke="#666666" stroke-width="1" />
+      <path d={line} fill="none" stroke="#0E1A14" stroke-width="3" />
+      {breakeven !== null ? <line x1={xFor(breakeven)} y1="20" x2={xFor(breakeven)} y2="190" stroke="#65BC46" stroke-width="2" /> : null}
+    </svg>
+  );
+}
+
 export function ChartBlock({
   title,
   summary,

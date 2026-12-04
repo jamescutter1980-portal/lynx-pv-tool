@@ -45,7 +45,7 @@ export function rateInPounds(value: string, usePence: boolean): number | null {
   return usePence ? parsed / 100 : parsed;
 }
 
-export function preparePlanes(state: ToolState, assumptions: AssumptionsFile): PlanePrep[] {
+export function preparePlanes(state: ToolState, assumptions: AssumptionsFile, densityKwpPerM2: number | null = null): PlanePrep[] {
   const module = moduleFromAssumptions(
     numberFrom(assumptions, 'module.widthMm'),
     numberFrom(assumptions, 'module.heightMm'),
@@ -68,6 +68,9 @@ export function preparePlanes(state: ToolState, assumptions: AssumptionsFile): P
     let kwp = layout && layout.kwp !== null ? layout.kwp : null;
     if (kwp === null && userTotal !== null && userTotal > 0 && area && areaSum > 0) {
       kwp = state.planes.length === 1 ? userTotal : userTotal * (area / areaSum);
+    }
+    if ((kwp === null || kwp <= 0) && densityKwpPerM2 !== null && densityKwpPerM2 > 0 && area && area > 0) {
+      kwp = area * densityKwpPerM2;
     }
     const pitch = numberOrNull(plane.pitch);
     const orientation = numberOrNull(plane.orientation);
@@ -130,8 +133,9 @@ export function buildAssessment(
   assumptions: AssumptionsFile,
   yields: Array<Record<string, unknown> | null>,
   flags: { showPayback: boolean; showCarbon: boolean },
+  densityKwpPerM2: number | null = null,
 ): Assessment {
-  const prepared = preparePlanes(state, assumptions);
+  const prepared = preparePlanes(state, assumptions, densityKwpPerM2);
   const load = annualLoad(state);
   return assess({
     assumptions,

@@ -2,8 +2,9 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { assumptionLines, numberFrom, kwpForDemand, type AssumptionsFile, type AssumptionLine } from '../../core/src/index';
 import { ApiError, apiFetch, readError, type PublicConfig } from './api';
-import { ChartBlock, type ChartRow } from './charts';
-import { formatGbp, formatNumber, londonDate, reportFileName } from './format';
+import { CashflowChart, ChartBlock, type ChartRow } from './charts';
+import { formatNumber, reportFileName, ukLongDate } from './format';
+import { costLines, economicsFrom, quoteCosts } from './money';
 import { list, text, type CopyTree } from './i18n';
 import type { MapHandle } from './map/createMap';
 import { annualLoad, buildAssessment, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
@@ -92,7 +93,8 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
     }
   }, [state.step, state.lead.renderedAt]);
 
-  const prepared = useMemo(() => preparePlanes(state, assumptions), [state, assumptions]);
+  const economics = economicsFrom(config);
+  const prepared = useMemo(() => preparePlanes(state, assumptions, economics.kwpPerM2), [state, assumptions, economics.kwpPerM2]);
   const blocked = shadeBlocks(state, assumptions);
   const signature = JSON.stringify({
     lat: state.lat,
@@ -192,9 +194,14 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   }, [state.planes, state.lat, state.lon]);
 
   const view = useMemo(
-    () => buildAssessment(state, assumptions, yieldRows, config.flags),
-    [state, assumptions, yieldRows, config.flags],
+    () => buildAssessment(state, assumptions, yieldRows, config.flags, economics.kwpPerM2),
+    [state, assumptions, yieldRows, config.flags, economics.kwpPerM2],
   );
+  const money = useMemo(
+    () => quoteCosts(config, state, view.annualKwh, view.kwp, view.balance?.selfConsumedKwh ?? null, view.balance?.exportedKwh ?? null),
+    [config, state, view.annualKwh, view.kwp, view.balance],
+  );
+  const lines = costLines(copy, economics, money, state);
   const load = annualLoad(state);
 
   function patch(partial: Partial<ToolState>) {
@@ -340,24 +347,54 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       fetch(config.fonts.bold).then((response) => response.arrayBuffer()),
       config.logos?.onDark ? fetch(config.logos.onDark).then((response) => response.arrayBuffer()) : Promise.resolve(undefined),
     ]);
+    const contactLines = [
+      ...(config.contact.email ? [config.contact.email] : []),
+      ...(config.contact.phone ? [config.contact.phone] : []),
+    ];
     const bytes = await buildPdf({
-      title: text(copy, 'pdf.title'),
-      brand: text(copy, 'brandName'),
-      siteLine: [state.siteName, state.postcode, state.country].filter(Boolean).join(', '),
-      prepared: state.ref ? text(copy, 'pdf.prepared', { name: state.lead.name, organisation: state.lead.organisation }) : '',
-      dateLine: londonDate(),
-      lines: figureLines(copy, view, yieldError, blocked),
-      assumptions: assumptionSentences(assumptions, copy).map((line) => ({ label: line, value: '' })),
-      cannotTitle: text(copy, 'results.cannotTitle'),
-      cannot: list(copy, 'results.cannot'),
-      disclaimer: text(copy, 'disclaimer.full'),
-      attributions: [
-        text(copy, 'footer.pvgis', { years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '', database: view.radiationDb }),
-        text(copy, 'footer.postcodes'),
-        text(copy, 'footer.imagery'),
+      title: text(copy, 'costs.pdfTitle'),
+      siteLine: [state.siteName, state.postcode, state.country].filter(Boolean).join(', ') || state.postcode || text(copy, 'tbc.consultation'),
+      dateLine: ukLongDate(),
+      indicative: text(copy, 'costs.indicative'),
+      kpis: [
+        { label: text(copy, 'results.size'), value: view.kwp === null ? null : `${formatNumber(view.kwp, 1)} kWp`, hint: text(copy, 'tbc.consultation') },
+        { label: text(copy, 'results.generation'), value: view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} kWh`, hint: text(copy, 'results.generationUnknown') },
+        { label: text(copy, 'costs.year1'), value: lines.year1, hint: text(copy, 'costs.empty') },
+        { label: text(copy, 'costs.payback'), value: lines.payback, hint: text(copy, 'costs.empty') },
       ],
-      mapNote: text(copy, 'report.pdfMapOmitted'),
-      footer: text(copy, 'pdf.footer', { date: londonDate(), ref: state.ref || text(copy, 'pdf.localRef') }),
+      energyTitle: text(copy, 'costs.energyTitle'),
+      monthly: view.monthlyKwh,
+      months: list(copy, 'costs.months'),
+      monthlyMissing: text(copy, 'results.generationUnknown'),
+      specificLabel: text(copy, 'costs.specific'),
+      specificValue: view.specificYield === null ? text(copy, 'tbc.consultation') : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}`,
+      assumptions: assumptionSentences(assumptions, copy),
+      costsTitle: text(copy, 'costs.title'),
+      costsEmpty: text(copy, 'costs.empty'),
+      costs: [
+        ...(lines.capex ? [{ label: text(copy, 'costs.capex'), value: lines.capex }] : []),
+        ...(lines.year1 ? [{ label: text(copy, 'costs.year1'), value: lines.year1 }] : []),
+        ...(lines.payback ? [{ label: text(copy, 'costs.payback'), value: lines.payback }] : []),
+        ...(lines.cumulative ? [{ label: text(copy, 'costs.cumulative'), value: lines.cumulative }] : []),
+        ...(lines.breakeven ? [{ label: text(copy, 'costs.chartCash'), value: lines.breakeven }] : []),
+      ],
+      cashflow: money.cashflow,
+      cashTitle: text(copy, 'costs.chartCash'),
+      cashHelp: text(copy, 'costs.chartCashHelp'),
+      tariff: lines.tariff,
+      environmentTitle: text(copy, 'costs.environmentTitle'),
+      carbonLines: [
+        ...(lines.carbonAnnual ? [{ label: text(copy, 'costs.carbonAnnual'), value: lines.carbonAnnual }] : []),
+        ...(lines.carbonLife ? [{ label: text(copy, 'costs.carbonLife'), value: lines.carbonLife }] : []),
+      ],
+      carbonSource: economics.carbonSource || economics.carbonYear,
+      carbonHidden: text(copy, 'costs.carbonHidden'),
+      nextTitle: text(copy, 'costs.nextTitle'),
+      nextSteps: list(copy, 'costs.nextSteps'),
+      contactTitle: text(copy, 'costs.contactTitle'),
+      contactLines: contactLines.length ? contactLines : [text(copy, 'costs.contactEmpty')],
+      disclaimer: text(copy, 'disclaimer.full'),
+      footer: text(copy, 'costs.footer'),
       fonts: { regular, semibold, bold },
       logoOnDark,
     });
@@ -556,6 +593,10 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 <label><input type="radio" name="sizing" checked={state.sizing === 'match'} onChange={() => patch({ sizing: 'match' })} /> {text(copy, 'design.match')}</label>
               </fieldset>
               <p>{text(copy, 'design.matchHelp')}</p>
+              <Field id="user-kwp" label={text(copy, 'design.kwp')} help={text(copy, 'design.kwpHelp')}>
+                <input id="user-kwp" inputMode="decimal" value={state.userKwp} onInput={(event) => patch({ userKwp: event.currentTarget.value })} />
+              </Field>
+              {state.userKwp.trim() === '' && economics.kwpPerM2 !== null && view.kwp !== null ? <p>{text(copy, 'costs.sizeFromArea', { kwp: formatNumber(view.kwp, 1) })}</p> : null}
               <details>
                 <summary>{text(copy, 'design.advanced')}</summary>
                 <Field id="kmatch" label={text(copy, 'design.kMatch')}>
@@ -563,9 +604,6 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 </Field>
                 <Field id="loss" label={text(copy, 'design.loss')} help={text(copy, 'design.lossHelp')}>
                   <input id="loss" inputMode="decimal" value={state.lossPercent} onInput={(event) => patch({ lossPercent: event.currentTarget.value })} />
-                </Field>
-                <Field id="user-kwp" label={text(copy, 'design.kwp')} help={text(copy, 'design.kwpHelp')}>
-                  <input id="user-kwp" inputMode="decimal" value={state.userKwp} onInput={(event) => patch({ userKwp: event.currentTarget.value })} />
                 </Field>
                 <Field id="capex" label={text(copy, 'design.capex')} help={text(copy, 'design.capexHelp')}>
                   <input id="capex" inputMode="decimal" value={state.userCapex} onInput={(event) => patch({ userCapex: event.currentTarget.value })} />
@@ -596,6 +634,33 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 </p>
               ) : null}
               {blocked ? <p>{text(copy, 'results.shade')}</p> : null}
+              <div className="lss-pvf-kpis">
+                <Kpi label={text(copy, 'results.size')} value={view.kwp === null ? null : `${formatNumber(view.kwp, 1)} kWp`} hint={text(copy, 'tbc.consultation')} />
+                <Kpi label={text(copy, 'results.generation')} value={view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} kWh`} hint={text(copy, 'results.generationUnknown')} />
+                <Kpi label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.empty')} />
+                <Kpi label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.empty')} />
+              </div>
+              <p>{text(copy, 'costs.indicative')}</p>
+              <h3>{text(copy, 'costs.title')}</h3>
+              {economics.example ? <p>{text(copy, 'costs.exampleBanner')}</p> : null}
+              {!lines.capex && !lines.payback && !lines.cumulative ? <p>{text(copy, 'costs.empty')}</p> : (
+                <ul>
+                  {lines.capex ? <li>{text(copy, 'costs.capex')}: {lines.capex}</li> : null}
+                  {lines.year1 ? <li>{text(copy, 'costs.year1')}: {lines.year1}</li> : null}
+                  {lines.payback ? <li>{text(copy, 'costs.payback')}: {lines.payback}</li> : null}
+                  {lines.cumulative ? <li>{text(copy, 'costs.cumulative')}: {lines.cumulative}</li> : null}
+                  {lines.breakeven ? <li>{lines.breakeven}</li> : null}
+                  {lines.carbonAnnual ? <li>{text(copy, 'costs.carbonAnnual')}: {lines.carbonAnnual}</li> : null}
+                  {lines.carbonLife ? <li>{text(copy, 'costs.carbonLife')}: {lines.carbonLife}</li> : null}
+                </ul>
+              )}
+              {money.cashflow && money.cashflow.length > 1 ? (
+                <section>
+                  <h3>{text(copy, 'costs.chartCash')}</h3>
+                  <p>{text(copy, 'costs.chartCashHelp')}</p>
+                  <CashflowChart points={money.cashflow} breakeven={money.breakevenYear} />
+                </section>
+              ) : null}
               <Charts copy={copy} view={view} />
               <h3>{text(copy, 'results.assumptionsTitle')}</h3>
               <ul>
@@ -682,7 +747,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
           </div>
           {Object.keys(errors).length ? <p className="lss-pvf-error" role="alert">{text(copy, 'errors.summary')}</p> : null}
         </div>
-        <Results copy={copy} view={view} yieldStatus={yieldStatus} yieldError={yieldError} blocked={blocked} onRetry={() => setRetry((value) => value + 1)} />
+        <Results copy={copy} view={view} lines={lines} yieldStatus={yieldStatus} yieldError={yieldError} blocked={blocked} onRetry={() => setRetry((value) => value + 1)} />
       </div>
       <div className="lss-pvf-summary" aria-hidden="false">
         <p>{view.annualKwh !== null ? text(copy, 'results.generation') : view.specificYield !== null ? `${text(copy, 'results.yield')}, ${text(copy, 'results.yieldUnit')}` : text(copy, 'results.yield')}</p>
@@ -701,9 +766,19 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   );
 }
 
+function Kpi({ label, value, hint }: { label: string; value: string | null; hint: string }) {
+  return (
+    <div className="lss-pvf-kpi">
+      <p>{label}</p>
+      {value === null ? <p className="lss-pvf-placeholder">{hint}</p> : <strong>{value}</strong>}
+    </div>
+  );
+}
+
 function Results({
   copy,
   view,
+  lines,
   yieldStatus,
   yieldError,
   blocked,
@@ -711,6 +786,7 @@ function Results({
 }: {
   copy: CopyTree;
   view: ReturnType<typeof buildAssessment>;
+  lines: ReturnType<typeof costLines>;
   yieldStatus: string;
   yieldError: string;
   blocked: boolean;
@@ -725,9 +801,9 @@ function Results({
       {yieldStatus === 'error' ? <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={onRetry}>{text(copy, 'actions.retry')}</button> : null}
       <Figure label={text(copy, 'results.yield')} detail={view.annualKwh === null && view.specificYield !== null ? text(copy, 'results.yieldWhenSizeUnknown') : text(copy, 'results.pvgisSource', { database: view.radiationDb, years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '' })} value={view.specificYield === null ? null : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}`} placeholder={text(copy, 'results.waiting')} />
       <Figure label={text(copy, 'results.split')} detail={text(copy, 'results.profileSource')} value={view.balance ? text(copy, 'results.selfLine', { self: formatNumber(view.balance.selfConsumedKwh), exported: formatNumber(view.balance.exportedKwh) }) : null} placeholder={text(copy, 'results.generationUnknown')} />
-      <Figure label={text(copy, 'results.saving')} detail={text(copy, 'results.savingNote')} value={view.annualKwh !== null && view.year1Benefit !== null ? formatGbp(view.year1Benefit) : null} placeholder={text(copy, 'results.savingUnknown')} />
-      <Figure label={text(copy, 'results.payback')} detail={view.paybackMode === 'user' ? text(copy, 'results.paybackUser') : text(copy, 'results.price')} value={view.paybackYears === null ? null : `${formatNumber(view.paybackYears, 1)} ${text(copy, 'units.years')}`} placeholder={text(copy, 'results.price')} />
-      {view.carbonHidden ? <p className="lss-pvf-placeholder">{text(copy, 'results.carbon')}</p> : null}
+      <Figure label={text(copy, 'costs.year1')} detail={text(copy, 'costs.indicative')} value={lines.year1} placeholder={text(copy, 'costs.empty')} />
+      <Figure label={text(copy, 'costs.payback')} detail={text(copy, 'costs.indicative')} value={lines.payback} placeholder={text(copy, 'costs.empty')} />
+      <Figure label={text(copy, 'costs.carbonAnnual')} detail={lines.carbonSource || text(copy, 'costs.carbonHidden')} value={lines.carbonAnnual} placeholder={text(copy, 'costs.carbonHidden')} />
       <p>{text(copy, 'results.confidenceTitle')}: {view.confidence.rating ? text(copy, `results.confidence${capitalise(view.confidence.rating)}`) : text(copy, 'tbc.consultation')}</p>
       <p>{text(copy, 'results.confidenceNote')}</p>
     </aside>
@@ -778,17 +854,6 @@ export function assumptionSentences(file: AssumptionsFile, copy: CopyTree): stri
     }
     return text(copy, `results.assumptionLines.${line.id}`);
   }).filter((line) => line !== '' && !/[a-z]+\.[a-zA-Z]/.test(line));
-}
-
-function figureLines(copy: CopyTree, view: ReturnType<typeof buildAssessment>, yieldError: string, blocked: boolean): Array<{ label: string; value: string }> {
-  return [
-    { label: text(copy, 'results.size'), value: view.kwp === null ? text(copy, 'tbc.consultation') : `${formatNumber(view.kwp, 1)} kWp` },
-    { label: text(copy, 'results.yield'), value: view.specificYield === null ? text(copy, 'results.waiting') : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}` },
-    { label: text(copy, 'results.generation'), value: view.annualKwh === null ? (blocked ? text(copy, 'results.shade') : yieldError || text(copy, 'results.generationUnknown')) : `${formatNumber(view.annualKwh)} kWh` },
-    { label: text(copy, 'results.saving'), value: view.annualKwh === null || view.year1Benefit === null ? text(copy, 'results.savingUnknown') : formatGbp(view.year1Benefit) },
-    { label: text(copy, 'results.payback'), value: view.paybackYears === null ? text(copy, 'results.price') : formatNumber(view.paybackYears, 1) },
-    { label: text(copy, 'results.carbon'), value: text(copy, 'results.carbon') },
-  ];
 }
 
 function capitalise(value: string): string {

@@ -32,6 +32,7 @@ export interface Assessment {
   annualLow: number | null;
   annualHigh: number | null;
   specificYield: number | null;
+  monthlyKwh: number[] | null;
   shadeBlocked: boolean;
   radiationDb: string;
   yearMin: number | null;
@@ -235,6 +236,7 @@ export function assess(input: {
     annualLow: annualKwh !== null && sdKnown ? annualKwh - sd : null,
     annualHigh: annualKwh !== null && sdKnown ? annualKwh + sd : null,
     specificYield: specific,
+    monthlyKwh: monthlyKnown && annualKwh !== null ? monthly.slice() : null,
     shadeBlocked,
     radiationDb,
     yearMin,

@@ -35,7 +35,7 @@ class Lynx_Pv_Tool_Options {
             'webhook_url' => '',
             'map_style_url' => '',
             'logo_descriptor' => 'title-case',
-        );
+        ) + Lynx_Pv_Tool_Economics::setting_defaults();
     }
 
     /**
@@ -83,6 +83,7 @@ class Lynx_Pv_Tool_Options {
         $clean['map_style_url'] = esc_url_raw($input['map_style_url'] ?? '');
         $descriptor = sanitize_key($input['logo_descriptor'] ?? 'title-case');
         $clean['logo_descriptor'] = $descriptor === 'lowercase' ? 'lowercase' : 'title-case';
+        $clean = array_merge($clean, Lynx_Pv_Tool_Economics::sanitize($input));
 
         self::maybe_store_webhook_secret();
         return $clean;

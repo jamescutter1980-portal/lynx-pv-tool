@@ -28,6 +28,7 @@ define('LYNX_PV_TOOL_URL', plugin_dir_url(__FILE__));
 
 require_once LYNX_PV_TOOL_DIR . 'includes/class-content.php';
 require_once LYNX_PV_TOOL_DIR . 'includes/class-options.php';
+require_once LYNX_PV_TOOL_DIR . 'includes/class-economics.php';
 require_once LYNX_PV_TOOL_DIR . 'includes/class-schema.php';
 require_once LYNX_PV_TOOL_DIR . 'includes/class-rate-limiter.php';
 require_once LYNX_PV_TOOL_DIR . 'includes/class-cache.php';

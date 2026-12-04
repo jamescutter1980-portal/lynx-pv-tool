@@ -1,6 +1,8 @@
 # Install on staging
 
-These steps are for a **staging copy** of https://lynxsustainablesolutions.co.uk/. They are not permission to change the live site. Who performs them is still open (likely the site maintainer named in the footer, PVF-Q28).
+These steps are for a **staging copy** or a local site. They are not permission to change the live site.
+
+To click through the tool with no install of your own, open the WordPress Playground link in the repository README. It loads this branch's zip into a temporary site. Cost fields start empty. Who performs them is still open (likely the site maintainer named in the footer, PVF-Q28).
 
 The plugin is version 0.1.0. Acceptance testing is aimed at WordPress 7.1.5 and Divi 5.18.1. The header says `Requires at least: 6.6` so a local or staging stack on 6.6 or newer can still install it.
 

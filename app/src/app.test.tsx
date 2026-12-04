@@ -56,8 +56,8 @@ describe('tool shell', () => {
     expect(text).toContain('commercial buildings');
     expect(text.toLowerCase()).not.toContain('residential');
     expect(text.toLowerCase()).not.toContain('home');
-    expect(text).toContain('Lynx will price your system after a survey');
-    expect(text).toContain('Carbon impact: Lynx can provide this at consultation.');
+    expect(text).toContain('Costs and payback: Lynx will confirm at consultation.');
+    expect(text).toContain('Carbon impact: Lynx will confirm this at consultation.');
     expect(root.querySelector('a[href^="mailto:"]')).toBeNull();
     expect(root.querySelector('input[type="checkbox"]')).toBeNull();
     const dark = root.querySelectorAll('img.lss-pvf-logo-on-dark');

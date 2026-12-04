@@ -130,6 +130,31 @@
   margin: 0 0 16px;
 }
 
+.lss-pvf-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.lss-pvf-kpi {
+  background: var(--lss-pvf-white);
+  border-radius: var(--lss-pvf-radius-card);
+  padding: 12px 14px;
+}
+
+.lss-pvf-kpi p {
+  margin: 0 0 4px;
+}
+
+.lss-pvf-kpi strong {
+  display: block;
+  color: var(--lss-pvf-dark);
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
 .lss-pvf-figure strong {
   display: block;
   color: var(--lss-pvf-bright);

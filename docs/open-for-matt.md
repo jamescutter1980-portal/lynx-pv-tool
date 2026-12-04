@@ -23,10 +23,10 @@ James Cutter confirmed on 2 December 2026 that this tool is commercial only. The
 | PVF-Q5 | Inbox, public email and public phone are empty. Blank lines are hidden. |
 | PVF-Q6 | No response-time promise. |
 | PVF-Q7 | PDF requires the consultation form. The setting can turn that off. No visitor confirmation email. |
-| PVF-Q8 | Payback from Lynx bands is off. |
-| PVF-Q9 | No capex bands. |
-| PVF-Q10 | No O&M cost. |
-| PVF-Q11 | Escalation is 0% and still marked to be confirmed. No DESNZ tariff is prefilled. Sanity bounds are the brief's bounds, still marked to be confirmed. |
+| PVF-Q8 | Payback settings exist and ship empty. Nothing is shown as a Lynx price until the fields are filled. |
+| PVF-Q9 | Capex bands exist for four size ranges and ship empty. |
+| PVF-Q10 | O&M per kWp ships empty. The long-term total stays hidden until it is set. |
+| PVF-Q11 | Annual price change ships empty and is not treated as zero. No tariff is prefilled. |
 | PVF-Q12 | No default operating profile. The visitor enters days and hours. The shape is flat across those hours and labelled as a Lynx method. |
 | PVF-Q13 | Module watt-peak, size and degradation are empty. No panel count is invented. |
 | PVF-Q14 | System losses start at 14, from the PVGIS example, status to be confirmed, and the visitor can edit them between 5 and 30. |

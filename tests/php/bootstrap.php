@@ -8,6 +8,7 @@ define('LYNX_PV_TOOL_URL', 'https://example.test/wp-content/plugins/lynx-pv-tool
 $files = array(
     'includes/class-content.php',
     'includes/class-options.php',
+    'includes/class-economics.php',
     'includes/class-schema.php',
     'includes/class-rate-limiter.php',
     'includes/class-cache.php',
