@@ -1,0 +1,52 @@
+# Open for Matt Shaw
+
+Nothing below has been guessed. Each one is still a setting, an empty assumption, or an explicit to-be-confirmed state.
+
+James Cutter confirmed on 2 December 2026 that this tool is commercial only. There is no residential mode.
+
+## Decisions the plugin path needs
+
+1. **Public name.** The working name is "Solar PV feasibility and design tool", in `copy/en-GB.json` and in the settings title field.
+2. **Who installs and maintains it.** Not confirmed. The install notes are written for the site manager.
+3. **Staging access.** Not available in this build. The plugin was not installed on lynxsustainablesolutions.co.uk.
+4. **URL and the existing calculator (PVF-Q3).** Not chosen. This plugin does not change `/price-calculator/`.
+5. **Leads and published contact details (PVF-Q4, PVF-Q5).** Email, or email plus a signed webhook. Public email, public phone and the notification inbox start empty.
+
+## PVF-Q list
+
+| # | Status in this build |
+| --- | --- |
+| PVF-Q1 | Commercial only. Agricultural stays in the site-type list until PVF-Q1b is answered. The settings screen can hide it. |
+| PVF-Q2 | Carports and ground-mount are not in the tool. |
+| PVF-Q3 | URL not chosen. No redirect. |
+| PVF-Q4 | Email, plus a webhook stub. HubSpot and solarVis are not connected. |
+| PVF-Q5 | Inbox, public email and public phone are empty. Blank lines are hidden. |
+| PVF-Q6 | No response-time promise. |
+| PVF-Q7 | PDF requires the consultation form. The setting can turn that off. No visitor confirmation email. |
+| PVF-Q8 | Payback from Lynx bands is off. |
+| PVF-Q9 | No capex bands. |
+| PVF-Q10 | No O&M cost. |
+| PVF-Q11 | Escalation is 0% and still marked to be confirmed. No DESNZ tariff is prefilled. Sanity bounds are the brief's bounds, still marked to be confirmed. |
+| PVF-Q12 | No default operating profile. The visitor enters days and hours. The shape is flat across those hours and labelled as a Lynx method. |
+| PVF-Q13 | Module watt-peak, size and degradation are empty. No panel count is invented. |
+| PVF-Q14 | System losses start at 14, from the PVGIS example, status to be confirmed, and the visitor can edit them between 5 and 30. |
+| PVF-Q15 | Setbacks, flat-roof tilts, row spacing, gaps and near-shading factors are empty. Only "Not assessed" (factor 1, labelled) produces a yield adjustment. |
+| PVF-Q16 | No battery. |
+| PVF-Q17 | No lifetime. |
+| PVF-Q18 | No logo files. Text wordmark only. |
+| PVF-Q19 | Comfortaa only. No second typeface. |
+| PVF-Q20 | No aerial imagery and no map snapshot in the PDF. A public style URL can be added later. |
+| PVF-Q21 | No G98/G99 notice and no DC/AC ratio. The approved disclaimer still says those assessments are not included. |
+| PVF-Q22 | PVGIS is credited as PVGIS © European Union plus the database name returned for that call. postcodes.io and imagery attributions say the exact wording is still to be confirmed. |
+| PVF-Q23 | No anti-spam challenge. Honeypot and a three-second timing check only. |
+| PVF-Q24 | Privacy wording is the draft in the brief. Retention is empty, so there is no automatic purge. The plugin does not edit the privacy page. The privacy notice version setting starts empty. |
+| PVF-Q25 | No photos. |
+| PVF-Q26 | The draft NZC Solar sentence is in the copy file. A ticked box is stored and nothing is sent to NZC Solar. No NZC Solar privacy URL is invented. |
+| PVF-Q27 | No analytics and no cookie banner inside the plugin. The site tag `GT-5N26XK7` is untouched. |
+| PVF-Q28 | Host PHP, SMTP and CSP are not confirmed here. The plugin targets PHP 8.1+ and records the local test version in the test plan. Suggested CSP is in `docs/security-headers.md` and is not sent. |
+| PVF-Q29 | Out of scope. The live calculator page was not changed. |
+| PVF-Q30 | JSON-LD is off. The word "free" is not used. |
+| PVF-Q31 | Carbon is off. The sentence "Carbon impact: Lynx can provide this at consultation." is shown. |
+| PVF-Q32 | No engineering accuracy review has been run. |
+
+The confidence labels use thresholds stored in `assumptions.json` with status "to be confirmed". Clearing those two values hides the rating.

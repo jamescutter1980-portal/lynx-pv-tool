@@ -1,0 +1,57 @@
+/** @vitest-environment happy-dom */
+import { h, render } from 'preact';
+import { afterEach, describe, expect, it } from 'vitest';
+import assumptionsFile from '../../lynx-pv-tool/config/assumptions.json';
+import copyFile from '../../lynx-pv-tool/copy/en-GB.json';
+import type { AssumptionsFile } from '../../core/src/assumptions';
+import { App } from './app';
+import type { PublicConfig } from './api';
+import type { CopyTree } from './i18n';
+
+const assumptions = assumptionsFile as AssumptionsFile;
+const copy = copyFile as CopyTree & { toolName: string; version: string };
+
+function config(): PublicConfig {
+  return {
+    restUrl: '/wp-json/lynx-pv-tool/v1/',
+    nonce: 'test',
+    nonceHeader: 'X-WP-Nonce',
+    pluginVersion: '0.1.0',
+    assumptionsVersion: assumptions.version,
+    copyVersion: copy.version,
+    privacyNoticeUrl: 'https://lynxsustainablesolutions.co.uk/privacy/',
+    privacyNoticeVersion: '',
+    consultationUrl: '',
+    contactPath: '/contact/',
+    toolTitle: copy.toolName,
+    flags: { showPayback: false, showCarbon: false, pdfRequiresLead: true, includeAgricultural: true, markTbc: false },
+    contact: {},
+    mapStyleUrl: '',
+    wordingHashes: { privacy: 'a', marketing: 'b', nzc: 'c' },
+    fonts: { regular: '/font.ttf', semibold: '/font.ttf', bold: '/font.ttf' },
+    assumptions,
+    copy,
+  };
+}
+
+describe('tool shell', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it('shows the commercial tool and hides payback, carbon numbers and contact lines', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    render(h(App, { config: config(), hero: true, title: '' }), root);
+    const text = root.textContent ?? '';
+    expect(text).toContain('Solar PV feasibility and design tool');
+    expect(text).toContain('Lynx Sustainable Solutions');
+    expect(text).toContain('commercial buildings');
+    expect(text.toLowerCase()).not.toContain('residential');
+    expect(text.toLowerCase()).not.toContain('home');
+    expect(text).toContain('Lynx will price your system after a survey');
+    expect(text).toContain('Carbon impact: Lynx can provide this at consultation.');
+    expect(root.querySelector('a[href^="mailto:"]')).toBeNull();
+    expect(root.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+});
