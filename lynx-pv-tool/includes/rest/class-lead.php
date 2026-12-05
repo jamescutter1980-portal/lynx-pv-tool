@@ -64,7 +64,7 @@ class Lynx_Pv_Tool_Lead {
         $mail = Lynx_Pv_Tool_Email_Notify::send($payload, $settings);
         $webhook = array('ok' => false, 'skipped' => true);
         if (($settings['crm_mode'] ?? '') === 'webhook') {
-            $webhook = Lynx_Pv_Tool_Webhook::send($payload);
+            $webhook = Lynx_Pv_Tool_Webhook::dispatch($payload);
         }
         return new WP_REST_Response(
             array(

@@ -55,6 +55,8 @@ class Lynx_Pv_Tool_Rate_Limiter {
         $limits = array(
             'geocode' => array(30, 60),
             'yield' => array(20, 60),
+            // Calls that reach PVGIS (a plane that is not cached), counted one by one.
+            'pvgis' => array(40, 60),
             'lead' => array(5, 3600),
             'config' => array(60, 60),
             'nonce' => array(60, 60),

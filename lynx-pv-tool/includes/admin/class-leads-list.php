@@ -142,24 +142,23 @@ class Lynx_Pv_Tool_Leads_List {
             $site = is_array($payload['site'] ?? null) ? $payload['site'] : array();
             $design = is_array($payload['design'] ?? null) ? $payload['design'] : array();
             $energy = is_array($payload['energy'] ?? null) ? $payload['energy'] : array();
-            fputcsv(
-                $out,
-                array(
-                    $row['ref'],
-                    $row['created_at'],
-                    $contact['name'] ?? '',
-                    $contact['organisation'] ?? '',
-                    $contact['role'] ?? '',
-                    $contact['email'] ?? '',
-                    $contact['phone'] ?? '',
-                    !empty($row['marketing']) ? '1' : '0',
-                    !empty($row['nzc']) ? '1' : '0',
-                    $site['postcode'] ?? '',
-                    $site['siteType'] ?? '',
-                    $design['kwpTotal'] ?? '',
-                    $energy['annualKwh'] ?? '',
-                )
+            $cells = array(
+                $row['ref'],
+                $row['created_at'],
+                $contact['name'] ?? '',
+                $contact['organisation'] ?? '',
+                $contact['role'] ?? '',
+                $contact['email'] ?? '',
+                $contact['phone'] ?? '',
+                !empty($row['marketing']) ? '1' : '0',
+                !empty($row['nzc']) ? '1' : '0',
+                $site['postcode'] ?? '',
+                $site['siteType'] ?? '',
+                $design['kwpTotal'] ?? '',
+                $energy['annualKwh'] ?? '',
             );
+            // What a visitor typed must open as text in a spreadsheet, never as a formula.
+            fputcsv($out, array_map(array('Lynx_Pv_Tool_Schema', 'csv_cell'), $cells));
         }
         fclose($out);
         exit;
