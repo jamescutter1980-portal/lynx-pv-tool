@@ -202,6 +202,7 @@ export function assess(input: {
           weekendUsePercent: input.weekendUsePercent as number,
         },
         baseLoadFraction: numberFrom(input.assumptions, 'profile.baseLoadFraction'),
+        dayToDaySpread: numberFrom(input.assumptions, 'profile.dayToDaySpread'),
       })
     : null;
 

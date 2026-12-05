@@ -18,13 +18,16 @@ npm run zip
 | Warrington PVGIS fixture: 937.49 kWh within 0.5%, database PVGIS-SARAH3, 2005–2023 | same, fixture recorded from PVGIS 5.3 on 4 December 2026 (the totals match the 2 December 2026 brief) |
 | Near shading "little" with a null factor hides the yield | same |
 | 24-hour self-consumption fixture, flat operating hours, PVGIS annual total preserved | same |
+| A day of generation runs from sunrise to sunset; bright and dull days keep the PVGIS total | same |
+| Share used on site against an hour-by-hour match, 118 UK cases | same, fixture `core/test/fixtures/hourly-match-reference.json`, see [self-consumption-check.md](self-consumption-check.md) |
 | Year-1 money from the visitor's rate, 0% escalation, payback hidden unless the visitor enters a cost | same |
 | Shell render: commercial copy, no residential path, payback and carbon sentences, no mailto when contact is empty | `app/src/app.test.tsx` |
 | No business literals in `core/src` outside `math.ts` and `patterns.ts` | `scripts/lint-core-numbers.mjs` |
 | Copy lint: disclaimers, NZC Solar in full, banned claims | `scripts/lint-copy.mjs` |
 | Encryption round trip, ciphertext is not plaintext, wrong key fails | `tests/php/PluginTest.php` |
 | Rate-limit window | same |
-| postcodes.io and PVGIS parsing, PVGIS host, cache key includes peak power | same |
+| postcodes.io and PVGIS parsing, PVGIS host, cache key includes peak power and the horizon switch | same |
+| Leads export: a cell cannot start a formula | same |
 | Lead honeypot, timing, NZC flag forced off without the question, subject has no name or email | same |
 | Public config omits the notification inbox and webhook URL | same |
 | Uninstall table list keeps leads unless the flag is on | same |
@@ -46,6 +49,22 @@ Observed:
 * A published page with `[lynx_pv_tool hero="true"]` included `#lss-pvf-root`, the module script, the stylesheet, the Comfortaa 600 preload, and a `/contact/` link. A page without the shortcode loaded none of those. The local environment sent `noindex` and `X-Frame-Options: SAMEORIGIN`. JSON-LD was absent.
 
 Repeat the install from [docs/install.md](install.md) on the real staging copy before UAT.
+
+## Fixes of 5 December 2026
+
+Checked in WordPress Playground (WordPress **7.1.5**, PHP **8.3.37**, SQLite), with the rebuilt zip uploaded over the first draft. The live site was not contacted. Playground cannot reach PVGIS, so a stand-in answered in its place for the yield checks.
+
+Observed:
+
+* Before the fix, saving only the title emptied the notification inbox and put the CRM mode back to email. After it, saving Contact handling and then Integrations kept both, and "Settings saved." was shown each time. Loading the example cost values kept them too.
+* Before the fix, the webhook sender stopped with "Non-static method Lynx_Pv_Tool_Webhook::send() cannot be called statically". After it, a lead posted with the CRM mode at webhook and no secret set returned 201 with `webhook` false.
+* A lead whose organisation began `=1+1` came out of the export as `'=1+1`, with the apostrophe first.
+* Five requests of eight new planes each were answered. A sixth was refused with 429 and `Retry-After`. Planes already cached were still served.
+* With the stand-in answering 429, a request for one plane returned 502 after three tries and about 3 seconds. With the stand-in taking 6 seconds a call, a request for eight planes stopped after four calls and about 24 seconds, where it would have run for 48. The last call was given a 2-second timeout. The four answers it had were cached.
+* With 5,000 stored answers, the next one emptied the yield cache and was stored. A cached postcode lookup was untouched.
+* The public page ran from postcode to report. For 270 kWp and 420,000 kWh on 5 days, 08:00 to 18:00, it showed 156,933 kWh self-consumed and 95,247 kWh exported, which is what `core/` gives for those inputs.
+
+Not checked: real PVGIS, MySQL, Divi, email delivery, the PDF. `composer test` was not run, because the machine had no PHP. The new PHP assertions (the export cells and the horizon in the cache key) were run as plain PHP in Playground and passed.
 
 ## Still needs the staging site
 

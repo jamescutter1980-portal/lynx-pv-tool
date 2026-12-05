@@ -140,6 +140,8 @@ class Lynx_Pv_Tool_Settings {
         echo '<p>' . esc_html__('Draft tool. Do not install it on the live site until Matt Shaw has approved the copy, the figures and the go-live.', 'lynx-pv-tool') . '</p>';
         echo '</div></header>';
         echo '<hr class="wp-header-end" />';
+        // WordPress prints "Settings saved." for pages under Settings only; this page is its own menu.
+        settings_errors();
         self::render_status($settings);
         echo '<nav class="nav-tab-wrapper">';
         foreach ($tabs as $id => $label) {

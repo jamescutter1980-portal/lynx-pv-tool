@@ -84,6 +84,32 @@ class PluginTest extends TestCase {
             Lynx_Pv_Tool_Schema::yield_cache_material($query),
             Lynx_Pv_Tool_Schema::yield_cache_material($other)
         );
+        $no_horizon = $query;
+        $no_horizon['usehorizon'] = 0;
+        $this->assertNotSame(
+            Lynx_Pv_Tool_Schema::yield_cache_material($query),
+            Lynx_Pv_Tool_Schema::yield_cache_material($no_horizon)
+        );
+    }
+
+    public function test_export_cells_cannot_start_a_formula(): void {
+        // A spreadsheet runs a cell that begins with = + - or @ as a formula.
+        $this->assertSame(
+            "'=HYPERLINK(\"https://example.test\",\"Open\")",
+            Lynx_Pv_Tool_Schema::csv_cell('=HYPERLINK("https://example.test","Open")')
+        );
+        $this->assertSame("'+44 7700 900123", Lynx_Pv_Tool_Schema::csv_cell('+44 7700 900123'));
+        $this->assertSame("'-1+1", Lynx_Pv_Tool_Schema::csv_cell('-1+1'));
+        $this->assertSame("'@SUM(A1)", Lynx_Pv_Tool_Schema::csv_cell('@SUM(A1)'));
+        $this->assertSame("' =1+1", Lynx_Pv_Tool_Schema::csv_cell(' =1+1'));
+        $this->assertSame("'\t=1+1", Lynx_Pv_Tool_Schema::csv_cell("\t=1+1"));
+        // Ordinary text and plain numbers are left as they are.
+        $this->assertSame('Example Warehousing', Lynx_Pv_Tool_Schema::csv_cell('Example Warehousing'));
+        $this->assertSame('ada@example.com', Lynx_Pv_Tool_Schema::csv_cell('ada@example.com'));
+        $this->assertSame('-12.5', Lynx_Pv_Tool_Schema::csv_cell('-12.5'));
+        $this->assertSame('270', Lynx_Pv_Tool_Schema::csv_cell(270));
+        $this->assertSame('', Lynx_Pv_Tool_Schema::csv_cell(null));
+        $this->assertSame('', Lynx_Pv_Tool_Schema::csv_cell(array('=1+1')));
     }
 
     public function test_lead_validation_and_subject(): void {

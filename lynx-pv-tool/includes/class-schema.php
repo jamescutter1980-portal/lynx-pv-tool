@@ -73,6 +73,8 @@ class Lynx_Pv_Tool_Schema {
     /**
      * Peak power is part of the key because PVGIS energy scales with it.
      * The brief's cache tuple did not list it; omitting it would reuse a 1 kWp response for any size.
+     * The far-horizon switch is part of the key too: without it, an answer asked for with the
+     * horizon off would be served for the same place for the life of the cache.
      *
      * @param array<string, mixed> $query
      */
@@ -89,6 +91,7 @@ class Lynx_Pv_Tool_Schema {
                 (string) $query['mountingplace'],
                 (string) $query['pvtechchoice'],
                 'PVcalc',
+                ((int) ($query['usehorizon'] ?? 1)) === 1 ? 'horizon' : 'no-horizon',
             )
         );
     }
@@ -370,6 +373,29 @@ class Lynx_Pv_Tool_Schema {
             return mb_substr($text, 0, $max);
         }
         return substr($text, 0, $max);
+    }
+
+    /**
+     * One cell of a CSV export. A spreadsheet reads a cell that starts with
+     * = + - or @ as a formula, so text that starts that way (after any leading
+     * spaces) is written with an apostrophe in front and opens as text. Plain
+     * numbers are left as they are.
+     *
+     * @param mixed $value
+     */
+    public static function csv_cell($value) {
+        $text = is_scalar($value) ? (string) $value : '';
+        if ($text === '' || is_numeric($text)) {
+            return $text;
+        }
+        if ($text[0] === "\t" || $text[0] === "\r") {
+            return "'" . $text;
+        }
+        $first = ltrim($text);
+        if ($first !== '' && strpos('=+-@', $first[0]) !== false) {
+            return "'" . $text;
+        }
+        return $text;
     }
 
     /**

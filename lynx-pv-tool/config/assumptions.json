@@ -433,6 +433,15 @@
       "status": "tbc",
       "approvedBy": null
     },
+    "profile.dayToDaySpread": {
+      "value": 0.6,
+      "unit": "fraction",
+      "source": "Day-to-day spread used when generation is matched to load. Half the days of a month are taken at 1 plus this fraction of the month's average day and half at 1 minus it, because bright days export more and dull days generate less. 0.6 keeps the typical-day split within about 2 percentage points, on average, of an hour-by-hour match on five years of PVGIS hourly data (2016 to 2020) at five UK sites and facings: docs/self-consumption-check.md. Unset, every day is the average day. Lynx engineering to confirm.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-05",
+      "status": "tbc",
+      "approvedBy": null
+    },
     "profile.seasonalWinter": {
       "value": null,
       "unit": "multiplier",

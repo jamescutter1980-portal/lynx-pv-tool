@@ -37,6 +37,7 @@ export interface BalanceResult {
   summerDay: { generation: number[]; load: number[] };
   winterDay: { generation: number[]; load: number[] };
   baseLoadApplied: boolean;
+  dayToDaySpread: number;
 }
 
 export function balanceSeries(generation: number[], load: number[]): { selfConsumed: number; exported: number } {
@@ -123,6 +124,10 @@ function representativeDay(monthIndex: number): number {
   return day + Math.floor(mid);
 }
 
+/**
+ * A day's generation as a half-cosine across the whole of daylight: nothing at
+ * sunrise and sunset, most at solar noon, scaled to the day's total.
+ */
 function generationShape(latitudeDeg: number, dayOfYear: number, dailyKwh: number): number[] {
   const weights = Array.from({ length: HOURS_PER_DAY }, () => ZERO);
   const window = daylightWindow(latitudeDeg, dayOfYear);
@@ -135,7 +140,7 @@ function generationShape(latitudeDeg: number, dayOfYear: number, dailyKwh: numbe
     if (mid < window.start || mid > window.end) {
       continue;
     }
-    const theta = (PI * (mid - SOLAR_NOON_HOUR)) / (span / TWO);
+    const theta = (PI * (mid - SOLAR_NOON_HOUR)) / span;
     weights[hour] = Math.max(ZERO, Math.cos(theta));
   }
   const weightTotal = weights.reduce((sum, value) => sum + value, ZERO);
@@ -145,6 +150,20 @@ function generationShape(latitudeDeg: number, dayOfYear: number, dailyKwh: numbe
   return weights.map((value) => (value / weightTotal) * dailyKwh);
 }
 
+/**
+ * Days are not alike. Matching load against one average day overstates what is
+ * used on site, because a bright day exports more and a dull day generates
+ * less. With a spread set, half the days of a month are taken at (1 + spread)
+ * of the month's average day and half at (1 - spread). The month's total does
+ * not change. A spread that is unset or outside 0 to 1 is not applied.
+ */
+function usableSpread(value: number | null | undefined): number {
+  if (value === null || value === undefined || !Number.isFinite(value) || value <= ZERO || value > ONE) {
+    return ZERO;
+  }
+  return value;
+}
+
 export function typicalDayBalance(input: {
   monthlyGenerationKwh: number[];
   annualGenerationKwh: number;
@@ -152,6 +171,7 @@ export function typicalDayBalance(input: {
   latitudeDeg: number;
   pattern: OperatingPattern;
   baseLoadFraction: number | null;
+  dayToDaySpread?: number | null;
 }): BalanceResult | null {
   if (input.monthlyGenerationKwh.length !== MONTHS_PER_YEAR) {
     return null;
@@ -168,6 +188,8 @@ export function typicalDayBalance(input: {
     return null;
   }
   const dailyOperating = input.annualLoadKwh / (DAYS_IN_YEAR_NON_LEAP * weight);
+  const spread = usableSpread(input.dayToDaySpread);
+  const dayFactors = spread > ZERO ? [ONE + spread, ONE - spread] : [ONE];
   let selfConsumed = ZERO;
   let exported = ZERO;
   let load = ZERO;
@@ -185,10 +207,13 @@ export function typicalDayBalance(input: {
     const reducedLoad = spreadDailyLoad(dailyOperating * reducedFactor, input.pattern.hourStart, input.pattern.hourEnd, input.baseLoadFraction);
     const operatingDays = days * operatingShare;
     const reducedDays = days * reducedShare;
-    const operatingStep = balanceSeries(generated, operatingLoad);
-    const reducedStep = balanceSeries(generated, reducedLoad);
-    selfConsumed += operatingDays * operatingStep.selfConsumed + reducedDays * reducedStep.selfConsumed;
-    exported += operatingDays * operatingStep.exported + reducedDays * reducedStep.exported;
+    for (const factor of dayFactors) {
+      const dayGeneration = generated.map((value) => value * factor);
+      const operatingStep = balanceSeries(dayGeneration, operatingLoad);
+      const reducedStep = balanceSeries(dayGeneration, reducedLoad);
+      selfConsumed += (operatingDays * operatingStep.selfConsumed + reducedDays * reducedStep.selfConsumed) / dayFactors.length;
+      exported += (operatingDays * operatingStep.exported + reducedDays * reducedStep.exported) / dayFactors.length;
+    }
     const operatingDailyLoad = operatingLoad.reduce((sum, value) => sum + value, ZERO);
     const reducedDailyLoad = reducedLoad.reduce((sum, value) => sum + value, ZERO);
     const monthLoad = operatingDays * operatingDailyLoad + reducedDays * reducedDailyLoad;
@@ -221,5 +246,6 @@ export function typicalDayBalance(input: {
     summerDay,
     winterDay,
     baseLoadApplied: input.baseLoadFraction !== null && input.baseLoadFraction > ZERO,
+    dayToDaySpread: spread,
   };
 }
