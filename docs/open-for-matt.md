@@ -47,6 +47,6 @@ James Cutter confirmed on 2 December 2026 that this tool is commercial only. The
 | PVF-Q29 | Out of scope. The live calculator page was not changed. |
 | PVF-Q30 | JSON-LD is off. The word "free" is not used. |
 | PVF-Q31 | Carbon is off. The sentence "Carbon impact: Lynx can provide this at consultation." is shown. |
-| PVF-Q32 | No engineering accuracy review has been run. |
+| PVF-Q32 | No engineering accuracy review has been run. One part has been compared with an hour-by-hour match: the split of generation into used on site and exported (`docs/self-consumption-check.md`). That comparison led to the day-to-day spread of 0.6 in `assumptions.json`, which is still to be confirmed. |
 
 The confidence labels use thresholds stored in `assumptions.json` with status "to be confirmed". Clearing those two values hides the rating.
