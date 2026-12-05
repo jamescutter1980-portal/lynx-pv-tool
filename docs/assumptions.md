@@ -27,7 +27,9 @@ Edge and obstruction setbacks are null. Usable area is not given a number. The c
 
 The visitor types annual kilowatt-hours, or a spend and a unit rate. Nothing is prefilled. Blank export rate is treated as zero and the helper text says to enter a rate only if they have been offered one or already receive one.
 
-Self-consumption uses a typical day fitted to the PVGIS monthly totals, not an hourly PVGIS series. The PDF and the source chip say that. Generation outside the stated operating hours is exported. There is no night base load.
+Self-consumption uses typical days fitted to the PVGIS monthly totals, not an hourly PVGIS series. The PDF and the source chip say that. Generation outside the stated operating hours is exported. There is no night base load.
+
+A day's generation is a half-cosine from sunrise to sunset. Each month is balanced as two kinds of day in equal number, a bright day and a dull day, either side of the month's average day by `profile.dayToDaySpread` (0.6, still to be confirmed). The month's total stays the PVGIS figure. With that value cleared, every day is the average day and the share used on site reads high. The comparison with an hour-by-hour match is in [self-consumption-check.md](self-consumption-check.md).
 
 Year-1 import saving is self-consumed kilowatt-hours times the visitor's import rate. Export income uses their export rate. Escalation is 0% ("today's prices") and is still marked to be confirmed, so it does not change year 1.
 
