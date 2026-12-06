@@ -6,7 +6,9 @@ An output that depends on a null value is hidden or replaced with "Lynx will con
 
 ## Yield
 
-The server calls PVGIS 5.3 `PVcalc` with `usehorizon=1` and `pvtechchoice=crystSi`. Losses start from the assumption `pvgis.lossPercent` (14, the PVGIS documentation example, still to be confirmed). The tool does not apply a second loss factor to the response.
+The server calls PVGIS 5.3 `PVcalc` with `usehorizon=1` and `pvtechchoice=crystSi`, for 1 kWp. The stored answer is scaled to the system size. Losses start from the assumption `pvgis.lossPercent` (14, the PVGIS documentation example, still to be confirmed). The tool does not apply a second loss factor to the response.
+
+On 6 December 2026 a 1 kWp call and a 10 kWp call for the same Warrington point, tilt and direction (loss 14, tilt 35, aspect 0, free-standing) were compared. The 1 kWp annual total was 937.49 kWh. Ten times that is 9,374.90 kWh. The direct 10 kWp call returned 9,374.86 kWh. The largest monthly difference was 0.05 kWh. That is inside the rounding of the PVGIS figures, so the tool caches the 1 kWp answer and scales it. The per-visitor cap on calls that reach PVGIS is unchanged.
 
 Near shading:
 
@@ -33,7 +35,11 @@ A day's generation is a half-cosine from sunrise to sunset. Each month is balanc
 
 Year-1 import saving is self-consumed kilowatt-hours times the visitor's import rate. Export income uses their export rate. Escalation is 0% ("today's prices") and is still marked to be confirmed, so it does not change year 1.
 
-Payback, capex, O&M, inflation, the self-consumption share and the grid carbon factor ship empty in the Costs and payback settings. An empty price is not treated as zero. Until those fields are filled, the report shows "Costs and payback: Lynx will confirm at consultation."
+Payback, capex, O&M, inflation, the self-consumption share and the grid carbon factor ship empty in the Costs and payback settings. An empty price is not treated as zero. Generation and the modelled used-on-site split are shown without those settings. Money figures are left out, and the page says "Costs are not yet available." The pounds-per-kWp bands are not sent to the browser. The server works out the cost and returns the result.
+
+A roof area with no typed system size uses `layout.workingKwpPerM2` (0.18, to be confirmed) so generation can be shown. A density saved in the settings replaces it. The page says when the working density is in use.
+
+Money uses that modelled split. The self-consumption percentage in the settings is used only when the modelled split is not available. Where an installed cost is known, the multi-year total takes it off and is labelled a net saving. Where it is not, the total is labelled a gross saving before installation cost.
 
 Panel degradation is prefilled at 0.5% per year and the analysis period at 25 years. Both are labelled as industry assumptions, not Lynx measurements or a warranty. Year 1 is not degraded. Later years reduce generation by that percentage, compound. Price change and operation and maintenance, once entered, are applied to each later year. Simple payback is the indicative cost divided by the year-1 saving and does not include degradation. The cash-flow chart starts at the midpoint of the cost range.
 

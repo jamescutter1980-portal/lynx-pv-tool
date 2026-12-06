@@ -100,6 +100,36 @@ export interface ProjectResult {
   selfKwh: number | null;
   exportKwh: number | null;
   split: 'profile' | 'setting' | 'none';
+  /** Sum of yearly benefit after operation and maintenance, before installation cost. */
+  cumulativeGross: number | null;
+  /** Net of installation cost. A range when the installed cost is a range. */
+  cumulativeNetLow: number | null;
+  cumulativeNetHigh: number | null;
+  /** net: installation cost taken off. gross: no installation cost was known. */
+  savingBasis: 'net' | 'gross' | 'none';
+}
+
+export function blankProject(): ProjectResult {
+  return {
+    capexLow: null,
+    capexHigh: null,
+    year1Saving: null,
+    paybackLow: null,
+    paybackHigh: null,
+    userPayback: null,
+    cumulativeNet: null,
+    cashflow: null,
+    breakevenYear: null,
+    carbonAnnualKg: null,
+    carbonLifetimeKg: null,
+    selfKwh: null,
+    exportKwh: null,
+    split: 'none',
+    cumulativeGross: null,
+    cumulativeNetLow: null,
+    cumulativeNetHigh: null,
+    savingBasis: 'none',
+  };
 }
 
 export function bandForSize(kwp: number, bands: CostBand[]): CostBand | null {
@@ -129,6 +159,8 @@ function priced(low: number | null, high: number | null): { low: number; high: n
  * Indicative costs. Missing prices stay null. A missing price is never treated as zero.
  * Year 1 is undegraded. Later years apply degradation to generation and inflation to prices and O&M.
  * The cash-flow series starts at the midpoint of the capex range.
+ * The multi-year total is a gross saving until an installed cost is known, and a net saving once that cost is taken off.
+ * When a modelled self-consumption split is supplied it is used in place of a fixed percentage.
  */
 export function projectCosts(input: ProjectInput): ProjectResult {
   const empty: ProjectResult = {
@@ -146,6 +178,10 @@ export function projectCosts(input: ProjectInput): ProjectResult {
     selfKwh: null,
     exportKwh: null,
     split: 'none',
+    cumulativeGross: null,
+    cumulativeNetLow: null,
+    cumulativeNetHigh: null,
+    savingBasis: 'none',
   };
   const kwp = input.kwp !== null && input.kwp > ZERO ? input.kwp : null;
   const annual = input.annualKwh !== null && input.annualKwh > ZERO ? input.annualKwh : null;
@@ -158,14 +194,15 @@ export function projectCosts(input: ProjectInput): ProjectResult {
 
   let selfKwh: number | null = null;
   let exportKwh: number | null = null;
-  if (input.selfPercent !== null && annual !== null && input.selfPercent >= ZERO && input.selfPercent <= PERCENT) {
-    selfKwh = annual * (input.selfPercent / PERCENT);
-    exportKwh = annual - selfKwh;
-    empty.split = 'setting';
-  } else if (input.profileSelfKwh !== null && input.profileExportKwh !== null && annual !== null) {
+  // The modelled split is the figure the page already shows. A fixed percentage is only a fallback.
+  if (input.profileSelfKwh !== null && input.profileExportKwh !== null && annual !== null) {
     selfKwh = input.profileSelfKwh;
     exportKwh = input.profileExportKwh;
     empty.split = 'profile';
+  } else if (input.selfPercent !== null && annual !== null && input.selfPercent >= ZERO && input.selfPercent <= PERCENT) {
+    selfKwh = annual * (input.selfPercent / PERCENT);
+    exportKwh = annual - selfKwh;
+    empty.split = 'setting';
   }
   empty.selfKwh = selfKwh;
   empty.exportKwh = exportKwh;
@@ -213,7 +250,7 @@ export function projectCosts(input: ProjectInput): ProjectResult {
 
   const exportRate = exportKwh === ZERO ? ZERO : (input.exportGbp as number);
   const yearNet: number[] = [];
-  let cumulativeNet = ZERO;
+  let grossTotal = ZERO;
   let lifetimeKwh = ZERO;
   for (let year = ONE; year <= years; year += ONE) {
     const genScale = (ONE - input.degradationPercent / PERCENT) ** (year - ONE);
@@ -224,9 +261,25 @@ export function projectCosts(input: ProjectInput): ProjectResult {
     const om = input.omPerKwp * kwp * priceScale;
     const net = gross - om;
     yearNet.push(net);
-    cumulativeNet += net;
+    grossTotal += net;
   }
-  empty.cumulativeNet = cumulativeNet;
+  empty.cumulativeGross = grossTotal;
+  if (input.userCapex !== null && input.userCapex > ZERO) {
+    empty.cumulativeNetLow = grossTotal - input.userCapex;
+    empty.cumulativeNetHigh = grossTotal - input.userCapex;
+    empty.cumulativeNet = grossTotal - input.userCapex;
+    empty.savingBasis = 'net';
+  } else if (empty.capexLow !== null && empty.capexHigh !== null) {
+    const netOfHigh = grossTotal - empty.capexHigh;
+    const netOfLow = grossTotal - empty.capexLow;
+    empty.cumulativeNetLow = netOfHigh <= netOfLow ? netOfHigh : netOfLow;
+    empty.cumulativeNetHigh = netOfHigh <= netOfLow ? netOfLow : netOfHigh;
+    empty.cumulativeNet = null;
+    empty.savingBasis = 'net';
+  } else {
+    empty.savingBasis = 'gross';
+    empty.cumulativeNet = null;
+  }
   if (input.carbonKgPerKwh !== null && input.carbonKgPerKwh >= ZERO) {
     empty.carbonLifetimeKg = lifetimeKwh * input.carbonKgPerKwh;
   }

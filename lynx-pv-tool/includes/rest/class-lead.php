@@ -38,7 +38,8 @@ class Lynx_Pv_Tool_Lead {
             time(),
             Lynx_Pv_Tool_Schema::bounds_from(Lynx_Pv_Tool_Content::assumptions()),
             Lynx_Pv_Tool_Content::wording_hashes(),
-            !empty($settings['include_agricultural'])
+            !empty($settings['include_agricultural']),
+            Lynx_Pv_Tool_Schema::form_secret()
         );
         if (empty($validated['ok'])) {
             return Lynx_Pv_Tool_Rest::error(Lynx_Pv_Tool_Content::text('api.leadInvalid'), 400, 'invalid_lead');

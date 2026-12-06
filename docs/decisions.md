@@ -27,6 +27,6 @@ The build brief left these to the implementer. Business figures that were marked
 | Analytics | None. No `gtag`, no `dataLayer`, no cookie. |
 | CRM | Email via `wp_mail`, plus an optional HMAC-SHA256 webhook. HubSpot and solarVis classes exist and always return "not configured". An NZC Solar opt-in is stored and is never posted to NZC Solar. |
 | Energy balance on failure | The previous yield is cleared. The screen shows the error and a retry. |
-| Nonce | Pages can be cached, so the app refreshes `wp_rest` from `/nonce` (`Cache-Control: no-store`) after a 403. Logged-out WordPress nonces are still shared across logged-out visitors for a nonce tick. That limit is documented for the staging check. |
+| Nonce | Logged-out visitors can call the public routes without a `wp_rest` nonce. Signed-in users must send a nonce for their own account. `GET /nonce` reads the logged-in cookie and issues that account's nonce, including after the page token has gone stale. |
 | JSON-LD | Off unless the setting is on. No price and no "free". |
 | Orange to-be-confirmed badge | Only when `WP_ENVIRONMENT_TYPE` is `local`, `development` or `staging`. |

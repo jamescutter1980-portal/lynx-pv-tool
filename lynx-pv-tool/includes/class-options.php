@@ -48,6 +48,7 @@ class Lynx_Pv_Tool_Options {
             'webhook_url' => '',
             'map_style_url' => '',
             'logo_descriptor' => 'title-case',
+            'trust_proxy_header' => '',
         ) + Lynx_Pv_Tool_Economics::setting_defaults();
     }
 
@@ -123,7 +124,18 @@ class Lynx_Pv_Tool_Options {
             $clean['crm_mode'] = in_array($mode, array('email', 'webhook'), true) ? $mode : 'email';
         }
         if ($posted('webhook_url')) {
-            $clean['webhook_url'] = esc_url_raw($input['webhook_url']);
+            $url = trim((string) $input['webhook_url']);
+            if ($url === '') {
+                $clean['webhook_url'] = '';
+            } elseif (class_exists('Lynx_Pv_Tool_Webhook') && Lynx_Pv_Tool_Webhook::acceptable_url($url)) {
+                $clean['webhook_url'] = function_exists('esc_url_raw') ? esc_url_raw($url) : $url;
+            } else {
+                $clean['webhook_url'] = '';
+            }
+        }
+        if ($posted('trust_proxy_header')) {
+            $header = strtolower(trim((string) $input['trust_proxy_header']));
+            $clean['trust_proxy_header'] = in_array($header, array('cf-connecting-ip', 'x-forwarded-for'), true) ? $header : '';
         }
         if ($posted('map_style_url')) {
             $clean['map_style_url'] = esc_url_raw($input['map_style_url']);

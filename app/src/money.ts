@@ -41,7 +41,7 @@ export function economicsFrom(config: PublicConfig): Economics {
       bands: [],
     };
   }
-  return raw;
+  return { ...raw, bands: raw.bands ?? [] };
 }
 
 function gbpFromPence(pence: number | null): number | null {
@@ -88,6 +88,8 @@ export interface CostLines {
   carbonSource: string;
   tariff: string[];
   hasCommercialFigures: boolean;
+  showMoney: boolean;
+  cumulativeLabel: string;
 }
 
 function rangeGbp(low: number | null, high: number | null): string | null {
@@ -104,13 +106,24 @@ function tonnes(kg: number): string {
   return `${formatNumber(kg / PERCENT / 10, 1)} t`;
 }
 
-function lynxCostsConfigured(economics: Economics, state: ToolState): boolean {
-  const bandFilled = economics.bands.some((band) => band.lowPerKwp !== null || band.highPerKwp !== null);
-  return bandFilled || economics.importPence !== null || economics.exportPence !== null || economics.selfPercent !== null || economics.omPerKwp !== null || economics.inflationPercent !== null || state.userCapex.trim() !== '';
+export function browserEconomics(economics: Economics): Economics {
+  return { ...economics, bands: [] };
+}
+
+/** True when a payload still carries the pounds-per-kWp rate table. */
+export function containsRateTable(value: unknown): boolean {
+  const encoded = JSON.stringify(value);
+  return encoded.includes('lowPerKwp') || encoded.includes('highPerKwp');
+}
+
+function resultHasMoney(result: ProjectResult): boolean {
+  return result.capexLow !== null || result.year1Saving !== null || result.cumulativeGross !== null || result.savingBasis !== 'none' || result.userPayback !== null || result.paybackLow !== null;
 }
 
 export function costLines(copy: CopyTree, economics: Economics, result: ProjectResult, state: ToolState): CostLines {
-  if (!lynxCostsConfigured(economics, state)) {
+  const grossLabel = text(copy, 'costs.cumulativeGross');
+  const netLabel = text(copy, 'costs.cumulativeShort');
+  if (!resultHasMoney(result)) {
     const carbonAnnual = result.carbonAnnualKg === null ? null : tonnes(result.carbonAnnualKg);
     const carbonLife = result.carbonLifetimeKg === null ? null : tonnes(result.carbonLifetimeKg);
     return {
@@ -124,6 +137,8 @@ export function costLines(copy: CopyTree, economics: Economics, result: ProjectR
       carbonSource: economics.carbonSource || economics.carbonYear,
       tariff: [],
       hasCommercialFigures: carbonAnnual !== null,
+      showMoney: false,
+      cumulativeLabel: grossLabel || netLabel,
     };
   }
   const capex = rangeGbp(result.capexLow, result.capexHigh);
@@ -138,7 +153,15 @@ export function costLines(copy: CopyTree, economics: Economics, result: ProjectR
     const own = `${formatNumber(result.userPayback, 1)} years (${text(copy, 'costs.yourCost')})`;
     payback = payback ? `${payback}. ${own}` : own;
   }
-  const cumulative = result.cumulativeNet === null ? null : formatGbp(result.cumulativeNet);
+  let cumulative: string | null = null;
+  let cumulativeLabel = netLabel;
+  if (result.savingBasis === 'net' && result.cumulativeNetLow !== null && result.cumulativeNetHigh !== null) {
+    cumulative = rangeGbp(result.cumulativeNetLow, result.cumulativeNetHigh);
+    cumulativeLabel = netLabel;
+  } else if (result.savingBasis === 'gross' && result.cumulativeGross !== null) {
+    cumulative = formatGbp(result.cumulativeGross);
+    cumulativeLabel = grossLabel;
+  }
   const breakeven = result.breakevenYear === null ? null : text(copy, 'costs.breakevenYear', { year: result.breakevenYear });
   const carbonAnnual = result.carbonAnnualKg === null ? null : tonnes(result.carbonAnnualKg);
   const carbonLife = result.carbonLifetimeKg === null ? null : tonnes(result.carbonLifetimeKg);
@@ -183,5 +206,7 @@ export function costLines(copy: CopyTree, economics: Economics, result: ProjectR
     carbonSource: economics.carbonSource || economics.carbonYear,
     tariff,
     hasCommercialFigures: capex !== null || year1 !== null || cumulative !== null || carbonAnnual !== null,
+    showMoney: capex !== null || year1 !== null || payback !== null || cumulative !== null,
+    cumulativeLabel,
   };
 }

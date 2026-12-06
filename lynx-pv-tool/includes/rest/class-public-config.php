@@ -56,6 +56,7 @@ class Lynx_Pv_Tool_Public_Config {
             'assumptions' => $assumptions,
             'copy' => $copy,
             'economics' => Lynx_Pv_Tool_Economics::public_payload($settings),
+            'routes' => is_array($context['routes'] ?? null) ? $context['routes'] : array(),
         );
     }
 
@@ -116,6 +117,7 @@ class Lynx_Pv_Tool_Public_Config {
                     'bold' => LYNX_PV_TOOL_URL . 'assets/fonts/comfortaa/comfortaa-700.ttf',
                 ),
                 'logos' => self::logos($settings),
+                'routes' => function_exists('rest_url') ? Lynx_Pv_Tool_Rest::endpoints() : array(),
             )
         );
     }

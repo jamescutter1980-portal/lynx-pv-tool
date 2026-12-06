@@ -341,7 +341,11 @@ describe('finance and confidence', () => {
     expect(priced.year1Saving).toBeCloseTo(150, 5);
     expect(priced.paybackLow).toBeCloseTo(100000 / 150, 5);
     expect(priced.paybackHigh).toBeCloseTo(200000 / 150, 5);
-    expect(priced.cumulativeNet).toBeCloseTo(300, 5);
+    expect(priced.cumulativeGross).toBeCloseTo(300, 5);
+    expect(priced.savingBasis).toBe('net');
+    expect(priced.cumulativeNetLow).toBeCloseTo(300 - 200000, 5);
+    expect(priced.cumulativeNetHigh).toBeCloseTo(300 - 100000, 5);
+    expect(priced.cumulativeNet).toBeNull();
     expect(priced.cashflow?.[0].cumulative).toBeCloseTo(-150000, 5);
     expect(priced.breakevenYear).toBeNull();
     expect(priced.carbonAnnualKg).toBeCloseTo(200, 5);
@@ -365,7 +369,9 @@ describe('finance and confidence', () => {
       carbonKgPerKwh: 0.2,
     });
     expect(early.year1Saving).toBeCloseTo(500, 5);
-    expect(early.cumulativeNet).toBeCloseTo(500 + 450, 5);
+    expect(early.cumulativeGross).toBeCloseTo(500 + 450, 5);
+    expect(early.savingBasis).toBe('net');
+    expect(early.cumulativeNet).toBeCloseTo(500 + 450 - 80, 5);
     expect(early.carbonLifetimeKg).toBeCloseTo(380, 5);
     expect(early.userPayback).toBeCloseTo(80 / 500, 5);
     expect(early.cashflow?.[0].cumulative).toBeCloseTo(-100, 5);

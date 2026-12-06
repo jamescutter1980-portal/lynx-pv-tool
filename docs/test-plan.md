@@ -26,7 +26,18 @@ npm run zip
 | Copy lint: disclaimers, NZC Solar in full, banned claims | `scripts/lint-copy.mjs` |
 | Encryption round trip, ciphertext is not plaintext, wrong key fails | `tests/php/PluginTest.php` |
 | Rate-limit window | same |
-| postcodes.io and PVGIS parsing, PVGIS host, cache key includes peak power and the horizon switch | same |
+| postcodes.io and PVGIS parsing, PVGIS host, 1 kWp answer scaled to the system size, horizon still changes the cache key | same |
+| Net saving takes off a known installed cost; without one the total is labelled gross | `core/test/round2.test.ts` |
+| Money uses the modelled used-on-site share when both a profile and a fixed percentage are supplied | same |
+| Working panel density shows generation; empty cost result leaves money out | same |
+| A browser payload does not contain the pounds-per-kWp table | same |
+| Form token: too fast, too old, and a bad signature are refused | same |
+| Webhook body includes the timestamp and the signature is HMAC-SHA256 of that body; http addresses are refused | same |
+| Visitor address ignores forwarding headers unless the setting names the proxy; the counter is add-then-check | `tests/php/PluginTest.php` |
+| Signed-out requests are allowed without a nonce; signed-in requests need a valid one; the nonce route is recognised | same |
+| Plain permalinks build `?rest_route=` addresses, and a postcode query is appended with `&` | same |
+| Enquiry list pager: 45 rows at 20 per page has a next page, the last page does not | same |
+| Quote result has capex and no rate table | same |
 | Leads export: a cell cannot start a formula | same |
 | Lead honeypot, timing, NZC flag forced off without the question, subject has no name or email | same |
 | Public config omits the notification inbox and webhook URL | same |

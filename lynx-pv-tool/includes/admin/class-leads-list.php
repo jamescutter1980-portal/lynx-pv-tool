@@ -70,7 +70,50 @@ class Lynx_Pv_Tool_Leads_List {
             echo '<td>' . esc_html(!empty($row['nzc']) ? __('Recorded, not sent', 'lynx-pv-tool') : __('No', 'lynx-pv-tool')) . '</td>';
             echo '</tr>';
         }
-        echo '</tbody></table></div>';
+        echo '</tbody></table>';
+        $total = Lynx_Pv_Tool_Leads_Store::count_all();
+        $pager = self::pager($page, $total, 20);
+        if ($pager['pages'] > 1) {
+            echo '<div class="tablenav"><div class="tablenav-pages">';
+            if ($pager['has_prev']) {
+                $prev = add_query_arg('paged', (string) $pager['prev'], admin_url('admin.php?page=lynx-pv-tool-leads'));
+                echo '<a class="button" href="' . esc_url($prev) . '">' . esc_html__('Previous page', 'lynx-pv-tool') . '</a> ';
+            }
+            echo '<span class="paging-input">' . esc_html(sprintf(
+                /* translators: 1: current page, 2: total pages */
+                __('Page %1$d of %2$d', 'lynx-pv-tool'),
+                (int) $pager['page'],
+                (int) $pager['pages']
+            )) . '</span>';
+            if ($pager['has_next']) {
+                $next = add_query_arg('paged', (string) $pager['next'], admin_url('admin.php?page=lynx-pv-tool-leads'));
+                echo ' <a class="button" href="' . esc_url($next) . '">' . esc_html__('Next page', 'lynx-pv-tool') . '</a>';
+            }
+            echo '</div></div>';
+        }
+        echo '</div>';
+    }
+
+    /**
+     * @return array{page: int, pages: int, total: int, has_prev: bool, has_next: bool, prev: int|null, next: int|null}
+     */
+    public static function pager($page, $total, $per_page = 20) {
+        $page = max(1, (int) $page);
+        $per_page = max(1, (int) $per_page);
+        $total = max(0, (int) $total);
+        $pages = $total === 0 ? 1 : (int) ceil($total / $per_page);
+        if ($page > $pages) {
+            $page = $pages;
+        }
+        return array(
+            'page' => $page,
+            'pages' => $pages,
+            'total' => $total,
+            'has_prev' => $page > 1,
+            'has_next' => $page < $pages,
+            'prev' => $page > 1 ? $page - 1 : null,
+            'next' => $page < $pages ? $page + 1 : null,
+        );
     }
 
     private static function render_one($ref) {

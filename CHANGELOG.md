@@ -2,6 +2,25 @@
 
 Dates are UK time.
 
+## 0.2.0 — 6 December 2026
+
+* Where an installed cost is known, the 25-year figure takes that cost off and is labelled a net saving. Where no installed cost is known, the same total is labelled "25-year gross saving (before installation cost)".
+* The roof-type box says "Choose a roof type".
+* Money uses the modelled share of generation used on site, so the page does not show a second, fixed percentage.
+* Generation and the used-on-site split are shown before cost settings are filled in. Money figures stay off, with one line: "Costs are not yet available." A working panel density of 0.18 kWp per square metre is in `config/assumptions.json` so a roof area can produce a system size. Matt Shaw has not confirmed that density.
+* The pounds-per-kWp bands stay on the server. The browser receives the cost result only.
+* The per-visitor limit increments in one database step. A forwarding header is trusted only when a setting names Cloudflare or a reverse proxy. That setting is off.
+* Logged-out visitors can use the public routes without a nonce. A signed-in user receives a nonce for their own account when the page token is refreshed.
+* The consultation form carries a server-signed time. A form that is sent too quickly, or after the time limit, is refused.
+* REST addresses are built with `rest_url()`, so postcode lookup works when permalinks are plain.
+* A webhook address must be https and must pass WordPress's URL check. The signed body includes a timestamp, and the same time is sent in `X-Lynx-Pv-Tool-Timestamp`.
+* The admin screen keeps a warning until a retention period is saved. No period is set.
+* The enquiry list has previous and next page links. The CSV export is unchanged.
+* PVGIS is asked for 1 kWp and the answer is scaled to the system size. A check against a direct 10 kWp call at the same place, tilt and direction differed by a few hundredths of a kilowatt-hour.
+* `npm test` and `npm run zip` no longer need Unix-only shell commands. The zip is built with `adm-zip`.
+
+Not approved for https://lynxsustainablesolutions.co.uk/.
+
 ## 0.1.0, fixes of 5 December 2026
 
 Faults found while checking the first draft. The version number has not been changed, and the zip in `dist/` has been rebuilt.

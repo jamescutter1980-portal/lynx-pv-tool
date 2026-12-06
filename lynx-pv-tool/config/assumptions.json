@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "assumptions": {
     "pvgis.lossPercent": {
       "value": 14,
@@ -142,6 +142,15 @@
       "source": "Lynx engineering inter-row design sun elevation (PVF-Q15)",
       "sourceUrl": null,
       "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "layout.workingKwpPerM2": {
+      "value": 0.18,
+      "unit": "kWp/m²",
+      "source": "Working default so a roof area can be turned into a system size and generation can be shown before a panel density is saved in the settings. 0.18 kWp per square metre is 180 watts per square metre, the same round figure as the example cost file. It is not a Lynx module layout. Matt Shaw to confirm.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-06",
       "status": "tbc",
       "approvedBy": null
     },

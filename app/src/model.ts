@@ -45,6 +45,18 @@ export function rateInPounds(value: string, usePence: boolean): number | null {
   return usePence ? parsed / 100 : parsed;
 }
 
+/** A saved density wins. Otherwise the labelled working default in assumptions is used so generation can be shown. */
+export function panelDensity(setting: number | null, assumptions: AssumptionsFile): { kwpPerM2: number | null; workingDefault: boolean } {
+  if (setting !== null && setting > 0) {
+    return { kwpPerM2: setting, workingDefault: false };
+  }
+  const working = numberFrom(assumptions, 'layout.workingKwpPerM2');
+  if (working !== null && working > 0) {
+    return { kwpPerM2: working, workingDefault: true };
+  }
+  return { kwpPerM2: null, workingDefault: false };
+}
+
 export function preparePlanes(state: ToolState, assumptions: AssumptionsFile, densityKwpPerM2: number | null = null): PlanePrep[] {
   const module = moduleFromAssumptions(
     numberFrom(assumptions, 'module.widthMm'),

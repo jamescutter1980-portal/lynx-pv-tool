@@ -16,7 +16,7 @@ function config(): PublicConfig {
     restUrl: '/wp-json/lynx-pv-tool/v1/',
     nonce: 'test',
     nonceHeader: 'X-WP-Nonce',
-    pluginVersion: '0.1.0',
+    pluginVersion: '0.2.0',
     assumptionsVersion: assumptions.version,
     copyVersion: copy.version,
     privacyNoticeUrl: 'https://lynxsustainablesolutions.co.uk/privacy/',
@@ -56,7 +56,7 @@ describe('tool shell', () => {
     expect(text).toContain('commercial buildings');
     expect(text.toLowerCase()).not.toContain('residential');
     expect(text.toLowerCase()).not.toContain('home');
-    expect(text).toContain('Costs and payback: Lynx will confirm at consultation.');
+    expect(text).toContain('Costs are not yet available.');
     expect(text).toContain('Carbon impact: Lynx will confirm this at consultation.');
     expect(root.querySelector('a[href^="mailto:"]')).toBeNull();
     expect(root.querySelector('input[type="checkbox"]')).toBeNull();

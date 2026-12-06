@@ -38,11 +38,13 @@ class Lynx_Pv_Tool_Yield {
                 return Lynx_Pv_Tool_Rest::error(Lynx_Pv_Tool_Content::text('api.pvgis'), 400, 'invalid_yield');
             }
             $query = $normalised['query'];
+            $requested_peak = (float) $query['peakpower'];
+            $query['peakpower'] = 1;
             $material = Lynx_Pv_Tool_Schema::yield_cache_material($query);
             $key = Lynx_Pv_Tool_Cache::key(Lynx_Pv_Tool_Cache::YLD, $material);
             $cached = Lynx_Pv_Tool_Cache::get($key);
             if (is_array($cached) && isset($cached['eY'])) {
-                $results[] = $cached;
+                $results[] = Lynx_Pv_Tool_Schema::scale_pvgis($cached, $requested_peak);
                 continue;
             }
             // A plane that is not cached costs a call to PVGIS. Each call is counted against the
@@ -62,7 +64,7 @@ class Lynx_Pv_Tool_Yield {
             $payload = $fetched['data'];
             $payload['request'] = $query;
             Lynx_Pv_Tool_Cache::set($key, $payload, Lynx_Pv_Tool_Cache::TTL);
-            $results[] = $payload;
+            $results[] = Lynx_Pv_Tool_Schema::scale_pvgis($payload, $requested_peak);
         }
         return new WP_REST_Response(array('planes' => $results), 200);
     }

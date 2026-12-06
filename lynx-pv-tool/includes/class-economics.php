@@ -64,7 +64,13 @@ class Lynx_Pv_Tool_Economics {
      * @param array<string, mixed> $settings
      * @return array<string, mixed>
      */
-    public static function public_payload($settings) {
+    /**
+     * Rates used to work out a cost on the server. Not sent to the browser.
+     *
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    public static function server_rates($settings) {
         $edges = self::band_edges();
         $bands = array();
         foreach ($edges as $band) {
@@ -78,6 +84,18 @@ class Lynx_Pv_Tool_Economics {
                 'highPerKwp' => self::number_or_null($settings['capex_' . $band['id'] . '_high'] ?? ''),
             );
         }
+        $public = self::public_payload($settings);
+        $public['bands'] = $bands;
+        return $public;
+    }
+
+    /**
+     * Browser payload. The pounds-per-kWp table is omitted on purpose.
+     *
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    public static function public_payload($settings) {
         return array(
             'example' => !empty($settings['costs_example']),
             'kwpPerM2' => self::number_or_null($settings['kwp_per_m2'] ?? ''),
@@ -91,7 +109,6 @@ class Lynx_Pv_Tool_Economics {
             'carbonKgPerKwh' => self::number_or_null($settings['carbon_kg_per_kwh'] ?? ''),
             'carbonSource' => trim((string) ($settings['carbon_source'] ?? '')),
             'carbonYear' => trim((string) ($settings['carbon_year'] ?? '')),
-            'bands' => $bands,
         );
     }
 

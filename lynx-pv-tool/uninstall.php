@@ -19,6 +19,7 @@ $delete_leads = is_array($settings) && !empty($settings['delete_data_on_uninstal
 global $wpdb;
 
 $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}lynx_pv_tool_cache");
+$wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}lynx_pv_tool_rate");
 if ($delete_leads) {
     $wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}lynx_pv_tool_leads");
 }
