@@ -1,0 +1,23 @@
+{
+  "status": "example values, not Lynx-approved",
+  "note": "Round placeholders so a local demo can draw a chart. They are not Lynx quotes, not a supplier tariff, and not a survey of installed prices.",
+  "kwpPerM2": 0.18,
+  "kwpPerM2Note": "180 watts per square metre, a round demonstration density. Not a Lynx module layout.",
+  "importPence": 25,
+  "exportPence": 8,
+  "selfPercent": 40,
+  "inflationPercent": 2,
+  "omPerKwp": 12,
+  "degradationPercent": 0.5,
+  "analysisYears": 25,
+  "carbonKgPerKwh": 0.177,
+  "carbonYear": "2025",
+  "carbonSource": "DESNZ greenhouse gas reporting conversion factors 2025, UK electricity generated, 0.177 kg CO2e per kWh. The 2025 factors use 2023 grid data and were published on 10 June 2025.",
+  "carbonSourceUrl": "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2025",
+  "bandsPerKwp": {
+    "under50": { "low": 1100, "high": 1300 },
+    "to250": { "low": 900, "high": 1100 },
+    "to1000": { "low": 750, "high": 950 },
+    "over1000": { "low": 650, "high": 850 }
+  }
+}

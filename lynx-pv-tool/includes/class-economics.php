@@ -1,0 +1,239 @@
+<?php
+/**
+ * Cost settings. Prices ship empty. Degradation and the analysis period
+ * have labelled industry defaults. Example numbers are loaded only when
+ * an administrator asks for them.
+ *
+ * @package LynxPvTool
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+class Lynx_Pv_Tool_Economics {
+    /**
+     * @return array<string, mixed>
+     */
+    public static function band_edges() {
+        $path = LYNX_PV_TOOL_DIR . 'config/cost-bands.json';
+        $decoded = json_decode((string) file_get_contents($path), true);
+        $bands = is_array($decoded) && isset($decoded['bands']) && is_array($decoded['bands']) ? $decoded['bands'] : array();
+        $edges = array();
+        foreach ($bands as $band) {
+            if (!is_array($band) || empty($band['id'])) {
+                continue;
+            }
+            $edges[] = array(
+                'id' => (string) $band['id'],
+                'min' => isset($band['min']) && is_numeric($band['min']) ? (float) $band['min'] : null,
+                'max' => isset($band['max']) && is_numeric($band['max']) ? (float) $band['max'] : null,
+                'minInclusive' => !empty($band['minInclusive']),
+                'maxInclusive' => !empty($band['maxInclusive']),
+            );
+        }
+        return $edges;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function setting_defaults() {
+        $defaults = array(
+            'costs_example' => '0',
+            'kwp_per_m2' => '',
+            'import_pence' => '',
+            'export_pence' => '',
+            'self_percent' => '',
+            'inflation_percent' => '',
+            'om_per_kwp' => '',
+            'degradation_percent' => '0.5',
+            'analysis_years' => '25',
+            'carbon_kg_per_kwh' => '',
+            'carbon_source' => '',
+            'carbon_year' => '',
+        );
+        foreach (self::band_edges() as $band) {
+            $defaults['capex_' . $band['id'] . '_low'] = '';
+            $defaults['capex_' . $band['id'] . '_high'] = '';
+        }
+        return $defaults;
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    /**
+     * Rates used to work out a cost on the server. Not sent to the browser.
+     *
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    public static function server_rates($settings) {
+        $edges = self::band_edges();
+        $bands = array();
+        foreach ($edges as $band) {
+            $bands[] = array(
+                'id' => $band['id'],
+                'min' => $band['min'],
+                'max' => $band['max'],
+                'minInclusive' => $band['minInclusive'],
+                'maxInclusive' => $band['maxInclusive'],
+                'lowPerKwp' => self::number_or_null($settings['capex_' . $band['id'] . '_low'] ?? ''),
+                'highPerKwp' => self::number_or_null($settings['capex_' . $band['id'] . '_high'] ?? ''),
+            );
+        }
+        $public = self::public_payload($settings);
+        $public['bands'] = $bands;
+        return $public;
+    }
+
+    /**
+     * Browser payload. The pounds-per-kWp table is omitted on purpose.
+     *
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    public static function public_payload($settings) {
+        return array(
+            'example' => !empty($settings['costs_example']),
+            'kwpPerM2' => self::number_or_null($settings['kwp_per_m2'] ?? ''),
+            'importPence' => self::number_or_null($settings['import_pence'] ?? ''),
+            'exportPence' => self::number_or_null($settings['export_pence'] ?? ''),
+            'selfPercent' => self::number_or_null($settings['self_percent'] ?? ''),
+            'inflationPercent' => self::number_or_null($settings['inflation_percent'] ?? ''),
+            'omPerKwp' => self::number_or_null($settings['om_per_kwp'] ?? ''),
+            'degradationPercent' => self::number_or_null($settings['degradation_percent'] ?? ''),
+            'years' => self::number_or_null($settings['analysis_years'] ?? ''),
+            'carbonKgPerKwh' => self::number_or_null($settings['carbon_kg_per_kwh'] ?? ''),
+            'carbonSource' => trim((string) ($settings['carbon_source'] ?? '')),
+            'carbonYear' => trim((string) ($settings['carbon_year'] ?? '')),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, string>
+     */
+    public static function sanitize($input) {
+        $stored = Lynx_Pv_Tool_Options::get();
+        $clean = self::setting_defaults();
+        $keep = static function ($key) use ($input, $stored, $clean) {
+            if (!array_key_exists($key, $input)) {
+                return (string) ($stored[$key] ?? $clean[$key]);
+            }
+            return null;
+        };
+        $flag = $keep('costs_example');
+        $clean['costs_example'] = $flag !== null ? ($flag === '1' ? '1' : '0') : (empty($input['costs_example']) ? '0' : '1');
+        $clean['kwp_per_m2'] = $keep('kwp_per_m2') ?? self::decimal($input['kwp_per_m2'] ?? '', 0, 2);
+        $clean['import_pence'] = $keep('import_pence') ?? self::decimal($input['import_pence'] ?? '', 0, 200);
+        $clean['export_pence'] = $keep('export_pence') ?? self::decimal($input['export_pence'] ?? '', 0, 200);
+        $clean['self_percent'] = $keep('self_percent') ?? self::decimal($input['self_percent'] ?? '', 0, 100);
+        $clean['inflation_percent'] = $keep('inflation_percent') ?? self::decimal($input['inflation_percent'] ?? '', 0, 20);
+        $clean['om_per_kwp'] = $keep('om_per_kwp') ?? self::decimal($input['om_per_kwp'] ?? '', 0, 500);
+        $kept_degradation = $keep('degradation_percent');
+        if ($kept_degradation !== null) {
+            $clean['degradation_percent'] = $kept_degradation !== '' ? $kept_degradation : '0.5';
+        } else {
+            $degradation = self::decimal($input['degradation_percent'] ?? '', 0, 5);
+            $clean['degradation_percent'] = $degradation !== '' ? $degradation : '0.5';
+        }
+        $kept_years = $keep('analysis_years');
+        if ($kept_years !== null) {
+            $clean['analysis_years'] = $kept_years !== '' ? $kept_years : '25';
+        } else {
+            $years = self::decimal($input['analysis_years'] ?? '', 1, 40);
+            $clean['analysis_years'] = $years !== '' ? (string) (int) round((float) $years) : '25';
+        }
+        $clean['carbon_kg_per_kwh'] = $keep('carbon_kg_per_kwh') ?? self::decimal($input['carbon_kg_per_kwh'] ?? '', 0, 2);
+        $clean['carbon_source'] = $keep('carbon_source') ?? sanitize_text_field($input['carbon_source'] ?? '');
+        $clean['carbon_year'] = $keep('carbon_year') ?? sanitize_text_field($input['carbon_year'] ?? '');
+        foreach (self::band_edges() as $band) {
+            foreach (array('low', 'high') as $side) {
+                $key = 'capex_' . $band['id'] . '_' . $side;
+                $clean[$key] = $keep($key) ?? self::decimal($input[$key] ?? '', 0, 10000);
+            }
+        }
+        return $clean;
+    }
+
+    public static function load_example() {
+        if (!current_user_can('lynx_pv_tool_manage')) {
+            wp_die(esc_html__('You do not have permission to manage this tool.', 'lynx-pv-tool'));
+        }
+        check_admin_referer('lynx_pv_tool_load_example_costs');
+        $path = LYNX_PV_TOOL_DIR . 'config/example-costs.json';
+        $example = json_decode((string) file_get_contents($path), true);
+        if (!is_array($example)) {
+            wp_safe_redirect(admin_url('admin.php?page=lynx-pv-tool&tab=costs'));
+            exit;
+        }
+        $settings = Lynx_Pv_Tool_Options::get();
+        $settings['costs_example'] = '1';
+        $settings['kwp_per_m2'] = (string) $example['kwpPerM2'];
+        $settings['import_pence'] = (string) $example['importPence'];
+        $settings['export_pence'] = (string) $example['exportPence'];
+        $settings['self_percent'] = (string) $example['selfPercent'];
+        $settings['inflation_percent'] = (string) $example['inflationPercent'];
+        $settings['om_per_kwp'] = (string) $example['omPerKwp'];
+        $settings['degradation_percent'] = (string) $example['degradationPercent'];
+        $settings['analysis_years'] = (string) $example['analysisYears'];
+        $settings['carbon_kg_per_kwh'] = (string) $example['carbonKgPerKwh'];
+        $settings['carbon_source'] = (string) $example['carbonSource'];
+        $settings['carbon_year'] = (string) $example['carbonYear'];
+        $prices = is_array($example['bandsPerKwp'] ?? null) ? $example['bandsPerKwp'] : array();
+        foreach (self::band_edges() as $band) {
+            $pair = $prices[$band['id']] ?? array();
+            $settings['capex_' . $band['id'] . '_low'] = isset($pair['low']) ? (string) $pair['low'] : '';
+            $settings['capex_' . $band['id'] . '_high'] = isset($pair['high']) ? (string) $pair['high'] : '';
+        }
+        update_option('lynx_pv_tool_settings', Lynx_Pv_Tool_Options::sanitize($settings));
+        wp_safe_redirect(admin_url('admin.php?page=lynx-pv-tool&tab=costs&lynx_costs=example'));
+        exit;
+    }
+
+    public static function clear_costs() {
+        if (!current_user_can('lynx_pv_tool_manage')) {
+            wp_die(esc_html__('You do not have permission to manage this tool.', 'lynx-pv-tool'));
+        }
+        check_admin_referer('lynx_pv_tool_clear_costs');
+        $settings = Lynx_Pv_Tool_Options::get();
+        foreach (self::setting_defaults() as $key => $value) {
+            $settings[$key] = $value;
+        }
+        update_option('lynx_pv_tool_settings', Lynx_Pv_Tool_Options::sanitize($settings));
+        wp_safe_redirect(admin_url('admin.php?page=lynx-pv-tool&tab=costs&lynx_costs=cleared'));
+        exit;
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private static function number_or_null($value) {
+        $text = trim((string) $value);
+        if ($text === '' || !is_numeric($text)) {
+            return null;
+        }
+        return (float) $text;
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private static function decimal($value, $min, $max) {
+        $text = str_replace(',', '.', trim((string) $value));
+        if ($text === '') {
+            return '';
+        }
+        if (!preg_match('/^\d+(\.\d+)?$/', $text)) {
+            return '';
+        }
+        $number = (float) $text;
+        if ($number < $min || $number > $max) {
+            return '';
+        }
+        return rtrim(rtrim(sprintf('%.4F', $number), '0'), '.');
+    }
+}

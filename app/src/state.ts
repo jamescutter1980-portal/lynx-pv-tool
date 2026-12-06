@@ -1,0 +1,150 @@
+export interface PlaneDraft {
+  id: string;
+  mode: 'type' | 'draw';
+  typedArea: string;
+  mount: string;
+  pitch: string;
+  orientation: string;
+  shading: 'not_assessed' | 'little' | 'some' | 'significant';
+  vertices: Array<[number, number]>;
+}
+
+export interface ToolState {
+  step: number;
+  siteName: string;
+  postcode: string;
+  lat: number | null;
+  lon: number | null;
+  country: string;
+  adminDistrict: string;
+  siteType: string;
+  pinConfirmed: boolean;
+  planes: PlaneDraft[];
+  annualKwh: string;
+  annualSpend: string;
+  importRate: string;
+  exportRate: string;
+  usePence: boolean;
+  daysPerWeek: string;
+  hourStart: string;
+  hourEnd: string;
+  weekendUsePercent: string;
+  sizing: 'roof' | 'match';
+  kMatch: string;
+  lossPercent: string;
+  userKwp: string;
+  userCapex: string;
+  ppaNeeded: '' | 'yes' | 'no';
+  lead: {
+    name: string;
+    organisation: string;
+    role: string;
+    email: string;
+    phone: string;
+    timescale: string;
+    interests: string[];
+    message: string;
+    marketing: boolean;
+    nzc: boolean;
+    honeypot: string;
+    renderedAt: number;
+    formToken: string;
+  };
+  ref: string;
+}
+
+export function emptyPlane(id: string): PlaneDraft {
+  return {
+    id,
+    mode: 'type',
+    typedArea: '',
+    mount: '',
+    pitch: '',
+    orientation: '',
+    shading: 'not_assessed',
+    vertices: [],
+  };
+}
+
+export function initialState(): ToolState {
+  return {
+    step: 0,
+    siteName: '',
+    postcode: '',
+    lat: null,
+    lon: null,
+    country: '',
+    adminDistrict: '',
+    siteType: '',
+    pinConfirmed: false,
+    planes: [emptyPlane('plane-1')],
+    annualKwh: '',
+    annualSpend: '',
+    importRate: '',
+    exportRate: '',
+    usePence: false,
+    daysPerWeek: '',
+    hourStart: '',
+    hourEnd: '',
+    weekendUsePercent: '',
+    sizing: 'roof',
+    kMatch: '',
+    lossPercent: '',
+    userKwp: '',
+    userCapex: '',
+    ppaNeeded: '',
+    lead: {
+      name: '',
+      organisation: '',
+      role: '',
+      email: '',
+      phone: '',
+      timescale: '',
+      interests: ['design'],
+      message: '',
+      marketing: false,
+      nzc: false,
+      honeypot: '',
+      renderedAt: 0,
+      formToken: '',
+    },
+    ref: '',
+  };
+}
+
+const STORAGE_KEY = 'lss-pvf-draft-v1';
+
+export function persistable(state: ToolState): ToolState {
+  return {
+    ...state,
+    lead: {
+      ...initialState().lead,
+      interests: ['design'],
+    },
+    ref: '',
+  };
+}
+
+export function loadDraft(): ToolState | null {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return null;
+    }
+    const parsed = JSON.parse(raw) as ToolState;
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.planes)) {
+      return null;
+    }
+    return { ...initialState(), ...parsed, lead: initialState().lead, ref: '' };
+  } catch {
+    return null;
+  }
+}
+
+export function saveDraft(state: ToolState): void {
+  try {
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(persistable(state)));
+  } catch {
+    /* session storage is optional */
+  }
+}

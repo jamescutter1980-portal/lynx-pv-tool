@@ -1,0 +1,9 @@
+{
+  "note": "Band edges only. Prices ship empty in the plugin settings. Example prices live in example-costs.json and are not loaded unless an administrator asks for them.",
+  "bands": [
+    { "id": "under50", "min": null, "max": 50, "minInclusive": true, "maxInclusive": false },
+    { "id": "to250", "min": 50, "max": 250, "minInclusive": true, "maxInclusive": true },
+    { "id": "to1000", "min": 250, "max": 1000, "minInclusive": false, "maxInclusive": true },
+    { "id": "over1000", "min": 1000, "max": null, "minInclusive": false, "maxInclusive": true }
+  ]
+}

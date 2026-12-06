@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "lynx-pv-tool/tool",
+  "title": "Solar PV feasibility and design tool",
+  "category": "widgets",
+  "icon": "admin-site-alt3",
+  "description": "Lynx Sustainable Solutions commercial PV feasibility tool.",
+  "keywords": ["solar", "lynx"],
+  "textdomain": "lynx-pv-tool",
+  "attributes": {
+    "hero": {
+      "type": "boolean",
+      "default": false
+    },
+    "title": {
+      "type": "string",
+      "default": ""
+    }
+  },
+  "supports": {
+    "html": false,
+    "multiple": false
+  },
+  "editorScript": "lynx-pv-tool-block-editor"
+}

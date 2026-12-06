@@ -1,0 +1,77 @@
+.lynx-pv-tool-admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  background: #0e1a14;
+  color: #fff;
+  border-radius: 20px;
+  padding: 20px 24px;
+  margin: 12px 0 16px;
+  box-shadow: 0 8px 20px rgba(14, 26, 20, 0.12);
+}
+
+.lynx-pv-tool-admin-brand img {
+  width: 240px;
+  max-width: 46%;
+  height: auto;
+}
+
+.lynx-pv-tool-admin-brand h1,
+.lynx-pv-tool-admin-brand p {
+  color: #fff;
+  margin: 0 0 6px;
+}
+
+.lynx-pv-tool-status {
+  color: #1d2327;
+  background: #fff;
+  border: 1px solid #dcdcde;
+  border-left-width: 4px;
+  border-left-style: solid;
+  padding: 8px 12px;
+  margin: 12px 0;
+}
+
+.lynx-pv-tool-status p {
+  color: #1d2327;
+  background: transparent;
+  margin: 0.4em 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.lynx-pv-tool-status-warning {
+  background: #fcf9e8;
+  border-left-color: #8a6d00;
+}
+
+.lynx-pv-tool-status-error {
+  background: #fcf0f1;
+  border-left-color: #8a2424;
+}
+
+.lynx-pv-tool-status-info {
+  background: #f0f6fc;
+  border-left-color: #1d4f79;
+}
+
+.lynx-pv-tool-notices:empty,
+.lynx-pv-tool-status:empty,
+body.toplevel_page_lynx-pv-tool .notice:empty {
+  display: none;
+}
+
+body.toplevel_page_lynx-pv-tool .notice,
+body.toplevel_page_lynx-pv-tool .notice p,
+body.toplevel_page_lynx-pv-tool .update-nag,
+body.toplevel_page_lynx-pv-tool .update-nag p {
+  color: #1d2327;
+}
+
+.lynx-pv-tool-admin .lynx-pv-tool-json {
+  max-width: 100%;
+  overflow: auto;
+  background: #fff;
+  padding: 12px;
+  border: 1px solid #666;
+}

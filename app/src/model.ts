@@ -1,0 +1,179 @@
+import { assess, compassToPvgis, layoutModules, longestEdgeBearing, moduleFromAssumptions, numberFrom, planAreaM2, type AssumptionsFile, type Assessment, type ShadeLevel } from '../../core/src/index';
+import type { PlaneDraft, ToolState } from './state';
+
+export interface YieldQuery {
+  lat: number;
+  lon: number;
+  peakpower: number;
+  loss: number;
+  angle: number;
+  aspect: number;
+  mountingplace: 'building' | 'free';
+  pvtechchoice: 'crystSi';
+  usehorizon: number;
+}
+
+export interface PlanePrep {
+  draft: PlaneDraft;
+  area: number | null;
+  kwp: number | null;
+  moduleCount: number | null;
+  gapsLabel: 'none' | 'configured' | null;
+  layoutStatus: string;
+  query: YieldQuery | null;
+  suggestion: number | null;
+  referenceOnly: boolean;
+}
+
+function pitched(mount: string): boolean {
+  return mount.startsWith('pitched');
+}
+
+function numberOrNull(value: string): number | null {
+  if (value.trim() === '') {
+    return null;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function rateInPounds(value: string, usePence: boolean): number | null {
+  const parsed = numberOrNull(value);
+  if (parsed === null) {
+    return null;
+  }
+  return usePence ? parsed / 100 : parsed;
+}
+
+/** A saved density wins. Otherwise the labelled working default in assumptions is used so generation can be shown. */
+export function panelDensity(setting: number | null, assumptions: AssumptionsFile): { kwpPerM2: number | null; workingDefault: boolean } {
+  if (setting !== null && setting > 0) {
+    return { kwpPerM2: setting, workingDefault: false };
+  }
+  const working = numberFrom(assumptions, 'layout.workingKwpPerM2');
+  if (working !== null && working > 0) {
+    return { kwpPerM2: working, workingDefault: true };
+  }
+  return { kwpPerM2: null, workingDefault: false };
+}
+
+export function preparePlanes(state: ToolState, assumptions: AssumptionsFile, densityKwpPerM2: number | null = null): PlanePrep[] {
+  const module = moduleFromAssumptions(
+    numberFrom(assumptions, 'module.widthMm'),
+    numberFrom(assumptions, 'module.heightMm'),
+    numberFrom(assumptions, 'module.wattPeak'),
+    numberFrom(assumptions, 'module.gapXMm'),
+    numberFrom(assumptions, 'module.gapYMm'),
+  );
+  const guard = numberFrom(assumptions, 'layout.performanceGuardCells') ?? 20000;
+  const loss = numberOrNull(state.lossPercent) ?? numberFrom(assumptions, 'pvgis.lossPercent');
+  const tech = 'crystSi' as const;
+  const horizon = numberFrom(assumptions, 'pvgis.useHorizon') ?? 1;
+  const userTotal = numberOrNull(state.userKwp);
+  const areas = state.planes.map((plane) => (plane.mode === 'draw' && plane.vertices.length >= 3 ? planAreaM2(plane.vertices) : numberOrNull(plane.typedArea)));
+  const areaSum = areas.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+
+  return state.planes.map((plane, index) => {
+    const area = areas[index];
+    const ring = plane.mode === 'draw' && plane.vertices.length >= 3 ? plane.vertices : null;
+    const layout = ring ? layoutModules(ring, [], numberOrNull(plane.orientation) ?? 180, module, guard) : null;
+    let kwp = layout && layout.kwp !== null ? layout.kwp : null;
+    if (kwp === null && userTotal !== null && userTotal > 0 && area && areaSum > 0) {
+      kwp = state.planes.length === 1 ? userTotal : userTotal * (area / areaSum);
+    }
+    if ((kwp === null || kwp <= 0) && densityKwpPerM2 !== null && densityKwpPerM2 > 0 && area && area > 0) {
+      kwp = area * densityKwpPerM2;
+    }
+    const pitch = numberOrNull(plane.pitch);
+    const orientation = numberOrNull(plane.orientation);
+    const mountValue = pitched(plane.mount) ? assumptions.assumptions['mounting.pitched']?.value : assumptions.assumptions['mounting.flat']?.value;
+    const mounting = mountValue === 'free' || mountValue === 'building' ? mountValue : null;
+    const sizeKnown = kwp !== null && kwp > 0;
+    const query: YieldQuery | null =
+      state.lat !== null && state.lon !== null && pitch !== null && orientation !== null && loss !== null && mounting && plane.mount
+        ? {
+            lat: state.lat,
+            lon: state.lon,
+            peakpower: sizeKnown && kwp !== null ? kwp : 1,
+            loss,
+            angle: pitch,
+            aspect: compassToPvgis(orientation),
+            mountingplace: mounting,
+            pvtechchoice: tech,
+            usehorizon: horizon,
+          }
+        : null;
+    return {
+      draft: plane,
+      area,
+      kwp: sizeKnown ? kwp : null,
+      moduleCount: layout?.count ?? null,
+      gapsLabel: layout?.gapsLabel ?? null,
+      layoutStatus: layout?.status ?? (module ? 'no_geometry' : 'module_unconfigured'),
+      query,
+      suggestion: ring ? longestEdgeBearing(ring) : null,
+      referenceOnly: query !== null && !sizeKnown,
+    };
+  });
+}
+
+export function shadeBlocks(state: ToolState, assumptions: AssumptionsFile): boolean {
+  return state.planes.some((plane) => {
+    if (plane.shading === 'not_assessed') {
+      return false;
+    }
+    const key = plane.shading === 'little' ? 'shading.little' : plane.shading === 'some' ? 'shading.some' : 'shading.significant';
+    return numberFrom(assumptions, key) === null;
+  });
+}
+
+export function annualLoad(state: ToolState): { kwh: number | null; source: 'entered' | 'derived' | null } {
+  const entered = numberOrNull(state.annualKwh);
+  if (entered !== null && entered > 0) {
+    return { kwh: entered, source: 'entered' };
+  }
+  const spend = numberOrNull(state.annualSpend);
+  const rate = rateInPounds(state.importRate, state.usePence);
+  if (spend !== null && spend > 0 && rate !== null && rate > 0) {
+    return { kwh: spend / rate, source: 'derived' };
+  }
+  return { kwh: null, source: null };
+}
+
+export function buildAssessment(
+  state: ToolState,
+  assumptions: AssumptionsFile,
+  yields: Array<Record<string, unknown> | null>,
+  flags: { showPayback: boolean; showCarbon: boolean },
+  densityKwpPerM2: number | null = null,
+): Assessment {
+  const prepared = preparePlanes(state, assumptions, densityKwpPerM2);
+  const load = annualLoad(state);
+  return assess({
+    assumptions,
+    planes: prepared.map((plane, index) => ({
+      mount: pitched(plane.draft.mount) ? 'pitched' : 'flat',
+      pitchDeg: numberOrNull(plane.draft.pitch),
+      compassDeg: numberOrNull(plane.draft.orientation),
+      shading: plane.draft.shading as ShadeLevel,
+      ring: plane.draft.mode === 'draw' ? plane.draft.vertices : null,
+      typedAreaM2: plane.draft.mode === 'type' ? numberOrNull(plane.draft.typedArea) : plane.area,
+      exclusions: [],
+      kwp: plane.referenceOnly ? null : plane.kwp,
+      moduleCount: plane.layoutStatus === 'module_unconfigured' ? null : plane.moduleCount,
+      referenceOnly: plane.referenceOnly,
+      pvgis: yields[index] ?? null,
+    })),
+    latitude: state.lat,
+    annualLoadKwh: load.kwh,
+    importRate: rateInPounds(state.importRate, state.usePence),
+    exportRate: state.exportRate.trim() === '' ? 0 : rateInPounds(state.exportRate, state.usePence),
+    daysPerWeek: numberOrNull(state.daysPerWeek),
+    hourStart: numberOrNull(state.hourStart),
+    hourEnd: numberOrNull(state.hourEnd),
+    weekendUsePercent: numberOrNull(state.weekendUsePercent),
+    userCapex: numberOrNull(state.userCapex),
+    showPayback: flags.showPayback,
+    showCarbon: flags.showCarbon,
+  });
+}

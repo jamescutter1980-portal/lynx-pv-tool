@@ -1,0 +1,51 @@
+=== Lynx PV Feasibility Tool ===
+Contributors: lynxsustainablesolutions
+Stable tag: 0.2.0
+Requires at least: 6.6
+Tested up to: 7.1.5
+Requires PHP: 8.1
+License: Proprietary
+
+Indicative solar PV feasibility and design tool for commercial buildings, for the Lynx Sustainable Solutions website.
+
+== Description ==
+
+Draft plugin, version 0.2.0. It is not approved for the live site. Matt Shaw is the only person who can approve the copy, the figures, the privacy wording and a go-live.
+
+Place `[lynx_pv_tool]` in a Divi Shortcode or Code module. The optional block `lynx-pv-tool/tool` saves the same shortcode.
+
+The plugin does not set cookies, does not call gtag, and does not load Google Fonts.
+
+== Installation ==
+
+See docs/install.md in the source repository. Install only on a closed staging copy until go-live is approved. Do not change the live site, `/price-calculator/`, or the live privacy page as part of installing this zip.
+
+1. Back up the staging site.
+2. Upload this zip from Plugins, Add New, Upload Plugin, then activate it.
+3. Add `LYNX_PV_TOOL_LEAD_KEY` to wp-config.php. Generate the value on the server. Do not reuse an example from the repository.
+4. Open Lynx PV Tool. Leave the public email and phone empty unless they have been confirmed. Leave payback, carbon and retention unset. The admin warnings are expected.
+5. Exclude the handles and paths below from minify, combine and page cache.
+
+== Cache and minify exclusions ==
+
+Do not concatenate, defer in a way that breaks modules, or rewrite:
+
+* script and style handle `lynx-pv-tool`
+* files under `wp-content/plugins/lynx-pv-tool/assets/dist/` (the map and PDF chunks are loaded by dynamic import and are named `lynx-pv-tool-map` and `lynx-pv-tool-pdf`)
+* `wp-content/plugins/lynx-pv-tool/assets/fonts/`
+
+Do not page-cache REST routes under `/wp-json/lynx-pv-tool/`.
+
+The tool page can be cached as HTML only if the nonce is not a stale copy shared between visitors. The app refreshes the nonce from `GET /wp-json/lynx-pv-tool/v1/nonce`, which sends `Cache-Control: no-store`. If a cache still serves a broken tool, exclude the tool page from full-page cache. Confirm with two logged-out browsers before UAT.
+
+Turn off rocket-loader and "defer all JavaScript" on the tool page.
+
+== Changelog ==
+
+= 0.2.0 - 6 December 2026 =
+
+* Generation and the used-on-site split show before cost settings are filled in. Money stays off until a cost result is available. The cost bands stay on the server.
+
+= 0.1.0 - 4 December 2026 =
+
+* First draft build for staging review. Commercial buildings only. No live install.

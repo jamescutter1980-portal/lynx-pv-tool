@@ -1,0 +1,11 @@
+{
+  "name": "lynx/pv-tool",
+  "description": "Development dependencies for the Lynx PV feasibility tool.",
+  "license": "proprietary",
+  "require-dev": {
+    "phpunit/phpunit": "^10.5"
+  },
+  "scripts": {
+    "test": "phpunit"
+  }
+}
