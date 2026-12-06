@@ -47,6 +47,14 @@ James Cutter confirmed on 2 December 2026 that this tool is commercial only. The
 | PVF-Q29 | Out of scope. The live calculator page was not changed. |
 | PVF-Q30 | JSON-LD is off. The word "free" is not used. |
 | PVF-Q31 | Carbon is off. The sentence "Carbon impact: Lynx can provide this at consultation." is shown. |
-| PVF-Q32 | No engineering accuracy review has been run. |
+| PVF-Q32 | No engineering accuracy review has been run. One part has been compared with an hour-by-hour match: the split of generation into used on site and exported (`docs/self-consumption-check.md`). That comparison led to the day-to-day spread of 0.6 in `assumptions.json`, which is still to be confirmed. |
 
 The confidence labels use thresholds stored in `assumptions.json` with status "to be confirmed". Clearing those two values hides the rating.
+
+## Added in 0.2.0, still for Matt Shaw
+
+These were not chosen for Lynx. Each one is waiting on Matt.
+
+* **Working panel density.** `layout.workingKwpPerM2` is 0.18 kWp per square metre (180 watts per square metre), the same round figure as the example cost file. It is there so a roof area can show generation before a density is typed into the settings. It is not a Lynx module layout. Status: to be confirmed.
+* **Retention period.** Still empty. Stored enquiries are not deleted until Lynx chooses a period. The admin notice stays up until then.
+* **Visitor lines added so the page can be read with empty cost settings.** "Costs are not yet available." "Choose a roof type." "25-year gross saving (before installation cost)." The cost disclaimer text is unchanged.

@@ -10,6 +10,8 @@ if (!defined('ABSPATH')) {
 }
 
 class Lynx_Pv_Tool_Schema {
+    const FORM_MIN_SECONDS = 3;
+    const FORM_MAX_SECONDS = 86400;
     const ROLES = array('owner', 'landlord', 'developer', 'facilities', 'consultant', 'other');
     const INTERESTS = array('design', 'installation', 'om', 'inherited');
     const TIMESCALES = array('', 'exploring', 'm12', 'm6', 'now');
@@ -71,8 +73,11 @@ class Lynx_Pv_Tool_Schema {
     }
 
     /**
-     * Peak power is part of the key because PVGIS energy scales with it.
-     * The brief's cache tuple did not list it; omitting it would reuse a 1 kWp response for any size.
+     * The yield route asks PVGIS for 1 kWp and scales the answer, so this key is built
+     * with peak power 1. Keeping peak power in the key still stops a different size,
+     * loss or horizon from sharing a row if a caller forgets to normalise it.
+     * The far-horizon switch is part of the key too: without it, an answer asked for with the
+     * horizon off would be served for the same place for the life of the cache.
      *
      * @param array<string, mixed> $query
      */
@@ -89,6 +94,7 @@ class Lynx_Pv_Tool_Schema {
                 (string) $query['mountingplace'],
                 (string) $query['pvtechchoice'],
                 'PVcalc',
+                ((int) ($query['usehorizon'] ?? 1)) === 1 ? 'horizon' : 'no-horizon',
             )
         );
     }
@@ -132,6 +138,87 @@ class Lynx_Pv_Tool_Schema {
             'yearMin' => is_array($meteo) && isset($meteo['year_min']) ? (int) $meteo['year_min'] : null,
             'yearMax' => is_array($meteo) && isset($meteo['year_max']) ? (int) $meteo['year_max'] : null,
         );
+    }
+
+    /**
+     * PVGIS energy for a fixed tilt and direction scales with peak power.
+     * The cached row is 1 kWp. This copies it up to the system size.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public static function scale_pvgis($payload, $peakpower) {
+        if (!is_array($payload)) {
+            return array();
+        }
+        $factor = (float) $peakpower;
+        if (!is_finite($factor) || $factor <= 0) {
+            return $payload;
+        }
+        $copy = $payload;
+        if (isset($copy['eY']) && is_numeric($copy['eY'])) {
+            $copy['eY'] = (float) $copy['eY'] * $factor;
+        }
+        if (isset($copy['sdY']) && is_numeric($copy['sdY'])) {
+            $copy['sdY'] = (float) $copy['sdY'] * $factor;
+        }
+        if (isset($copy['monthly']) && is_array($copy['monthly'])) {
+            $monthly = array();
+            foreach ($copy['monthly'] as $value) {
+                $monthly[] = is_numeric($value) ? (float) $value * $factor : $value;
+            }
+            $copy['monthly'] = $monthly;
+        }
+        return $copy;
+    }
+
+    public static function form_secret() {
+        $material = '';
+        if (defined('AUTH_KEY') && is_string(AUTH_KEY) && AUTH_KEY !== '') {
+            $material = AUTH_KEY;
+        } elseif (getenv('LYNX_PV_TOOL_LEAD_KEY')) {
+            $material = (string) getenv('LYNX_PV_TOOL_LEAD_KEY');
+        } elseif (defined('LYNX_PV_TOOL_LEAD_KEY') && is_string(LYNX_PV_TOOL_LEAD_KEY) && LYNX_PV_TOOL_LEAD_KEY !== '') {
+            $material = LYNX_PV_TOOL_LEAD_KEY;
+        }
+        if ($material === '') {
+            return '';
+        }
+        return hash('sha256', 'lynx-pv-tool.form.v1.' . $material);
+    }
+
+    public static function form_token($issued_at, $secret) {
+        $issued = (int) $issued_at;
+        return $issued . '.' . hash_hmac('sha256', 'lynx-pv-tool.form.v1.' . $issued, (string) $secret);
+    }
+
+    /**
+     * @return string ok|fast|stale|invalid
+     */
+    public static function check_form_token($token, $now, $secret, $min_seconds, $max_seconds) {
+        $token = (string) $token;
+        $secret = (string) $secret;
+        $dot = strpos($token, '.');
+        if ($dot === false || $dot === 0 || $secret === '') {
+            return 'invalid';
+        }
+        $issued_text = substr($token, 0, $dot);
+        if (!preg_match('/^\d+$/', $issued_text)) {
+            return 'invalid';
+        }
+        $issued = (int) $issued_text;
+        $expected = self::form_token($issued, $secret);
+        if (!hash_equals($expected, $token)) {
+            return 'invalid';
+        }
+        $age = (int) $now - $issued;
+        if ($age < (int) $min_seconds) {
+            return 'fast';
+        }
+        if ($age > (int) $max_seconds) {
+            return 'stale';
+        }
+        return 'ok';
     }
 
     /**
@@ -212,15 +299,20 @@ class Lynx_Pv_Tool_Schema {
      * @param array<string, string> $hashes
      * @return array<string, mixed>
      */
-    public static function validate_lead($input, $now, $bounds, $hashes, $allow_agricultural) {
+    public static function validate_lead($input, $now, $bounds, $hashes, $allow_agricultural, $form_secret = '') {
         $errors = array();
         $honeypot = trim((string) ($input['honeypot'] ?? ''));
         if ($honeypot !== '') {
             $errors[] = 'honeypot';
         }
-        $rendered = isset($input['formRenderedAt']) ? (int) $input['formRenderedAt'] : 0;
-        $elapsed = $now - (int) floor($rendered / 1000);
-        if ($rendered <= 0 || $elapsed < 3 || $elapsed > 86400) {
+        $timing = self::check_form_token(
+            (string) ($input['formToken'] ?? ''),
+            (int) $now,
+            (string) $form_secret,
+            self::FORM_MIN_SECONDS,
+            self::FORM_MAX_SECONDS
+        );
+        if ($timing !== 'ok') {
             $errors[] = 'timing';
         }
         $contact = is_array($input['contact'] ?? null) ? $input['contact'] : array();
@@ -370,6 +462,29 @@ class Lynx_Pv_Tool_Schema {
             return mb_substr($text, 0, $max);
         }
         return substr($text, 0, $max);
+    }
+
+    /**
+     * One cell of a CSV export. A spreadsheet reads a cell that starts with
+     * = + - or @ as a formula, so text that starts that way (after any leading
+     * spaces) is written with an apostrophe in front and opens as text. Plain
+     * numbers are left as they are.
+     *
+     * @param mixed $value
+     */
+    public static function csv_cell($value) {
+        $text = is_scalar($value) ? (string) $value : '';
+        if ($text === '' || is_numeric($text)) {
+            return $text;
+        }
+        if ($text[0] === "\t" || $text[0] === "\r") {
+            return "'" . $text;
+        }
+        $first = ltrim($text);
+        if ($first !== '' && strpos('=+-@', $first[0]) !== false) {
+            return "'" . $text;
+        }
+        return $text;
     }
 
     /**

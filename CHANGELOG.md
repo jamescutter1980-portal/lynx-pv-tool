@@ -2,6 +2,41 @@
 
 Dates are UK time.
 
+## 0.2.0 — 6 December 2026
+
+* Where an installed cost is known, the 25-year figure takes that cost off and is labelled a net saving. Where no installed cost is known, the same total is labelled "25-year gross saving (before installation cost)".
+* The roof-type box says "Choose a roof type".
+* Money uses the modelled share of generation used on site, so the page does not show a second, fixed percentage.
+* Generation and the used-on-site split are shown before cost settings are filled in. Money figures stay off, with one line: "Costs are not yet available." A working panel density of 0.18 kWp per square metre is in `config/assumptions.json` so a roof area can produce a system size. Matt Shaw has not confirmed that density.
+* The pounds-per-kWp bands stay on the server. The browser receives the cost result only.
+* The per-visitor limit increments in one database step. A forwarding header is trusted only when a setting names Cloudflare or a reverse proxy. That setting is off.
+* Logged-out visitors can use the public routes without a nonce. A signed-in user receives a nonce for their own account when the page token is refreshed.
+* The consultation form carries a server-signed time. A form that is sent too quickly, or after the time limit, is refused.
+* REST addresses are built with `rest_url()`, so postcode lookup works when permalinks are plain.
+* A webhook address must be https and must pass WordPress's URL check. The signed body includes a timestamp, and the same time is sent in `X-Lynx-Pv-Tool-Timestamp`.
+* The admin screen keeps a warning until a retention period is saved. No period is set.
+* The enquiry list has previous and next page links. The CSV export is unchanged.
+* PVGIS is asked for 1 kWp and the answer is scaled to the system size. A check against a direct 10 kWp call at the same place, tilt and direction differed by a few hundredths of a kilowatt-hour.
+* `npm test` and `npm run zip` no longer need Unix-only shell commands. The zip is built with `adm-zip`.
+
+Not approved for https://lynxsustainablesolutions.co.uk/.
+
+## 0.1.0, fixes of 5 December 2026
+
+Faults found while checking the first draft. The version number has not been changed, and the zip in `dist/` has been rebuilt.
+
+* Saving one settings tab no longer resets the others. Each tab's form posts only its own fields, and the fields it did not post were being written back empty or at their defaults.
+* A lead no longer fails with a server error when the CRM mode is webhook. The lead route called the webhook sender in a way PHP 8 refuses.
+* A day's generation now runs from sunrise to sunset. It was squeezed into the middle half of daylight, which put the share used on site about 7 percentage points low on average.
+* Bright and dull days are balanced separately, using the new assumption `profile.dayToDaySpread` (0.6, to be confirmed). Without it the corrected curve reads about 5 points high. With it the split is within about 2 points, on average, of an hour-by-hour match across 118 UK cases. See [docs/self-consumption-check.md](docs/self-consumption-check.md).
+* The leads export writes an apostrophe in front of any cell that would start a formula in a spreadsheet.
+* One visitor can no longer use up the site's PVGIS allowance or hold a PHP worker. Calls that reach PVGIS have their own limit for each address, a request stops asking PVGIS after 20 seconds, and stored answers are capped at 5,000.
+* The settings screen shows "Settings saved." after a save.
+* The privacy notice version is cut to the 64 characters the lead table holds. A longer value would have failed every lead.
+* The yield cache key includes the far-horizon switch.
+
+Not approved for https://lynxsustainablesolutions.co.uk/.
+
 ## 0.1.0 — 4 December 2026
 
 First draft of the Lynx PV Feasibility Tool for staging review.

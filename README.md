@@ -1,6 +1,6 @@
 # Lynx PV Feasibility Tool
 
-Draft WordPress plugin that puts a Lynx Sustainable Solutions solar PV feasibility and design tool for **commercial buildings** on a Divi page. Version 0.1.0. Nothing in this repository is approved for the live site at https://lynxsustainablesolutions.co.uk/. Do not install it there, and do not call that site from tests.
+Draft WordPress plugin that puts a Lynx Sustainable Solutions solar PV feasibility and design tool for **commercial buildings** on a Divi page. Version 0.2.0. Nothing in this repository is approved for the live site at https://lynxsustainablesolutions.co.uk/. Do not install it there, and do not call that site from tests.
 
 The working name is **Solar PV feasibility and design tool**. Matt Shaw decides the public name, the figures, the copy and the go-live.
 
@@ -9,7 +9,7 @@ The working name is **Solar PV feasibility and design tool**. Matt Shaw decides 
 Full steps for the site manager are in [docs/install.md](docs/install.md). Short version:
 
 1. Back up the staging site. Keep it closed and `noindex`.
-2. Upload `dist/lynx-pv-tool-0.1.0.zip` (Plugins → Add New → Upload Plugin) and activate it. The zip unpacks to `wp-content/plugins/lynx-pv-tool/`.
+2. Upload `dist/lynx-pv-tool-0.2.0.zip` (Plugins → Add New → Upload Plugin) and activate it. The zip unpacks to `wp-content/plugins/lynx-pv-tool/`.
 3. In `wp-config.php`, define `LYNX_PV_TOOL_LEAD_KEY` as a new base64-encoded 32-byte key generated on the server:
 
    ```php
@@ -31,7 +31,7 @@ WordPress Playground opens a temporary site in the browser. Cost fields start em
 
 https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/jamescutter1980-portal/lynx-pv-tool/cursor/lynx-pv-tool-mvp-b664/docs/playground-blueprint.json
 
-Local WP, Local, or any other local WordPress 6.6 or newer: upload `dist/lynx-pv-tool-0.1.0.zip`, activate it, add a page with `[lynx_pv_tool hero="true"]`, and open **Lynx PV Tool → Costs and payback**. Leave the prices empty, or click **Load example values (not Lynx-approved)** and save. Details are in [docs/install.md](docs/install.md).
+Local WP, Local, or any other local WordPress 6.6 or newer: upload `dist/lynx-pv-tool-0.2.0.zip`, activate it, add a page with `[lynx_pv_tool hero="true"]`, and open **Lynx PV Tool → Costs and payback**. Leave the prices empty, or click **Load example values (not Lynx-approved)** and save. Details are in [docs/install.md](docs/install.md).
 
 ## Tests
 
@@ -46,7 +46,7 @@ npm run build
 npm run zip
 ```
 
-`npm test` runs the calculation tests, the shell render test, the numeric lint on `core/`, and the copy lint. `composer test` runs the plugin tests (encryption, PVGIS parsing, rate limiting, lead validation, public config). `npm run zip` writes `dist/lynx-pv-tool-0.1.0.zip` and fails if the plugin tree contains a private-key pattern.
+`npm test` runs the calculation tests, the shell render test, the numeric lint on `core/`, and the copy lint. `composer test` runs the plugin tests (encryption, PVGIS parsing, rate limiting, lead validation, public config). `npm run zip` writes `dist/lynx-pv-tool-0.2.0.zip` and fails if the plugin tree contains a private-key pattern. The zip script uses the `adm-zip` package so it does not need a `zip` command.
 
 ## Layout
 

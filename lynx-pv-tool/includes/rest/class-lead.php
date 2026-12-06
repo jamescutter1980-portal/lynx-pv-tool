@@ -38,7 +38,8 @@ class Lynx_Pv_Tool_Lead {
             time(),
             Lynx_Pv_Tool_Schema::bounds_from(Lynx_Pv_Tool_Content::assumptions()),
             Lynx_Pv_Tool_Content::wording_hashes(),
-            !empty($settings['include_agricultural'])
+            !empty($settings['include_agricultural']),
+            Lynx_Pv_Tool_Schema::form_secret()
         );
         if (empty($validated['ok'])) {
             return Lynx_Pv_Tool_Rest::error(Lynx_Pv_Tool_Content::text('api.leadInvalid'), 400, 'invalid_lead');
@@ -64,7 +65,7 @@ class Lynx_Pv_Tool_Lead {
         $mail = Lynx_Pv_Tool_Email_Notify::send($payload, $settings);
         $webhook = array('ok' => false, 'skipped' => true);
         if (($settings['crm_mode'] ?? '') === 'webhook') {
-            $webhook = Lynx_Pv_Tool_Webhook::send($payload);
+            $webhook = Lynx_Pv_Tool_Webhook::dispatch($payload);
         }
         return new WP_REST_Response(
             array(

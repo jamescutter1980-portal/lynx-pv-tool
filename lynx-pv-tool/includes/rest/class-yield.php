@@ -10,6 +10,9 @@ if (!defined('ABSPATH')) {
 }
 
 class Lynx_Pv_Tool_Yield {
+    /** Seconds one request may spend asking PVGIS before it stops and says so. */
+    const BUDGET_SECONDS = 20;
+
     /**
      * @return WP_REST_Response
      */
@@ -24,6 +27,7 @@ class Lynx_Pv_Tool_Yield {
             return Lynx_Pv_Tool_Rest::error(Lynx_Pv_Tool_Content::text('api.pvgis'), 400, 'invalid_yield');
         }
         $bounds = Lynx_Pv_Tool_Schema::bounds_from(Lynx_Pv_Tool_Content::assumptions());
+        $deadline = microtime(true) + self::BUDGET_SECONDS;
         $results = array();
         foreach ($planes as $plane) {
             if (!is_array($plane)) {
@@ -34,36 +38,54 @@ class Lynx_Pv_Tool_Yield {
                 return Lynx_Pv_Tool_Rest::error(Lynx_Pv_Tool_Content::text('api.pvgis'), 400, 'invalid_yield');
             }
             $query = $normalised['query'];
+            $requested_peak = (float) $query['peakpower'];
+            $query['peakpower'] = 1;
             $material = Lynx_Pv_Tool_Schema::yield_cache_material($query);
             $key = Lynx_Pv_Tool_Cache::key(Lynx_Pv_Tool_Cache::YLD, $material);
             $cached = Lynx_Pv_Tool_Cache::get($key);
             if (is_array($cached) && isset($cached['eY'])) {
-                $results[] = $cached;
+                $results[] = Lynx_Pv_Tool_Schema::scale_pvgis($cached, $requested_peak);
                 continue;
             }
-            $fetched = self::fetch(Lynx_Pv_Tool_Schema::pvgis_url($query));
+            // A plane that is not cached costs a call to PVGIS. Each call is counted against the
+            // visitor, and a request stops asking once its time is up, so one visitor cannot hold
+            // the site's PHP workers. Planes already answered are cached, so asking again carries on.
+            if (microtime(true) >= $deadline) {
+                return Lynx_Pv_Tool_Rest::error(Lynx_Pv_Tool_Content::text('api.pvgis'), 502, 'pvgis_unavailable');
+            }
+            $upstream = Lynx_Pv_Tool_Rest::limit('pvgis');
+            if ($upstream instanceof WP_REST_Response) {
+                return $upstream;
+            }
+            $fetched = self::fetch(Lynx_Pv_Tool_Schema::pvgis_url($query), $deadline);
             if (empty($fetched['ok'])) {
                 return Lynx_Pv_Tool_Rest::error(Lynx_Pv_Tool_Content::text('api.pvgis'), 502, 'pvgis_unavailable');
             }
             $payload = $fetched['data'];
             $payload['request'] = $query;
             Lynx_Pv_Tool_Cache::set($key, $payload, Lynx_Pv_Tool_Cache::TTL);
-            $results[] = $payload;
+            $results[] = Lynx_Pv_Tool_Schema::scale_pvgis($payload, $requested_peak);
         }
         return new WP_REST_Response(array('planes' => $results), 200);
     }
 
     /**
+     * @param float $deadline Unix time after which a busy PVGIS is not tried again. 0 for none.
      * @return array<string, mixed>
      */
-    public static function fetch($url) {
+    public static function fetch($url, $deadline = 0.0) {
         $attempt = 0;
         while ($attempt < 3) {
             $attempt++;
+            // Never wait on PVGIS past the end of the request's time budget.
+            $timeout = 15;
+            if ($deadline > 0) {
+                $timeout = (int) max(1, min(15, ceil($deadline - microtime(true))));
+            }
             $response = wp_remote_get(
                 $url,
                 array(
-                    'timeout' => 15,
+                    'timeout' => $timeout,
                     'redirection' => 2,
                     'sslverify' => true,
                     'user-agent' => 'LynxPvTool/' . LYNX_PV_TOOL_VERSION . ' (Lynx Sustainable Solutions; WordPress)',
@@ -81,7 +103,8 @@ class Lynx_Pv_Tool_Yield {
                 }
                 return array('ok' => true, 'data' => $parsed);
             }
-            if (($code === 429 || $code === 529) && $attempt < 3) {
+            $time_left = $deadline <= 0 || (microtime(true) + $attempt) < $deadline;
+            if (($code === 429 || $code === 529) && $attempt < 3 && $time_left) {
                 sleep($attempt);
                 continue;
             }

@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "assumptions": {
     "pvgis.lossPercent": {
       "value": 14,
@@ -142,6 +142,15 @@
       "source": "Lynx engineering inter-row design sun elevation (PVF-Q15)",
       "sourceUrl": null,
       "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "layout.workingKwpPerM2": {
+      "value": 0.18,
+      "unit": "kWp/m²",
+      "source": "Working default so a roof area can be turned into a system size and generation can be shown before a panel density is saved in the settings. 0.18 kWp per square metre is 180 watts per square metre, the same round figure as the example cost file. It is not a Lynx module layout. Matt Shaw to confirm.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-06",
       "status": "tbc",
       "approvedBy": null
     },
@@ -430,6 +439,15 @@
       "source": "Lynx operating-profile method (PVF-Q12). No base-load share is applied while this is unset.",
       "sourceUrl": null,
       "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.dayToDaySpread": {
+      "value": 0.6,
+      "unit": "fraction",
+      "source": "Day-to-day spread used when generation is matched to load. Half the days of a month are taken at 1 plus this fraction of the month's average day and half at 1 minus it, because bright days export more and dull days generate less. 0.6 keeps the typical-day split within about 2 percentage points, on average, of an hour-by-hour match on five years of PVGIS hourly data (2016 to 2020) at five UK sites and facings: docs/self-consumption-check.md. Unset, every day is the average day. Lynx engineering to confirm.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-05",
       "status": "tbc",
       "approvedBy": null
     },

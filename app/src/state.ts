@@ -48,6 +48,7 @@ export interface ToolState {
     nzc: boolean;
     honeypot: string;
     renderedAt: number;
+    formToken: string;
   };
   ref: string;
 }
@@ -105,6 +106,7 @@ export function initialState(): ToolState {
       nzc: false,
       honeypot: '',
       renderedAt: 0,
+      formToken: '',
     },
     ref: '',
   };

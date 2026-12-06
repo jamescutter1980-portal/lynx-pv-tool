@@ -1,13 +1,13 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { assumptionLines, numberFrom, kwpForDemand, type AssumptionsFile, type AssumptionLine } from '../../core/src/index';
+import { assumptionLines, blankProject, numberFrom, kwpForDemand, type AssumptionsFile, type AssumptionLine, type ProjectResult } from '../../core/src/index';
 import { ApiError, apiFetch, readError, type PublicConfig } from './api';
 import { CashflowChart, ChartBlock, MonthlyChart, type ChartRow } from './charts';
 import { formatNumber, reportFileName, ukLongDate } from './format';
-import { costLines, economicsFrom, quoteCosts } from './money';
+import { costLines, economicsFrom } from './money';
 import { list, text, type CopyTree } from './i18n';
 import type { MapHandle } from './map/createMap';
-import { annualLoad, buildAssessment, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
+import { annualLoad, buildAssessment, panelDensity, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
 import { emptyPlane, initialState, loadDraft, saveDraft, type PlaneDraft, type ToolState } from './state';
 
 const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
@@ -88,13 +88,30 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   }, [state]);
 
   useEffect(() => {
-    if (state.step === 6 && state.lead.renderedAt === 0) {
-      setState((current) => ({ ...current, lead: { ...current.lead, renderedAt: Date.now() } }));
+    if (state.step !== 6) {
+      return;
     }
-  }, [state.step, state.lead.renderedAt]);
+    let cancelled = false;
+    apiFetch(config, 'formToken')
+      .then(async (response) => {
+        if (!response.ok || cancelled) {
+          return;
+        }
+        const body = (await response.json()) as { token?: string };
+        if (!body.token || cancelled) {
+          return;
+        }
+        setState((current) => ({ ...current, lead: { ...current.lead, formToken: body.token ?? '' } }));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [state.step, config]);
 
   const economics = economicsFrom(config);
-  const prepared = useMemo(() => preparePlanes(state, assumptions, economics.kwpPerM2), [state, assumptions, economics.kwpPerM2]);
+  const density = useMemo(() => panelDensity(economics.kwpPerM2, assumptions), [economics.kwpPerM2, assumptions]);
+  const prepared = useMemo(() => preparePlanes(state, assumptions, density.kwpPerM2), [state, assumptions, density.kwpPerM2]);
   const blocked = shadeBlocks(state, assumptions);
   const signature = JSON.stringify({
     lat: state.lat,
@@ -194,13 +211,56 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   }, [state.planes, state.lat, state.lon]);
 
   const view = useMemo(
-    () => buildAssessment(state, assumptions, yieldRows, config.flags, economics.kwpPerM2),
-    [state, assumptions, yieldRows, config.flags, economics.kwpPerM2],
+    () => buildAssessment(state, assumptions, yieldRows, config.flags, density.kwpPerM2),
+    [state, assumptions, yieldRows, config.flags, density.kwpPerM2],
   );
-  const money = useMemo(
-    () => quoteCosts(config, state, view.annualKwh, view.kwp, view.balance?.selfConsumedKwh ?? null, view.balance?.exportedKwh ?? null),
-    [config, state, view.annualKwh, view.kwp, view.balance],
-  );
+  const [money, setMoney] = useState<ProjectResult>(() => blankProject());
+  const quoteKey = JSON.stringify({
+    annual: view.annualKwh,
+    kwp: view.kwp,
+    self: view.balance?.selfConsumedKwh ?? null,
+    exported: view.balance?.exportedKwh ?? null,
+    importRate: state.importRate,
+    exportRate: state.exportRate,
+    usePence: state.usePence,
+    userCapex: state.userCapex,
+  });
+  useEffect(() => {
+    if (view.annualKwh === null && view.kwp === null) {
+      setMoney(blankProject());
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      apiFetch(config, 'quote', {
+        method: 'POST',
+        body: JSON.stringify({
+          annualKwh: view.annualKwh,
+          kwp: view.kwp,
+          profileSelfKwh: view.balance?.selfConsumedKwh ?? null,
+          profileExportKwh: view.balance?.exportedKwh ?? null,
+          importRate: state.importRate,
+          exportRate: state.exportRate,
+          usePence: state.usePence,
+          userCapex: state.userCapex,
+        }),
+      })
+        .then(async (response) => {
+          if (!response.ok || cancelled) {
+            return;
+          }
+          const body = (await response.json()) as ProjectResult;
+          if (!cancelled && body && typeof body === 'object') {
+            setMoney({ ...blankProject(), ...body });
+          }
+        })
+        .catch(() => undefined);
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [quoteKey, config]);
   const lines = costLines(copy, economics, money, state);
   const load = annualLoad(state);
 
@@ -265,7 +325,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
 
   async function findPostcode() {
     setNotice('');
-    const response = await apiFetch(config, `geocode?postcode=${encodeURIComponent(state.postcode.trim())}`);
+    const response = await apiFetch(config, 'geocode', {}, true, { postcode: state.postcode.trim() });
     if (!response.ok) {
       setErrors({ postcode: await readError(response, text(copy, 'errors.postcodeMissing')) });
       return;
@@ -296,7 +356,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       method: 'POST',
       body: JSON.stringify({
         honeypot: state.lead.honeypot,
-        formRenderedAt: state.lead.renderedAt,
+        formToken: state.lead.formToken,
         contact: {
           name: state.lead.name,
           organisation: state.lead.organisation,
@@ -387,12 +447,12 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       generationValue: view.annualKwh === null ? text(copy, 'results.generationUnknown') : `${formatNumber(view.annualKwh)} kWh`,
       assumptions: assumptionSentences(assumptions, copy),
       costsTitle: text(copy, 'costs.title'),
-      costsEmpty: text(copy, 'costs.empty'),
+      costsEmpty: text(copy, 'costs.notYet'),
       costs: lines.capex || lines.year1 || lines.payback || lines.cumulative ? [
         { label: text(copy, 'costs.capex'), value: lines.capex ?? text(copy, 'costs.empty'), icon: 'pound' as const },
         { label: text(copy, 'costs.year1'), value: lines.year1 ?? text(copy, 'costs.empty'), icon: 'bolt' as const },
         { label: text(copy, 'costs.payback'), value: lines.payback ?? text(copy, 'costs.empty'), icon: 'sun' as const },
-        { label: text(copy, 'costs.cumulativeShort'), value: lines.cumulative ?? text(copy, 'costs.empty'), icon: 'leaf' as const },
+        { label: lines.cumulativeLabel, value: lines.cumulative ?? text(copy, 'costs.notYet'), icon: 'leaf' as const },
       ] : [],
       cashflow: lines.capex || lines.cumulative ? money.cashflow : null,
       breakevenYear: money.breakevenYear,
@@ -537,7 +597,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                   )}
                   <Field id={`mount-${index}`} label={text(copy, 'plane.mount')} error={errors[`mount-${index}`]}>
                     <select id={`mount-${index}`} value={plane.mount} onChange={(event) => patchPlane(index, { mount: event.currentTarget.value })}>
-                      <option value="">{text(copy, 'site.typePlaceholder')}</option>
+                      <option value="">{text(copy, 'plane.mountPlaceholder')}</option>
                       {Object.entries({
                         pitched_tile: text(copy, 'mounts.pitched_tile'),
                         pitched_slate: text(copy, 'mounts.pitched_slate'),
@@ -615,7 +675,13 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               <Field id="user-kwp" label={text(copy, 'design.kwp')} help={text(copy, 'design.kwpHelp')}>
                 <input id="user-kwp" inputMode="decimal" value={state.userKwp} onInput={(event) => patch({ userKwp: event.currentTarget.value })} />
               </Field>
-              {state.userKwp.trim() === '' && economics.kwpPerM2 !== null && view.kwp !== null ? <p>{text(copy, 'costs.sizeFromArea', { kwp: formatNumber(view.kwp, 1) })}</p> : null}
+              {state.userKwp.trim() === '' && density.kwpPerM2 !== null && view.kwp !== null ? (
+                <p>
+                  {density.workingDefault
+                    ? text(copy, 'design.workingDensity', { density: formatNumber(density.kwpPerM2, 2) })
+                    : text(copy, 'costs.sizeFromArea', { kwp: formatNumber(view.kwp, 1) })}
+                </p>
+              ) : null}
               <details>
                 <summary>{text(copy, 'design.advanced')}</summary>
                 <Field id="kmatch" label={text(copy, 'design.kMatch')}>
@@ -657,9 +723,11 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               <div className="lss-pvf-kpis">
                 <Kpi icon="sun" label={text(copy, 'results.size')} value={view.kwp === null ? null : `${formatNumber(view.kwp, 1)} kWp`} hint={text(copy, 'tbc.consultation')} />
                 <Kpi icon="bolt" label={text(copy, 'results.generation')} value={view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} kWh`} hint={text(copy, 'results.generationUnknown')} />
-                <Kpi icon="pound" label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.empty')} />
-                <Kpi icon="leaf" label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.empty')} />
+                <Kpi icon="leaf" label={text(copy, 'results.split')} value={view.balance ? text(copy, 'results.selfLine', { self: formatNumber(view.balance.selfConsumedKwh), exported: formatNumber(view.balance.exportedKwh) }) : null} hint={text(copy, 'results.generationUnknown')} />
+                {lines.showMoney ? <Kpi icon="pound" label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.notYet')} /> : null}
+                {lines.showMoney ? <Kpi icon="leaf" label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.notYet')} /> : null}
               </div>
+              {density.workingDefault && state.userKwp.trim() === '' && view.kwp !== null ? <p>{text(copy, 'design.workingDensity', { density: formatNumber(density.kwpPerM2 ?? 0, 2) })}</p> : null}
               <p>{text(copy, 'costs.indicative')}</p>
               {view.monthlyKwh ? (
                 <section>
@@ -668,14 +736,14 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 </section>
               ) : null}
               <h3>{text(copy, 'costs.title')}</h3>
-              {!lines.capex && !lines.payback && !lines.cumulative ? <p>{text(copy, 'costs.empty')}</p> : (
+              {lines.showMoney ? (
                 <div className="lss-pvf-kpis">
-                  <Kpi icon="pound" label={text(copy, 'costs.capex')} value={lines.capex} hint={text(copy, 'costs.empty')} />
-                  <Kpi icon="bolt" label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.empty')} />
-                  <Kpi icon="sun" label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.empty')} />
-                  <Kpi icon="leaf" label={text(copy, 'costs.cumulativeShort')} value={lines.cumulative} hint={text(copy, 'costs.empty')} />
+                  <Kpi icon="pound" label={text(copy, 'costs.capex')} value={lines.capex} hint={text(copy, 'costs.notYet')} />
+                  <Kpi icon="bolt" label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.notYet')} />
+                  <Kpi icon="sun" label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.notYet')} />
+                  <Kpi icon="leaf" label={lines.cumulativeLabel} value={lines.cumulative} hint={text(copy, 'costs.notYet')} />
                 </div>
-              )}
+              ) : <p>{text(copy, 'costs.notYet')}</p>}
               {money.cashflow && money.cashflow.length > 1 && (lines.capex || lines.cumulative) ? (
                 <section>
                   <h3>{text(copy, 'costs.chartCash')}</h3>
@@ -841,8 +909,9 @@ function Results({
       {yieldStatus === 'error' ? <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={onRetry}>{text(copy, 'actions.retry')}</button> : null}
       <Figure label={text(copy, 'results.yield')} detail={view.annualKwh === null && view.specificYield !== null ? text(copy, 'results.yieldWhenSizeUnknown') : text(copy, 'results.pvgisSource', { database: view.radiationDb, years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '' })} value={view.specificYield === null ? null : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}`} placeholder={text(copy, 'results.waiting')} />
       <Figure label={text(copy, 'results.split')} detail={text(copy, 'results.profileSource')} value={view.balance ? text(copy, 'results.selfLine', { self: formatNumber(view.balance.selfConsumedKwh), exported: formatNumber(view.balance.exportedKwh) }) : null} placeholder={text(copy, 'results.generationUnknown')} />
-      <Figure label={text(copy, 'costs.year1')} detail={text(copy, 'costs.indicative')} value={lines.year1} placeholder={text(copy, 'costs.empty')} />
-      <Figure label={text(copy, 'costs.payback')} detail={text(copy, 'costs.indicative')} value={lines.payback} placeholder={text(copy, 'costs.empty')} />
+      {lines.showMoney ? <Figure label={text(copy, 'costs.year1')} detail={text(copy, 'costs.indicative')} value={lines.year1} placeholder={text(copy, 'costs.notYet')} /> : <p>{text(copy, 'costs.notYet')}</p>}
+      {lines.showMoney ? <Figure label={text(copy, 'costs.payback')} detail={text(copy, 'costs.indicative')} value={lines.payback} placeholder={text(copy, 'costs.notYet')} /> : null}
+      {lines.showMoney && lines.cumulative ? <Figure label={lines.cumulativeLabel} detail={text(copy, 'costs.indicative')} value={lines.cumulative} placeholder={text(copy, 'costs.notYet')} /> : null}
       <Figure label={text(copy, 'costs.carbonAnnual')} detail={lines.carbonSource || text(copy, 'costs.carbonHidden')} value={lines.carbonAnnual} placeholder={text(copy, 'costs.carbonHidden')} />
       <p>{text(copy, 'results.confidenceTitle')}: {view.confidence.rating ? text(copy, `results.confidence${capitalise(view.confidence.rating)}`) : text(copy, 'tbc.consultation')}</p>
       <p>{text(copy, 'results.confidenceNote')}</p>

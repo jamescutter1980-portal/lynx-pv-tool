@@ -17,7 +17,7 @@
       "step": "installPlugin",
       "pluginZipFile": {
         "resource": "url",
-        "url": "https://raw.githubusercontent.com/jamescutter1980-portal/lynx-pv-tool/cursor/lynx-pv-tool-mvp-b664/dist/lynx-pv-tool-0.1.0.zip"
+        "url": "https://raw.githubusercontent.com/jamescutter1980-portal/lynx-pv-tool/grok/plugin-fixes-2/dist/lynx-pv-tool-0.2.0.zip"
       }
     },
     {

@@ -1,10 +1,11 @@
-import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import AdmZip from 'adm-zip';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const plugin = join(root, 'lynx-pv-tool');
-const zipName = 'lynx-pv-tool-0.1.0.zip';
+const zipName = 'lynx-pv-tool-0.2.0.zip';
 const outDir = join(root, 'dist');
 const zipPath = join(outDir, zipName);
 const required = [
@@ -49,21 +50,34 @@ function walk(dir) {
 }
 walk(plugin);
 
-spawnSync('mkdir', ['-p', outDir], { stdio: 'inherit' });
-spawnSync('rm', ['-f', zipPath], { stdio: 'inherit' });
-const zip = spawnSync('zip', ['-r', zipPath, 'lynx-pv-tool', '-x', '*.map', '-x', '*node_modules*'], {
-  cwd: root,
-  stdio: 'inherit',
-});
-if (zip.status !== 0) process.exit(zip.status ?? 1);
+mkdirSync(outDir, { recursive: true });
+rmSync(zipPath, { force: true });
 
-const listing = spawnSync('unzip', ['-l', zipPath], { encoding: 'utf8' });
-const body = listing.stdout ?? '';
-if (!body.includes('lynx-pv-tool/lynx-pv-tool.php')) {
+const zip = new AdmZip();
+function addDir(dir, zipPathName) {
+  for (const name of readdirSync(dir)) {
+    if (name === 'node_modules' || name === '.git') continue;
+    const path = join(dir, name);
+    const stat = statSync(path);
+    if (stat.isDirectory()) {
+      addDir(path, `${zipPathName}/${name}`);
+      continue;
+    }
+    if (name.endsWith('.map')) continue;
+    const entry = `${zipPathName}/${name}`.replace(/\\/g, '/');
+    zip.addFile(entry, readFileSync(path));
+  }
+}
+addDir(plugin, 'lynx-pv-tool');
+zip.writeZip(zipPath);
+
+const written = new AdmZip(zipPath);
+const names = written.getEntries().map((entry) => entry.entryName.replace(/\\/g, '/'));
+if (!names.includes('lynx-pv-tool/lynx-pv-tool.php')) {
   console.error('Zip root is not the plugin folder.');
   process.exit(1);
 }
-if (body.includes('node_modules') || body.includes('.map')) {
+if (names.some((name) => name.includes('node_modules') || name.endsWith('.map'))) {
   console.error('Zip contains excluded files.');
   process.exit(1);
 }

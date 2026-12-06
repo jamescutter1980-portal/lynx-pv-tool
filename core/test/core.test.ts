@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { assess } from '../src/assess';
 import { assumptionLines } from '../src/presentation';
-import type { AssumptionsFile } from '../src/assumptions';
+import { numberFrom, type AssumptionsFile } from '../src/assumptions';
 import { spreadDailyLoad, balanceSeries, typicalDayBalance } from '../src/balance';
 import { rateConfidence } from '../src/confidence';
 import { bandForSize, escalated, projectCosts, resolvePayback, yearOne, type CostBand } from '../src/finance';
@@ -171,6 +171,92 @@ describe('energy balance', () => {
     expect(result?.selfConsumedKwh).toBeGreaterThan(0);
     expect(result?.exportedKwh).toBeGreaterThan(0);
   });
+
+  it('spreads a day of generation across the whole of daylight', () => {
+    const parsed = parsePvgis(warrington);
+    const result = typicalDayBalance({
+      monthlyGenerationKwh: parsed?.monthly ?? [],
+      annualGenerationKwh: parsed?.eY ?? 0,
+      annualLoadKwh: 20000,
+      latitudeDeg: 53.39,
+      pattern: { daysPerWeek: 5, hourStart: 8, hourEnd: 18, weekendUsePercent: 0 },
+      baseLoadFraction: null,
+    });
+    const litHours = (day: number[]) => day.filter((value) => value > 0).length;
+    // At 53.39 N there are about 16.7 hours of daylight in mid June and about 7.3 in mid December.
+    expect(litHours(result?.summerDay.generation ?? [])).toBe(16);
+    expect(litHours(result?.winterDay.generation ?? [])).toBe(8);
+    const summer = result?.summerDay.generation ?? [];
+    expect(summer[5]).toBeGreaterThan(0);
+    expect(summer[18]).toBeGreaterThan(0);
+    expect(summer[12]).toBeGreaterThan(summer[8]);
+  });
+
+  it('takes bright and dull days either side of the average without changing the total', () => {
+    const parsed = parsePvgis(warrington);
+    const kwp = 300;
+    const base = {
+      monthlyGenerationKwh: (parsed?.monthly ?? []).map((value) => value * kwp),
+      annualGenerationKwh: (parsed?.eY ?? 0) * kwp,
+      annualLoadKwh: 420000,
+      latitudeDeg: 53.39,
+      pattern: { daysPerWeek: 5, hourStart: 8, hourEnd: 18, weekendUsePercent: 20 },
+      baseLoadFraction: null,
+    };
+    const alike = typicalDayBalance({ ...base, dayToDaySpread: null });
+    const spread = typicalDayBalance({ ...base, dayToDaySpread: 0.6 });
+    expect(alike?.dayToDaySpread).toBe(0);
+    expect(spread?.dayToDaySpread).toBe(0.6);
+    expect((spread?.selfConsumedKwh ?? 0) + (spread?.exportedKwh ?? 0)).toBeCloseTo(spread?.generationKwh ?? 0, 1);
+    expect(spread?.generationKwh).toBeCloseTo(alike?.generationKwh ?? 0, 6);
+    expect(spread?.selfConsumedKwh).toBeLessThan(alike?.selfConsumedKwh ?? 0);
+    // A spread outside 0 to 1 is not applied, and no other figure is put in its place.
+    expect(typicalDayBalance({ ...base, dayToDaySpread: 1.5 })?.selfConsumedKwh).toBeCloseTo(alike?.selfConsumedKwh ?? 0, 6);
+    expect(typicalDayBalance({ ...base })?.selfConsumedKwh).toBeCloseTo(alike?.selfConsumedKwh ?? 0, 6);
+  });
+
+  it('stays close to an hour-by-hour match across UK sites, facings and operating patterns', () => {
+    const reference = JSON.parse(readFileSync(new URL('./fixtures/hourly-match-reference.json', import.meta.url), 'utf8')) as {
+      cases: Array<{
+        latitudeDeg: number;
+        pattern: { daysPerWeek: number; hourStart: number; hourEnd: number; weekendUsePercent: number };
+        baseLoadFraction: number | null;
+        annualLoadKwh: number;
+        monthlyGenerationKwh: number[];
+        annualGenerationKwh: number;
+        hourlySelfConsumedKwh: number;
+      }>;
+    };
+    // Whatever spread ships has to keep the method inside these limits.
+    const spread = numberFrom(assumptions, 'profile.dayToDaySpread');
+    expect(spread).not.toBeNull();
+    const pointsOut = (dayToDaySpread: number | null) =>
+      reference.cases.map((entry) => {
+        const result = typicalDayBalance({
+          monthlyGenerationKwh: entry.monthlyGenerationKwh,
+          annualGenerationKwh: entry.annualGenerationKwh,
+          annualLoadKwh: entry.annualLoadKwh,
+          latitudeDeg: entry.latitudeDeg,
+          pattern: entry.pattern,
+          baseLoadFraction: entry.baseLoadFraction,
+          dayToDaySpread,
+        });
+        return (((result?.selfConsumedKwh ?? 0) - entry.hourlySelfConsumedKwh) / entry.annualGenerationKwh) * 100;
+      });
+    const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+    const worst = (values: number[]) => Math.max(...values.map((value) => Math.abs(value)));
+    expect(reference.cases.length).toBe(118);
+    // 60 of them have no use outside the stated hours, which is how the plugin ships.
+    expect(reference.cases.filter((entry) => entry.baseLoadFraction === null).length).toBe(60);
+    // Percentage points of annual generation, typical-day share used on site minus the hour-by-hour share.
+    const withSpread = pointsOut(spread);
+    expect(Math.abs(mean(withSpread))).toBeLessThan(1.5);
+    expect(worst(withSpread)).toBeLessThan(8);
+    // With every day alike the same method reads high: this is what the spread is for.
+    const alike = pointsOut(null);
+    expect(mean(alike)).toBeGreaterThan(4);
+    expect(worst(alike)).toBeGreaterThan(15);
+  });
 });
 
 describe('finance and confidence', () => {
@@ -255,7 +341,11 @@ describe('finance and confidence', () => {
     expect(priced.year1Saving).toBeCloseTo(150, 5);
     expect(priced.paybackLow).toBeCloseTo(100000 / 150, 5);
     expect(priced.paybackHigh).toBeCloseTo(200000 / 150, 5);
-    expect(priced.cumulativeNet).toBeCloseTo(300, 5);
+    expect(priced.cumulativeGross).toBeCloseTo(300, 5);
+    expect(priced.savingBasis).toBe('net');
+    expect(priced.cumulativeNetLow).toBeCloseTo(300 - 200000, 5);
+    expect(priced.cumulativeNetHigh).toBeCloseTo(300 - 100000, 5);
+    expect(priced.cumulativeNet).toBeNull();
     expect(priced.cashflow?.[0].cumulative).toBeCloseTo(-150000, 5);
     expect(priced.breakevenYear).toBeNull();
     expect(priced.carbonAnnualKg).toBeCloseTo(200, 5);
@@ -279,7 +369,9 @@ describe('finance and confidence', () => {
       carbonKgPerKwh: 0.2,
     });
     expect(early.year1Saving).toBeCloseTo(500, 5);
-    expect(early.cumulativeNet).toBeCloseTo(500 + 450, 5);
+    expect(early.cumulativeGross).toBeCloseTo(500 + 450, 5);
+    expect(early.savingBasis).toBe('net');
+    expect(early.cumulativeNet).toBeCloseTo(500 + 450 - 80, 5);
     expect(early.carbonLifetimeKg).toBeCloseTo(380, 5);
     expect(early.userPayback).toBeCloseTo(80 / 500, 5);
     expect(early.cashflow?.[0].cumulative).toBeCloseTo(-100, 5);

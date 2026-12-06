@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "locale": "en-GB",
   "toolName": "Solar PV feasibility and design tool",
   "brandName": "Lynx Sustainable Solutions",
@@ -145,6 +145,7 @@
   },
   "plane": {
     "title": "Plane {index}",
+    "mountPlaceholder": "Choose a roof type",
     "add": "Add another plane",
     "remove": "Remove this plane",
     "modeType": "Type the area",
@@ -212,7 +213,8 @@
     "loss": "System losses",
     "lossHelp": "Prefilled from the PVGIS documentation example. PVGIS has no built-in default. Lynx engineering has not confirmed this value.",
     "kwp": "System size",
-    "kwpHelp": "Kilowatt-peak. Type it if you know it. If you leave it blank, a density set by Lynx can turn your roof area into a size. Without a size, annual generation and savings stay hidden.",
+    "kwpHelp": "Kilowatt-peak. Type it if you know it. If you leave it blank, a working panel density turns the roof area into a system size so generation can be shown. Lynx has not confirmed that density.",
+    "workingDensity": "System size uses a working panel density of {density} kilowatt-peak per square metre so generation can be shown. Lynx has not confirmed this density.",
     "capex": "Your own cost figure",
     "capexHelp": "Optional, in pounds. Only if you want payback worked from a cost you supply. Lynx has not set a price.",
     "advanced": "Advanced settings",
@@ -303,6 +305,8 @@
   "costs": {
     "title": "Costs and payback",
     "empty": "Costs and payback: Lynx will confirm at consultation.",
+    "notYet": "Costs are not yet available.",
+    "cumulativeGross": "25-year gross saving (before installation cost)",
     "indicative": "Indicative, subject to survey.",
     "exampleBanner": "Example cost settings are in use. They are not Lynx prices.",
     "exampleBadge": "Example values, not Lynx prices",

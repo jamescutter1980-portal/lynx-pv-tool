@@ -1,7 +1,8 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('../core/src/', import.meta.url);
+const root = fileURLToPath(new URL('../core/src/', import.meta.url));
 const allowFiles = new Set(['math.ts', 'patterns.ts']);
 const allowLiterals = new Set(['0', '1', '2', '-1']);
 const banned = ['850', '950', '0.95', '0.85', '0.82', '0.207', '0.28', '0.05', '250000', '0.70'];
@@ -28,9 +29,9 @@ function strip(source) {
 }
 
 const failures = [];
-for (const file of walk(root.pathname)) {
+for (const file of walk(root)) {
   const text = readFileSync(file, 'utf8');
-  const base = file.split('/').pop();
+  const base = basename(file);
   for (const token of banned) {
     if (text.includes(token)) {
       failures.push(`${file} contains banned figure ${token}`);

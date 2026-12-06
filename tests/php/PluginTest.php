@@ -63,6 +63,10 @@ class PluginTest extends TestCase {
         $this->assertEqualsWithDelta(937.49, $yield['eY'], 937.49 * 0.005);
         $this->assertSame('PVGIS-SARAH3', $yield['radiationDb']);
         $this->assertNull(Lynx_Pv_Tool_Schema::parse_pvgis(array('error' => true)));
+        $scaled = Lynx_Pv_Tool_Schema::scale_pvgis($yield, 10);
+        $this->assertEqualsWithDelta($yield['eY'] * 10, $scaled['eY'], 0.0001);
+        $this->assertEqualsWithDelta($yield['monthly'][0] * 10, $scaled['monthly'][0], 0.0001);
+        $this->assertEqualsWithDelta($yield['eY'], Lynx_Pv_Tool_Schema::scale_pvgis($yield, 1)['eY'], 0.0001);
 
         $query = array(
             'lat' => 53.39,
@@ -84,6 +88,32 @@ class PluginTest extends TestCase {
             Lynx_Pv_Tool_Schema::yield_cache_material($query),
             Lynx_Pv_Tool_Schema::yield_cache_material($other)
         );
+        $no_horizon = $query;
+        $no_horizon['usehorizon'] = 0;
+        $this->assertNotSame(
+            Lynx_Pv_Tool_Schema::yield_cache_material($query),
+            Lynx_Pv_Tool_Schema::yield_cache_material($no_horizon)
+        );
+    }
+
+    public function test_export_cells_cannot_start_a_formula(): void {
+        // A spreadsheet runs a cell that begins with = + - or @ as a formula.
+        $this->assertSame(
+            "'=HYPERLINK(\"https://example.test\",\"Open\")",
+            Lynx_Pv_Tool_Schema::csv_cell('=HYPERLINK("https://example.test","Open")')
+        );
+        $this->assertSame("'+44 7700 900123", Lynx_Pv_Tool_Schema::csv_cell('+44 7700 900123'));
+        $this->assertSame("'-1+1", Lynx_Pv_Tool_Schema::csv_cell('-1+1'));
+        $this->assertSame("'@SUM(A1)", Lynx_Pv_Tool_Schema::csv_cell('@SUM(A1)'));
+        $this->assertSame("' =1+1", Lynx_Pv_Tool_Schema::csv_cell(' =1+1'));
+        $this->assertSame("'\t=1+1", Lynx_Pv_Tool_Schema::csv_cell("\t=1+1"));
+        // Ordinary text and plain numbers are left as they are.
+        $this->assertSame('Example Warehousing', Lynx_Pv_Tool_Schema::csv_cell('Example Warehousing'));
+        $this->assertSame('ada@example.com', Lynx_Pv_Tool_Schema::csv_cell('ada@example.com'));
+        $this->assertSame('-12.5', Lynx_Pv_Tool_Schema::csv_cell('-12.5'));
+        $this->assertSame('270', Lynx_Pv_Tool_Schema::csv_cell(270));
+        $this->assertSame('', Lynx_Pv_Tool_Schema::csv_cell(null));
+        $this->assertSame('', Lynx_Pv_Tool_Schema::csv_cell(array('=1+1')));
     }
 
     public function test_lead_validation_and_subject(): void {
@@ -91,25 +121,30 @@ class PluginTest extends TestCase {
         $assumptions = Lynx_Pv_Tool_Content::assumptions();
         $bounds = Lynx_Pv_Tool_Schema::bounds_from($assumptions);
         $now = time();
-        $input = $this->lead($hashes, ($now - 30) * 1000);
-        $ok = Lynx_Pv_Tool_Schema::validate_lead($input, $now, $bounds, $hashes, true);
+        $secret = 'test-form-secret';
+        $input = $this->lead($hashes, Lynx_Pv_Tool_Schema::form_token($now - 30, $secret));
+        $ok = Lynx_Pv_Tool_Schema::validate_lead($input, $now, $bounds, $hashes, true, $secret);
         $this->assertTrue($ok['ok']);
         $this->assertFalse($ok['flags']['marketing']);
         $this->assertFalse($ok['flags']['nzc']);
 
-        $fast = $this->lead($hashes, $now * 1000);
-        $too_fast = Lynx_Pv_Tool_Schema::validate_lead($fast, $now, $bounds, $hashes, true);
+        $fast = $this->lead($hashes, Lynx_Pv_Tool_Schema::form_token($now, $secret));
+        $too_fast = Lynx_Pv_Tool_Schema::validate_lead($fast, $now, $bounds, $hashes, true, $secret);
         $this->assertContains('timing', $too_fast['errors']);
 
-        $bot = $this->lead($hashes, ($now - 30) * 1000);
+        $stale = $this->lead($hashes, Lynx_Pv_Tool_Schema::form_token($now - 90000, $secret));
+        $too_old = Lynx_Pv_Tool_Schema::validate_lead($stale, $now, $bounds, $hashes, true, $secret);
+        $this->assertContains('timing', $too_old['errors']);
+
+        $bot = $this->lead($hashes, Lynx_Pv_Tool_Schema::form_token($now - 30, $secret));
         $bot['honeypot'] = 'https://spam.example';
-        $blocked = Lynx_Pv_Tool_Schema::validate_lead($bot, $now, $bounds, $hashes, true);
+        $blocked = Lynx_Pv_Tool_Schema::validate_lead($bot, $now, $bounds, $hashes, true, $secret);
         $this->assertContains('honeypot', $blocked['errors']);
 
-        $referral = $this->lead($hashes, ($now - 30) * 1000);
+        $referral = $this->lead($hashes, Lynx_Pv_Tool_Schema::form_token($now - 30, $secret));
         $referral['nzcReferralOptIn'] = true;
         $referral['ppaOrBillingNeeded'] = false;
-        $stored = Lynx_Pv_Tool_Schema::validate_lead($referral, $now, $bounds, $hashes, true);
+        $stored = Lynx_Pv_Tool_Schema::validate_lead($referral, $now, $bounds, $hashes, true, $secret);
         $this->assertFalse($stored['flags']['nzc']);
 
         $subject = Lynx_Pv_Tool_Schema::notification_subject('LPV123');
@@ -154,8 +189,10 @@ class PluginTest extends TestCase {
         $this->assertNull($config['economics']['carbonKgPerKwh']);
         $this->assertSame(0.5, $config['economics']['degradationPercent']);
         $this->assertSame(25.0, $config['economics']['years']);
-        $this->assertNull($config['economics']['bands'][0]['lowPerKwp']);
-        $this->assertSame(array('lynx_pv_tool_cache'), Lynx_Pv_Tool_Plugin::tables_to_drop(false));
+        $this->assertArrayNotHasKey('bands', $config['economics']);
+        $this->assertStringNotContainsString('lowPerKwp', $encoded);
+        $this->assertStringNotContainsString('highPerKwp', $encoded);
+        $this->assertSame(array('lynx_pv_tool_cache', 'lynx_pv_tool_rate'), Lynx_Pv_Tool_Plugin::tables_to_drop(false));
         $this->assertContains('lynx_pv_tool_leads', Lynx_Pv_Tool_Plugin::tables_to_drop(true));
         $this->assertFalse(Lynx_Pv_Tool_Plugin::https_decision(false, 'production', 'lynxsustainablesolutions.co.uk'));
         $this->assertTrue(Lynx_Pv_Tool_Plugin::https_decision(false, 'local', 'localhost'));
@@ -179,6 +216,117 @@ class PluginTest extends TestCase {
         $this->assertArrayNotHasKey('not.a.real.key', $merged['assumptions']);
         $signature = Lynx_Pv_Tool_Webhook::signature('{"ref":"LPV1"}', 'secret');
         $this->assertSame('sha256=' . hash_hmac('sha256', '{"ref":"LPV1"}', 'secret'), $signature);
+        $this->assertFalse(Lynx_Pv_Tool_Webhook::acceptable_url('http://crm.example/hook'));
+        $this->assertFalse(Lynx_Pv_Tool_Webhook::acceptable_url('https://user:secret@crm.example/hook'));
+        $this->assertTrue(Lynx_Pv_Tool_Webhook::acceptable_url('https://crm.example/hook'));
+        $body = Lynx_Pv_Tool_Webhook::body_with_timestamp(array('ref' => 'LPV1'), 1700000000);
+        $this->assertStringContainsString('"timestamp":1700000000', $body);
+        $this->assertSame('sha256=' . hash_hmac('sha256', $body, 'secret'), Lynx_Pv_Tool_Webhook::signature($body, 'secret'));
+    }
+
+    public function test_rate_limit_is_atomic_and_ignores_forwarded_headers_by_default(): void {
+        $server = array(
+            'REMOTE_ADDR' => '203.0.113.8',
+            'HTTP_X_FORWARDED_FOR' => '198.51.100.4',
+            'HTTP_CF_CONNECTING_IP' => '198.51.100.9',
+        );
+        $this->assertSame('203.0.113.8', Lynx_Pv_Tool_Rate_Limiter::client_address($server, ''));
+        $this->assertSame('203.0.113.8', Lynx_Pv_Tool_Rate_Limiter::client_address($server, 'off'));
+        $this->assertSame('198.51.100.4', Lynx_Pv_Tool_Rate_Limiter::client_address($server, 'x-forwarded-for'));
+        $this->assertSame('198.51.100.9', Lynx_Pv_Tool_Rate_Limiter::client_address($server, 'cf-connecting-ip'));
+        $this->assertSame('203.0.113.10', Lynx_Pv_Tool_Rate_Limiter::client_address(
+            array('REMOTE_ADDR' => '203.0.113.10', 'HTTP_X_FORWARDED_FOR' => 'not-an-ip'),
+            'x-forwarded-for'
+        ));
+
+        $store = array();
+        $first = Lynx_Pv_Tool_Rate_Limiter::add_then_check($store, 'visitor', 1000, 2, 60);
+        $second = Lynx_Pv_Tool_Rate_Limiter::add_then_check($store, 'visitor', 1001, 2, 60);
+        $third = Lynx_Pv_Tool_Rate_Limiter::add_then_check($store, 'visitor', 1002, 2, 60);
+        $this->assertTrue($first['allowed']);
+        $this->assertSame(1, $first['count']);
+        $this->assertTrue($second['allowed']);
+        $this->assertSame(2, $second['count']);
+        $this->assertFalse($third['allowed']);
+        $this->assertSame(3, $third['count']);
+        $this->assertSame(3, $store['visitor']['count']);
+    }
+
+    public function test_public_routes_for_signed_in_and_signed_out_visitors(): void {
+        $this->assertTrue(Lynx_Pv_Tool_Rest::allows_public_request(false, false));
+        $this->assertTrue(Lynx_Pv_Tool_Rest::allows_public_request(false, true));
+        $this->assertFalse(Lynx_Pv_Tool_Rest::allows_public_request(true, false));
+        $this->assertTrue(Lynx_Pv_Tool_Rest::allows_public_request(true, true));
+        $this->assertSame(7, Lynx_Pv_Tool_Rest::user_for_nonce(7));
+        $this->assertSame(0, Lynx_Pv_Tool_Rest::user_for_nonce(0));
+        $this->assertSame(0, Lynx_Pv_Tool_Rest::user_for_nonce(false));
+        $this->assertTrue(Lynx_Pv_Tool_Rest::is_nonce_route('/lynx-pv-tool/v1/nonce'));
+        $this->assertTrue(Lynx_Pv_Tool_Rest::is_nonce_route('/lynx-pv-tool/v1/nonce/'));
+        $this->assertFalse(Lynx_Pv_Tool_Rest::is_nonce_route('/lynx-pv-tool/v1/yield'));
+    }
+
+    public function test_rest_addresses_work_with_plain_permalinks(): void {
+        $GLOBALS['lynx_plain_permalinks'] = true;
+        $routes = Lynx_Pv_Tool_Rest::endpoints();
+        $this->assertSame('https://example.test/?rest_route=/lynx-pv-tool/v1/geocode', $routes['geocode']);
+        $this->assertSame('https://example.test/?rest_route=/lynx-pv-tool/v1/yield', $routes['yield']);
+        $this->assertSame('https://example.test/?rest_route=/lynx-pv-tool/v1/nonce', $routes['nonce']);
+        $joined = Lynx_Pv_Tool_Rest::with_query($routes['geocode'], array('postcode' => 'WA1 1RW'));
+        $this->assertStringContainsString('rest_route=/lynx-pv-tool/v1/geocode', $joined);
+        $this->assertStringContainsString('postcode=WA1%201RW', $joined);
+        $this->assertDoesNotMatchRegularExpression('/\?.+\?/', $joined);
+        $GLOBALS['lynx_plain_permalinks'] = false;
+        $pretty = Lynx_Pv_Tool_Rest::endpoints();
+        $this->assertSame('https://example.test/wp-json/lynx-pv-tool/v1/geocode', $pretty['geocode']);
+    }
+
+    public function test_leads_list_has_a_next_page(): void {
+        $first = Lynx_Pv_Tool_Leads_List::pager(1, 45, 20);
+        $this->assertSame(3, $first['pages']);
+        $this->assertFalse($first['has_prev']);
+        $this->assertTrue($first['has_next']);
+        $this->assertSame(2, $first['next']);
+        $middle = Lynx_Pv_Tool_Leads_List::pager(2, 45, 20);
+        $this->assertTrue($middle['has_prev']);
+        $this->assertTrue($middle['has_next']);
+        $this->assertSame(1, $middle['prev']);
+        $this->assertSame(3, $middle['next']);
+        $last = Lynx_Pv_Tool_Leads_List::pager(3, 45, 20);
+        $this->assertTrue($last['has_prev']);
+        $this->assertFalse($last['has_next']);
+        $this->assertNull($last['next']);
+        $single = Lynx_Pv_Tool_Leads_List::pager(1, 20, 20);
+        $this->assertSame(1, $single['pages']);
+        $this->assertFalse($single['has_next']);
+        $this->assertSame(1, Lynx_Pv_Tool_Leads_List::pager(9, 0, 20)['pages']);
+    }
+
+    public function test_quote_returns_a_result_without_the_rate_table(): void {
+        $settings = Lynx_Pv_Tool_Options::defaults();
+        $settings['capex_under50_low'] = '100';
+        $settings['capex_under50_high'] = '150';
+        $result = Lynx_Pv_Tool_Quote::from_request(
+            array(
+                'annualKwh' => 1000,
+                'kwp' => 10,
+                'profileSelfKwh' => 400,
+                'profileExportKwh' => 600,
+                'importRate' => '0.2',
+                'exportRate' => '0.05',
+                'usePence' => false,
+                'userCapex' => '',
+            ),
+            $settings
+        );
+        $this->assertEqualsWithDelta(1000, $result['capexLow'], 0.01);
+        $this->assertEqualsWithDelta(1500, $result['capexHigh'], 0.01);
+        $this->assertEqualsWithDelta(110, $result['year1Saving'], 0.01);
+        $this->assertSame('profile', $result['split']);
+        $this->assertArrayNotHasKey('bands', $result);
+        $this->assertStringNotContainsString('lowPerKwp', (string) json_encode($result));
+        $public = Lynx_Pv_Tool_Economics::public_payload($settings);
+        $this->assertArrayNotHasKey('bands', $public);
+        $this->assertStringNotContainsString('lowPerKwp', (string) json_encode($public));
     }
 
     /**
@@ -188,7 +336,7 @@ class PluginTest extends TestCase {
     private function lead($hashes, $rendered) {
         return array(
             'honeypot' => '',
-            'formRenderedAt' => $rendered,
+            'formToken' => $rendered,
             'contact' => array(
                 'name' => 'Ada Example',
                 'organisation' => 'Example Warehousing',

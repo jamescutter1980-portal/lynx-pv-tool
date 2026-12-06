@@ -63,21 +63,21 @@ class Lynx_Pv_Tool_Settings {
         if (!current_user_can('lynx_pv_tool_manage')) {
             return;
         }
+        $settings = Lynx_Pv_Tool_Options::get();
+        if ((string) $settings['retention_days'] === '') {
+            echo '<div class="notice notice-warning"><p>' . esc_html__('Lynx PV Tool has no retention period, so stored enquiries are not deleted automatically. Choose a period in Lynx PV Tool settings when that decision is made. No period is set in this build.', 'lynx-pv-tool') . '</p></div>';
+        }
         $screen = function_exists('get_current_screen') ? get_current_screen() : null;
         $on_tool = $screen && strpos((string) $screen->id, 'lynx-pv-tool') !== false;
         $on_dashboard = $screen && $screen->id === 'dashboard';
         if ($on_tool || !$on_dashboard) {
             return;
         }
-        $settings = Lynx_Pv_Tool_Options::get();
         if (Lynx_Pv_Tool_Encryption::key_bytes() === null) {
             echo '<div class="notice notice-error"><p>' . esc_html__('Lynx PV Tool cannot store leads until LYNX_PV_TOOL_LEAD_KEY is set in wp-config.php. Leads are not stored in plaintext.', 'lynx-pv-tool') . '</p></div>';
         }
         if (trim((string) $settings['notify_emails']) === '') {
             echo '<div class="notice notice-warning"><p>' . esc_html__('Lynx PV Tool has no notification inbox. Leads can be stored, and no email will be sent.', 'lynx-pv-tool') . '</p></div>';
-        }
-        if ((string) $settings['retention_days'] === '') {
-            echo '<div class="notice notice-warning"><p>' . esc_html__('Lynx PV Tool retention is not set, so stored leads are not purged automatically. This is expected until a retention period is confirmed.', 'lynx-pv-tool') . '</p></div>';
         }
         if ((string) $settings['privacy_notice_version'] === '') {
             echo '<div class="notice notice-info"><p>' . esc_html__('The privacy notice version is empty. Set it when the notice that covers this tool is approved.', 'lynx-pv-tool') . '</p></div>';
@@ -96,7 +96,7 @@ class Lynx_Pv_Tool_Settings {
             $items[] = array('warning', __('Lynx PV Tool has no notification inbox. Leads can be stored, and no email will be sent.', 'lynx-pv-tool'));
         }
         if ((string) $settings['retention_days'] === '') {
-            $items[] = array('warning', __('Lynx PV Tool retention is not set, so stored leads are not purged automatically. This is expected until a retention period is confirmed.', 'lynx-pv-tool'));
+            $items[] = array('warning', __('Lynx PV Tool has no retention period, so stored enquiries are not deleted automatically. Choose a period when that decision is made. No period is set in this build.', 'lynx-pv-tool'));
         }
         if ((string) $settings['privacy_notice_version'] === '') {
             $items[] = array('info', __('The privacy notice version is empty. Set it when the notice that covers this tool is approved.', 'lynx-pv-tool'));
@@ -140,6 +140,8 @@ class Lynx_Pv_Tool_Settings {
         echo '<p>' . esc_html__('Draft tool. Do not install it on the live site until Matt Shaw has approved the copy, the figures and the go-live.', 'lynx-pv-tool') . '</p>';
         echo '</div></header>';
         echo '<hr class="wp-header-end" />';
+        // WordPress prints "Settings saved." for pages under Settings only; this page is its own menu.
+        settings_errors();
         self::render_status($settings);
         echo '<nav class="nav-tab-wrapper">';
         foreach ($tabs as $id => $label) {
@@ -180,7 +182,7 @@ class Lynx_Pv_Tool_Settings {
             self::text_row('public_phone', __('Public phone', 'lynx-pv-tool'), $settings, __('Shown in the tool only when set. Leave empty to hide it.', 'lynx-pv-tool'));
             self::text_row('from_name', __('From name', 'lynx-pv-tool'), $settings, __('The from address is left to the site mail setup.', 'lynx-pv-tool'));
         } elseif ($tab === 'privacy') {
-            self::text_row('retention_days', __('Retention period in days', 'lynx-pv-tool'), $settings, __('Leave empty to disable automatic deletion. The warning on this screen is expected until a period is confirmed.', 'lynx-pv-tool'));
+            self::text_row('retention_days', __('Retention period in days', 'lynx-pv-tool'), $settings, __('Leave empty. Stored enquiries are not deleted until a period is saved. The warning stays until then. Do not invent a period.', 'lynx-pv-tool'));
             self::checkbox_row('delete_data_on_uninstall', __('Delete all lead data on uninstall', 'lynx-pv-tool'), $settings, __('Off by default. If you tick this, deleting the plugin also deletes stored leads. Leave it unticked to keep leads when the plugin is removed.', 'lynx-pv-tool'));
         } else {
             self::checkbox_row('show_payback', __('Show payback from configured cost bands', 'lynx-pv-tool'), $settings, __('Off. Also stays hidden while cost bands are empty. A visitor can still enter their own cost figure.', 'lynx-pv-tool'));
@@ -195,13 +197,22 @@ class Lynx_Pv_Tool_Settings {
             echo '</select>';
             echo '<p class="description">' . esc_html__('HubSpot and solarVis are not connected. Choose one only after the destination is confirmed.', 'lynx-pv-tool') . '</p>';
             echo '</td></tr>';
-            self::text_row('webhook_url', __('Webhook URL', 'lynx-pv-tool'), $settings, __('Used only when CRM mode is the signed webhook. This is not an NZC Solar address.', 'lynx-pv-tool'));
+            self::text_row('webhook_url', __('Webhook URL', 'lynx-pv-tool'), $settings, __('https only. The address must pass WordPress\'s URL check. Anything else is not saved. This is not an NZC Solar address.', 'lynx-pv-tool'));
             echo '<tr><th scope="row"><label for="lynx-webhook-secret">' . esc_html__('Webhook secret', 'lynx-pv-tool') . '</label></th><td>';
             echo '<input id="lynx-webhook-secret" class="regular-text" type="password" name="lynx_pv_tool_webhook_secret_new" value="" autocomplete="new-password" />';
             $secret_note = Lynx_Pv_Tool_Options::webhook_secret_is_set()
                 ? __('A secret is stored. Leave this blank to keep it. It is never shown again.', 'lynx-pv-tool')
                 : __('No secret is stored.', 'lynx-pv-tool');
-            echo '<p class="description">' . esc_html($secret_note) . '</p>';
+            echo '<p class="description">' . esc_html($secret_note) . ' ' . esc_html__('The signature is sha256= and the HMAC-SHA256 of the raw JSON body. That body includes timestamp, a Unix time in seconds. The same time is sent in X-Lynx-Pv-Tool-Timestamp so the receiver can refuse a replay.', 'lynx-pv-tool') . '</p>';
+            echo '</td></tr>';
+            echo '<tr><th scope="row"><label for="lynx-trust-proxy">' . esc_html__('Visitor address', 'lynx-pv-tool') . '</label></th><td>';
+            echo '<select id="lynx-trust-proxy" name="lynx_pv_tool_settings[trust_proxy_header]">';
+            $trust = (string) ($settings['trust_proxy_header'] ?? '');
+            echo '<option value=""' . selected($trust, '', false) . '>' . esc_html__('Off. Use the connection address only.', 'lynx-pv-tool') . '</option>';
+            echo '<option value="cf-connecting-ip"' . selected($trust, 'cf-connecting-ip', false) . '>' . esc_html__('Behind Cloudflare (CF-Connecting-IP)', 'lynx-pv-tool') . '</option>';
+            echo '<option value="x-forwarded-for"' . selected($trust, 'x-forwarded-for', false) . '>' . esc_html__('Behind a reverse proxy (X-Forwarded-For)', 'lynx-pv-tool') . '</option>';
+            echo '</select>';
+            echo '<p class="description">' . esc_html__('Off by default. Turn a header on only when this site is behind that named proxy or CDN. Otherwise a visitor can send the header themselves. The first address in X-Forwarded-For is used.', 'lynx-pv-tool') . '</p>';
             echo '</td></tr>';
             self::text_row('map_style_url', __('Public map style URL', 'lynx-pv-tool'), $settings, __('Leave empty until an imagery provider is confirmed. Do not paste a secret key. A public style URL is sent to the browser. Prefer LYNX_PV_TOOL_MAP_STYLE in wp-config.php when you have one.', 'lynx-pv-tool'));
             echo '<tr><th scope="row">' . esc_html__('PVGIS cache', 'lynx-pv-tool') . '</th><td>';
@@ -236,7 +247,7 @@ class Lynx_Pv_Tool_Settings {
         self::text_row('kwp_per_m2', __('Kilowatt-peak per square metre', 'lynx-pv-tool'), $settings, __('Leave empty. Used only to turn a roof or land area into a system size when the visitor does not type kilowatt-peak. Not a Lynx layout.', 'lynx-pv-tool'));
         self::text_row('import_pence', __('Import price, pence per kWh', 'lynx-pv-tool'), $settings, __('Leave empty. The visitor can still type their own unit rate. An empty field is not 0 pence.', 'lynx-pv-tool'));
         self::text_row('export_pence', __('Export price, pence per kWh', 'lynx-pv-tool'), $settings, __('Leave empty. Used when exported electricity has no rate from the visitor. An empty field is not 0 pence.', 'lynx-pv-tool'));
-        self::text_row('self_percent', __('Self-consumption, percent', 'lynx-pv-tool'), $settings, __('Leave empty. When set, this share of annual generation is valued at the import price and the rest at the export price. The visitor operating hours are used only when this is empty.', 'lynx-pv-tool'));
+        self::text_row('self_percent', __('Self-consumption, percent', 'lynx-pv-tool'), $settings, __('Leave empty. Money uses the modelled share from the hours the visitor enters. This percentage is used only when that share is not available.', 'lynx-pv-tool'));
         self::text_row('inflation_percent', __('Annual price change, percent', 'lynx-pv-tool'), $settings, __('Leave empty. It is not assumed to be zero. Year-1 figures do not use it. The 25-year total stays hidden until this is set.', 'lynx-pv-tool'));
         self::text_row('om_per_kwp', __('Operation and maintenance, pounds per kWp per year', 'lynx-pv-tool'), $settings, __('Leave empty. The long-term total is net of this cost, so it stays hidden until a figure is set. It is not assumed to be zero.', 'lynx-pv-tool'));
         self::text_row('degradation_percent', __('Panel degradation, percent per year', 'lynx-pv-tool'), $settings, __('Prefilled at 0.5. That is a common crystalline-silicon assumption, not a Lynx measurement of a named module. Year 1 is not degraded. Later years are.', 'lynx-pv-tool'));

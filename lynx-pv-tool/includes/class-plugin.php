@@ -63,6 +63,7 @@ class Lynx_Pv_Tool_Plugin {
         $charset = $wpdb->get_charset_collate();
         $leads = $wpdb->prefix . 'lynx_pv_tool_leads';
         $cache = $wpdb->prefix . 'lynx_pv_tool_cache';
+        $rate = $wpdb->prefix . 'lynx_pv_tool_rate';
         $sql_leads = "CREATE TABLE {$leads} (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   ref varchar(32) NOT NULL DEFAULT '',
@@ -85,15 +86,22 @@ class Lynx_Pv_Tool_Plugin {
   PRIMARY KEY  (cache_key),
   KEY expires_at (expires_at)
 ) {$charset};";
+        $sql_rate = "CREATE TABLE {$rate} (
+  bucket_key varchar(64) NOT NULL DEFAULT '',
+  hit_count bigint(20) unsigned NOT NULL DEFAULT 0,
+  window_start bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (bucket_key)
+) {$charset};";
         dbDelta($sql_leads);
         dbDelta($sql_cache);
+        dbDelta($sql_rate);
     }
 
     /**
      * @return string[]
      */
     public static function tables_to_drop($delete_leads) {
-        $tables = array('lynx_pv_tool_cache');
+        $tables = array('lynx_pv_tool_cache', 'lynx_pv_tool_rate');
         if ($delete_leads) {
             $tables[] = 'lynx_pv_tool_leads';
         }
