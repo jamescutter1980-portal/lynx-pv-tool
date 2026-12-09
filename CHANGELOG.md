@@ -2,6 +2,13 @@
 
 Dates are UK time.
 
+## 0.5.0 — 9 December 2026
+
+* The results charts use the Lynx green for generation, a deeper green for energy used on site, a light green for export, and amber for electricity use. Grey is used only for labels, axes and gridlines.
+* Monthly generation is a gradient bar chart with an electricity-use line and a switch between kWh and pounds when a rate is entered. A typical day is an area chart with a June and December switch. Used-on-site and exported energy is a ring with the share in the centre and the kWh and pound value of each.
+* Cumulative saving is a line over the analysis period, starting from the installed cost and marking the year it crosses zero. It is shown only when a cost is configured or example values are loaded.
+* Each chart has a hover and tap value, a legend that hides a series, keyboard focus on the points, and a table of the same numbers. Motion is skipped when the visitor asks for reduced motion. The PDF draws the monthly bars and the cumulative chart in the same colours.
+
 ## 0.4.0 — 9 December 2026
 
 * Headline figures are calculated as soon as a site, a roof area and a roof type exist. Unknown near shading applies no adjustment instead of hiding generation. A blank annual electricity use is treated as equal to annual generation, using the same used-on-site method, and the visitor can change it on the results. Tilt, direction, rates and operating hours keep their starting values.

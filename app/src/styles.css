@@ -5,6 +5,10 @@
   --lss-pvf-green: #52d11e;
   --lss-pvf-green-hover: #46b81a;
   --lss-pvf-bright: #52d11e;
+  --lss-pvf-gen: #52d11e;
+  --lss-pvf-gen-deep: #1b7a0e;
+  --lss-pvf-gen-light: #c6f7ae;
+  --lss-pvf-demand: #f7941d;
   --lss-pvf-pale: #f2f2f2;
   --lss-pvf-text: #3c3c3b;
   --lss-pvf-muted: #575756;
@@ -494,11 +498,108 @@
   border-bottom: 1px solid #ccc;
 }
 
+.lss-pvf-chart {
+  background: var(--lss-pvf-white);
+  border: 1px solid #e4e4e4;
+  border-radius: var(--lss-pvf-radius-card);
+  padding: 16px;
+  margin: 16px 0;
+  box-shadow: 0 10px 28px rgba(60, 60, 59, 0.08);
+}
+
+.lss-pvf-chart details {
+  display: block;
+  margin-top: 8px;
+  clear: both;
+}
+
 .lss-pvf-chart svg {
   width: 100%;
   height: auto;
   background: var(--lss-pvf-white);
   border-radius: 12px;
+}
+
+.lss-pvf-chart-stage {
+  position: relative;
+}
+
+.lss-pvf-bar {
+  filter: drop-shadow(0 6px 8px rgba(27, 122, 14, 0.28));
+}
+
+.lss-pvf-tip {
+  position: absolute;
+  z-index: 3;
+  max-width: 220px;
+  background: var(--lss-pvf-white);
+  color: var(--lss-pvf-dark);
+  border: 1px solid var(--lss-pvf-light);
+  border-radius: 12px;
+  padding: 8px 10px;
+  pointer-events: none;
+  box-shadow: 0 8px 18px rgba(60, 60, 59, 0.14);
+}
+
+.lss-pvf-tip p {
+  margin: 0;
+  color: var(--lss-pvf-dark);
+  font-size: 13px;
+}
+
+.lss-pvf-chart-tools,
+.lss-pvf-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.lss-pvf-legend button {
+  min-height: 44px;
+  border-radius: 22px;
+  border: 1px solid var(--lss-pvf-light);
+  background: var(--lss-pvf-white);
+  color: var(--lss-pvf-dark);
+  padding: 0 12px;
+}
+
+.lss-pvf-legend button[aria-pressed='true'] {
+  border-color: var(--lss-pvf-green);
+}
+
+.lss-pvf-legend .is-off {
+  opacity: 0.45;
+}
+
+.lss-pvf-donut {
+  display: grid;
+  grid-template-columns: minmax(160px, 220px) 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.lss-pvf-donut ul {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--lss-pvf-dark);
+}
+
+@media (max-width: 520px) {
+  .lss-pvf-donut {
+    grid-template-columns: 1fr;
+  }
+}
+
+@keyframes lss-rise {
+  from { transform: scaleY(0.04); }
+  to { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lss-pvf-rise {
+    animation: lss-rise 0.65s ease;
+  }
 }
 
 .lss-pvf-swatch {

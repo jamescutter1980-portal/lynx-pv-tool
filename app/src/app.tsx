@@ -2,7 +2,7 @@ import { cloneElement, type ComponentChildren, type VNode } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { assumptionLines, blankProject, numberFrom, kwpForDemand, type AssumptionsFile, type AssumptionLine, type ProjectResult } from '../../core/src/index';
 import { ApiError, apiFetch, readError, type PublicConfig } from './api';
-import { CashflowChart, ChartBlock, MonthlyChart, type ChartRow } from './charts';
+import { CashflowChart, CountUp, DayChart, MonthlyChart, SplitDonut, monthlyMoney, type ChartRow } from './charts';
 import { formatGbp, formatNumber, reportFileName, ukLongDate } from './format';
 import { costLines, economicsFrom } from './money';
 import { list, text, type CopyTree } from './i18n';
@@ -965,10 +965,23 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               {density.workingDefault && state.userKwp.trim() === '' && view.kwp !== null ? <p>{text(copy, 'design.workingDensity', { density: formatNumber(density.kwpPerM2 ?? 0, 2) })}</p> : null}
               <p>{text(copy, 'costs.indicative')}</p>
               {view.monthlyKwh ? (
-                <section>
-                  <h3>{text(copy, 'costs.chartMonthly')}</h3>
-                  <MonthlyChart title={text(copy, 'costs.chartMonthly')} values={view.monthlyKwh} labels={list(copy, 'costs.months')} />
-                </section>
+                <MonthlyChart
+                  title={text(copy, 'costs.chartMonthly')}
+                  values={view.monthlyKwh}
+                  labels={list(copy, 'costs.months')}
+                  load={view.balance?.monthlyLoadKwh}
+                  money={(() => {
+                    const importGbp = rateInPounds(state.importRate, state.usePence);
+                    const exportGbp = rateInPounds(state.exportRate, state.usePence);
+                    if (!view.balance || importGbp === null || exportGbp === null) return null;
+                    return monthlyMoney(view.balance.monthlyGenerationKwh.map((generation, index) => ({
+                      label: list(copy, 'costs.months')[index] ?? '',
+                      generation,
+                      load: view.balance?.monthlyLoadKwh[index] ?? 0,
+                    })), importGbp, exportGbp);
+                  })()}
+                  copy={copy}
+                />
               ) : null}
               <h3>{text(copy, 'costs.title')}</h3>
               {lines.showMoney ? (
@@ -984,13 +997,13 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               {lines.exclusions ? <p>{lines.exclusions}</p> : null}
               {lines.tariff.filter((line) => line.includes('rate used')).map((line) => <p key={line}>{line}</p>)}
               {money.cashflow && money.cashflow.length > 1 && (lines.capex || lines.cumulative) ? (
-                <section>
+                <section className="lss-pvf-chart">
                   <h3>{text(copy, 'costs.chartCash')}</h3>
                   <p>{text(copy, 'costs.chartCashHelp')}</p>
                   <CashflowChart points={money.cashflow} breakeven={money.breakevenYear} breakevenLabel={money.breakevenYear === null ? '' : text(copy, 'costs.breakevenMark', { year: money.breakevenYear })} />
                 </section>
               ) : null}
-              <Charts copy={copy} view={view} hideMonthly={Boolean(view.monthlyKwh)} />
+              <Charts copy={copy} view={view} hideMonthly={Boolean(view.monthlyKwh)} importGbp={rateInPounds(state.importRate, state.usePence)} exportGbp={rateInPounds(state.exportRate, state.usePence)} />
               <h3>{text(copy, 'results.assumptionsTitle')}</h3>
               <table className="lss-pvf-assumptions">
                 <tbody>
@@ -1091,7 +1104,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       </div>
       <div className="lss-pvf-summary" aria-hidden="false">
         <p>{view.annualKwh !== null ? text(copy, 'results.generation') : text(copy, 'results.waiting')}</p>
-        {view.annualKwh !== null ? <strong>{formatNumber(view.annualKwh)} kWh</strong> : null}
+        {view.annualKwh !== null ? <strong><CountUp value={view.annualKwh} format={(n) => `${formatNumber(n, 0)} kWh`} /></strong> : null}
         {lines.year1 ? <p>{text(copy, 'costs.year1')}: {lines.year1}</p> : view.year1Benefit !== null ? <p>{text(copy, 'costs.year1')}: {formatGbp(view.year1Benefit)}</p> : null}
       </div>
       <footer className="lss-pvf-footer">
@@ -1166,29 +1179,25 @@ function Results({
   );
 }
 
-function Charts({ copy, view, hideMonthly = false }: { copy: CopyTree; view: ReturnType<typeof buildAssessment>; hideMonthly?: boolean }) {
+function Charts({ copy, view, hideMonthly = false, importGbp = null, exportGbp = null }: { copy: CopyTree; view: ReturnType<typeof buildAssessment>; hideMonthly?: boolean; importGbp?: number | null; exportGbp?: number | null }) {
   if (!view.balance) return null;
   const monthly: ChartRow[] = view.balance.monthlyGenerationKwh.map((generation, index) => ({
-    label: MONTHS[index],
+    label: list(copy, 'costs.months')[index] ?? MONTHS[index],
     generation,
     load: view.balance?.monthlyLoadKwh[index] ?? 0,
   }));
-  const summer: ChartRow[] = view.balance.summerDay.generation.map((generation, hour) => ({
+  const toDay = (series: { generation: number[]; load: number[] }): ChartRow[] => series.generation.map((generation, hour) => ({
     label: String(hour),
     generation,
-    load: view.balance?.summerDay.load[hour] ?? 0,
+    load: series.load[hour] ?? 0,
   }));
   return (
     <>
-      {hideMonthly ? null : <ChartBlock title={text(copy, 'results.chartMonthly')} summary={text(copy, 'results.chartMonthlySummary')} rows={monthly} copy={copy} mode="monthly" />}
-      <ChartBlock title={text(copy, 'results.chartDay')} summary={text(copy, 'results.chartDaySummary')} rows={summer} copy={copy} mode="day" />
-      <ChartBlock
-        title={text(copy, 'results.chartSplit')}
-        summary={text(copy, 'results.chartSplitSummary')}
-        rows={[{ label: text(copy, 'results.split'), generation: view.balance.exportedKwh, load: view.balance.selfConsumedKwh }]}
-        copy={copy}
-        mode="split"
-      />
+      {hideMonthly ? null : (
+        <MonthlyChart title={text(copy, 'results.chartMonthly')} values={monthly.map((row) => row.generation)} labels={monthly.map((row) => row.label)} load={monthly.map((row) => row.load)} money={importGbp !== null && exportGbp !== null ? monthlyMoney(monthly, importGbp, exportGbp) : null} copy={copy} />
+      )}
+      <DayChart title={text(copy, 'results.chartDay')} summary={text(copy, 'results.chartDaySummary')} summer={toDay(view.balance.summerDay)} winter={toDay(view.balance.winterDay)} copy={copy} />
+      <SplitDonut title={text(copy, 'results.chartSplit')} summary={text(copy, 'results.chartSplitSummary')} selfKwh={view.balance.selfConsumedKwh} exportKwh={view.balance.exportedKwh} importGbp={importGbp} exportGbp={exportGbp} copy={copy} />
     </>
   );
 }

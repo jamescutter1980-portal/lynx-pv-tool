@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Lynx PV Feasibility Tool
  * Description: Indicative solar PV feasibility and design tool for commercial buildings, for the Lynx Sustainable Solutions website.
- * Version: 0.4.0
+ * Version: 0.5.0
  * Requires at least: 6.6
  * Requires PHP: 8.1
  * Author: Lynx Sustainable Solutions
@@ -20,7 +20,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('LYNX_PV_TOOL_VERSION', '0.4.0');
+define('LYNX_PV_TOOL_VERSION', '0.5.0');
 define('LYNX_PV_TOOL_DB_VERSION', '3');
 define('LYNX_PV_TOOL_FILE', __FILE__);
 define('LYNX_PV_TOOL_DIR', plugin_dir_path(__FILE__));

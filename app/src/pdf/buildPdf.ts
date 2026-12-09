@@ -9,7 +9,8 @@ const GREEN = rgb(82 / 255, 209 / 255, 30 / 255);
 const PALE = rgb(242 / 255, 242 / 255, 242 / 255);
 const WHITE = rgb(1, 1, 1);
 const MUTED = rgb(87 / 255, 87 / 255, 86 / 255);
-const RED = rgb(140 / 255, 47 / 255, 47 / 255);
+const DEEP = rgb(27 / 255, 122 / 255, 14 / 255);
+const AMBER = rgb(247 / 255, 148 / 255, 29 / 255);
 const GRID = rgb(141 / 255, 141 / 255, 142 / 255);
 
 type Fonts = { regular: PDFFont; semibold: PDFFont; bold: PDFFont };
@@ -306,7 +307,9 @@ function drawBars(page: PDFPage, values: number[], labels: string[], base: numbe
   values.forEach((value, index) => {
     const bar = (value / max) * plotH;
     const x = left + index * slot + 4;
-    page.drawRectangle({ x, y: base, width: Math.max(slot - 10, 6), height: bar, color: GREEN });
+    const barW = Math.max(slot - 10, 6);
+    page.drawRectangle({ x, y: base, width: barW, height: bar * 0.45, color: DEEP });
+    page.drawRectangle({ x, y: base + bar * 0.45, width: barW, height: bar * 0.55, color: GREEN });
     page.drawText(labels[index] ?? '', { x, y: base - 12, size: 7, font: fonts.regular, color: DARK });
     if (value >= max * 0.92) {
       page.drawText(grouped(value), { x, y: base + bar + 3, size: 7, font: fonts.semibold, color: DARK });
@@ -339,7 +342,7 @@ function drawCashflow(page: PDFPage, points: Array<{ year: number; cumulative: n
       start: { x: xFor(previous.year), y: yFor(previous.cumulative) },
       end: { x: xFor(point.year), y: yFor(point.cumulative) },
       thickness: 1.4,
-      color: DARK,
+      color: DEEP,
     });
   }
   [0, 5, 10, 15, 20, 25].filter((year) => year <= last).forEach((year) => {
@@ -355,7 +358,7 @@ function drawCashflow(page: PDFPage, points: Array<{ year: number; cumulative: n
 function fillBand(page: PDFPage, x1: number, y1: number, v1: number, x2: number, y2: number, v2: number, zero: number) {
   const paint = (ax: number, ay: number, bx: number, by: number, above: boolean) => {
     const path = `M ${ax} ${-ay} L ${bx} ${-by} L ${bx} ${-zero} L ${ax} ${-zero} Z`;
-    page.drawSvgPath(path, { x: 0, y: 0, color: above ? GREEN : RED });
+    page.drawSvgPath(path, { x: 0, y: 0, color: above ? GREEN : AMBER });
   };
   if ((v1 >= 0) === (v2 >= 0)) {
     paint(x1, y1, x2, y2, v1 >= 0);
