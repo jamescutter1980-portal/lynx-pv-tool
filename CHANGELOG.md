@@ -2,6 +2,10 @@
 
 Dates are UK time.
 
+## 0.6.2 — 9 December 2026
+
+* Each chart waits until about half of its plot is on screen, so scrolling down the results plays them one by one. Opening the results starts at the results heading. Each chart has a replay control, which is hidden when reduced motion is on.
+
 ## 0.6.1 — 9 December 2026
 
 * Chart entrance waits until the start state has been painted, then plays, including when the chart is already on screen. Only an explicit reduced-motion setting skips it.

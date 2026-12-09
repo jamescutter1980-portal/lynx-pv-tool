@@ -31,7 +31,7 @@ const config: PublicConfig = {
   restUrl: '/wp-json/lynx-pv-tool/v1/',
   nonce: 'dev',
   nonceHeader: 'X-WP-Nonce',
-  pluginVersion: '0.6.1',
+  pluginVersion: '0.6.2',
   assumptionsVersion: assumptions.version,
   copyVersion: copy.version,
   privacyNoticeUrl: 'https://lynxsustainablesolutions.co.uk/privacy/',

@@ -36,6 +36,15 @@ export function elementInView(rect: { top: number; left: number; bottom: number;
   return rect.bottom > 0 && rect.right > 0 && rect.top < viewport.height && rect.left < viewport.width;
 }
 
+/** The plot is about half on screen, or its top has reached the upper part of a short viewport. */
+export function plotShouldPlay(rect: { top: number; left: number; bottom: number; right: number; width: number; height: number }, viewport = { width: window.innerWidth, height: window.innerHeight }): boolean {
+  if (rect.width <= 0 || rect.height <= 0 || viewport.height <= 0) return false;
+  if (rect.right <= 0 || rect.left >= viewport.width || rect.bottom <= 0 || rect.top >= viewport.height) return false;
+  const visible = Math.max(0, Math.min(rect.bottom, viewport.height) - Math.max(rect.top, 0));
+  if (rect.height > viewport.height) return rect.top <= viewport.height * 0.7 && rect.bottom > 0;
+  return visible / rect.height >= 0.5;
+}
+
 const MOTION_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 /** Plays the entrance on elements that are already in the document, after the start state has painted. */
@@ -96,6 +105,7 @@ function useReveal() {
   const reduced = prefersReducedMotion();
   const [shown, setShown] = useState(reduced);
   const [settled, setSettled] = useState(reduced);
+  const [replaying, setReplaying] = useState(0);
   useEffect(() => {
     if (reduced) {
       setShown(true);
@@ -108,11 +118,12 @@ function useReveal() {
       setSettled(true);
       return;
     }
+    const plot = (node.querySelector('.lss-pvf-chart-stage, .lss-pvf-donut') as HTMLElement | null) ?? node;
     let revealed = false;
     let observer: IntersectionObserver | undefined;
     let settleTimer = 0;
     const finish = () => {
-      const animations = typeof playChartMotion === 'function' ? playChartMotion(node) : [];
+      const animations = playChartMotion(node);
       setShown(true);
       settleTimer = window.setTimeout(() => {
         animations.forEach((animation) => animation.cancel());
@@ -123,22 +134,21 @@ function useReveal() {
       if (revealed) return;
       revealed = true;
       observer?.disconnect();
-      // Two frames so the hidden start state is painted before the motion begins.
-      // A same-frame class change is what skips the entrance on WebKit.
       requestAnimationFrame(() => {
         requestAnimationFrame(finish);
       });
     };
-    const visible = () => elementInView(node.getBoundingClientRect());
+    const ready = () => plotShouldPlay(plot.getBoundingClientRect());
     if (typeof IntersectionObserver === 'function') {
       observer = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.isIntersecting && entry.intersectionRect.height > 0)) reveal();
-      }, { threshold: [0, 0.01] });
-      observer.observe(node);
+        if (entries.some((entry) => entry.isIntersecting && entry.intersectionRatio >= 0.5)) reveal();
+        else if (entries.some((entry) => plotShouldPlay(entry.boundingClientRect))) reveal();
+      }, { threshold: [0, 0.5] });
+      observer.observe(plot);
     }
-    if (visible()) reveal();
+    if (ready()) reveal();
     const onScroll = () => {
-      if (visible()) reveal();
+      if (ready()) reveal();
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
@@ -148,9 +158,26 @@ function useReveal() {
       window.removeEventListener('resize', onScroll);
       window.clearTimeout(settleTimer);
     };
-  }, [reduced]);
+  }, [reduced, replaying]);
+  const replay = () => {
+    if (reduced) return;
+    setShown(false);
+    setSettled(false);
+    setReplaying((value) => value + 1);
+  };
   const className = [reduced ? '' : 'lss-pvf-motion', shown ? 'is-in' : '', settled ? 'is-settled' : ''].filter(Boolean).join(' ');
-  return { ref, reduced, shown, className };
+  return { ref, reduced, shown, className, replay };
+}
+
+function ReplayButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="lss-pvf-replay" aria-label="Replay chart animation" onClick={onClick}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <path d="M12 5.5a6.5 6.5 0 1 1-5.6 3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        <path d="M5.2 4.2v4.6h4.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </button>
+  );
 }
 
 function useParallax(reduced: boolean) {
@@ -376,7 +403,10 @@ export function MonthlyChart({
   };
   return (
     <section ref={reveal.ref} className={`lss-pvf-chart ${reveal.className}`} aria-label={title} onPointerMove={parallax.move} onPointerLeave={parallax.leave}>
-      <h3>{title}</h3>
+      <div className="lss-pvf-chart-head">
+        <h3>{title}</h3>
+        {reveal.reduced ? null : <ReplayButton onClick={reveal.replay} />}
+      </div>
       <p className="lss-pvf-intro">{copy ? text(copy, 'results.chartMonthlyIntro') : 'Generation each month, with electricity use.'}</p>
       <div className="lss-pvf-chart-tools">
         {money ? (
@@ -515,7 +545,10 @@ export function DayChart({
   const hours = [0, 6, 12, 18, 24];
   return (
     <section ref={reveal.ref} className={`lss-pvf-chart ${reveal.className}`} aria-label={title} onPointerMove={parallax.move} onPointerLeave={parallax.leave}>
-      <h3>{title}</h3>
+      <div className="lss-pvf-chart-head">
+        <h3>{title}</h3>
+        {reveal.reduced ? null : <ReplayButton onClick={reveal.replay} />}
+      </div>
       <p className="lss-pvf-intro">{text(copy, 'results.chartDayIntro')}</p>
       <div className="lss-pvf-chart-tools">
         <Segment
@@ -635,7 +668,10 @@ export function SplitDonut({
   const selfLen = (share.selfPct / 100) * c;
   return (
     <section ref={reveal.ref} className={`lss-pvf-chart ${reveal.className}`} aria-label={title}>
-      <h3>{title}</h3>
+      <div className="lss-pvf-chart-head">
+        <h3>{title}</h3>
+        {reveal.reduced ? null : <ReplayButton onClick={reveal.replay} />}
+      </div>
       <p className="lss-pvf-intro">{text(copy, 'results.chartSplitIntro')}</p>
       <div className="lss-pvf-legend" role="group" aria-label={title}>
         <span><span className="lss-pvf-swatch" style={{ background: CHART_COLOURS.self }} />{text(copy, 'results.selfSeries')}</span>
@@ -720,6 +756,7 @@ export function CashflowChart({ points, breakeven, breakevenLabel }: { points: A
   const negative = closedArea(points, xFor, yFor, zero, 'below');
   return (
     <div ref={reveal.ref} className={`lss-pvf-chart-stage ${reveal.className}`}>
+      {reveal.reduced ? null : <ReplayButton onClick={reveal.replay} />}
       <Readout text={readout} />
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Cumulative cash flow" font-size={narrow ? 22 : 12}>
         <defs>

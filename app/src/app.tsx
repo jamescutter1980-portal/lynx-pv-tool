@@ -2,7 +2,7 @@ import { cloneElement, type ComponentChildren, type VNode } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { assumptionLines, blankProject, numberFrom, kwpForDemand, type AssumptionsFile, type AssumptionLine, type ProjectResult } from '../../core/src/index';
 import { ApiError, apiFetch, readError, type PublicConfig } from './api';
-import { CashflowChart, CountUp, DayChart, MonthlyChart, SplitDonut, monthlyMoney, splitShare, year1Parts, type ChartRow } from './charts';
+import { CashflowChart, CountUp, DayChart, MonthlyChart, SplitDonut, monthlyMoney, prefersReducedMotion, splitShare, year1Parts, type ChartRow } from './charts';
 import { formatGbp, formatNumber, reportFileName, ukLongDate } from './format';
 import { costLines, economicsFrom } from './money';
 import { list, text, type CopyTree } from './i18n';
@@ -210,6 +210,12 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   const [lookupFailed, setLookupFailed] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
   const mapRef = useRef<MapHandle | null>(null);
+  useEffect(() => {
+    if (state.step !== 5) return;
+    const node = document.getElementById('lss-pvf-results-start');
+    if (!node) return;
+    node.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  }, [state.step]);
   const mapNode = useRef<HTMLDivElement>(null);
   const heading = title || config.toolTitle || text(copy, 'toolName');
 
@@ -943,7 +949,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
           ) : null}
           {state.step === 5 ? (
             <section>
-              <h2>{text(copy, 'results.title')}</h2>
+              <h2 id="lss-pvf-results-start">{text(copy, 'results.title')}</h2>
               {yieldStatus === 'error' ? (
                 <p>
                   {yieldError || text(copy, 'errors.pvgis')} {text(copy, 'results.yieldContinue')}
