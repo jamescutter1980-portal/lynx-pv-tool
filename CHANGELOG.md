@@ -2,6 +2,11 @@
 
 Dates are UK time.
 
+## 0.3.2 — 9 December 2026
+
+* Each roof starts at 35 degrees of tilt and 180 degrees (south). Both can be changed. Flat-roof racking tilt is still unset, so 35 is used until the visitor changes it. The page says these are starting values.
+* When Next cannot continue, the first incomplete field is scrolled into view and focused. A prominent summary lists every problem as a link to its field.
+
 ## 0.3.1 — 9 December 2026
 
 * Playground networking is switched on in the blueprint. Demo mode is off on a real install and on in that blueprint. When a postcode or solar lookup does not answer, demo mode uses a bundled Warrington (WA1) point and a bundled PVGIS 5.3 month for that point, scaled in the usual way. The page and the PDF say "Demo mode: sample location and solar data". A sample roof outline is shown so the roof step can be completed by typing the area.

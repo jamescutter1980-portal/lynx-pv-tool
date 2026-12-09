@@ -56,17 +56,45 @@ export interface ToolState {
   ref: string;
 }
 
+export const DEFAULT_PITCH = '35';
+export const DEFAULT_ORIENTATION = '180';
+
+/** Flat-roof racking tilt is used only when that assumption has a number. Otherwise the plane keeps 35. */
+export function planePitchDefault(flatTilt: number | null, mount: string): string {
+  if (mount.startsWith('flat') && flatTilt !== null && flatTilt >= 0 && flatTilt <= 70) {
+    return String(flatTilt);
+  }
+  return DEFAULT_PITCH;
+}
+
+export function withPlaneDefaults(plane: PlaneDraft): PlaneDraft {
+  return {
+    ...plane,
+    pitch: plane.pitch.trim() === '' ? DEFAULT_PITCH : plane.pitch,
+    orientation: plane.orientation.trim() === '' ? DEFAULT_ORIENTATION : plane.orientation,
+  };
+}
+
 export function emptyPlane(id: string): PlaneDraft {
   return {
     id,
     mode: 'type',
     typedArea: '',
     mount: '',
-    pitch: '',
-    orientation: '',
+    pitch: DEFAULT_PITCH,
+    orientation: DEFAULT_ORIENTATION,
     shading: 'not_assessed',
     vertices: [],
   };
+}
+
+/** The control a validation message should scroll to and focus. */
+export function focusTargetForError(key: string): string {
+  if (key === 'pin') return 'pin-confirm';
+  if (key === 'siteType') return 'site-type';
+  if (key === 'hours') return 'start';
+  if (key === 'ppa') return 'ppa-question';
+  return key;
 }
 
 export function initialState(): ToolState {
@@ -151,7 +179,8 @@ export function loadDraft(): ToolState | null {
     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.planes)) {
       return null;
     }
-    return { ...initialState(), ...parsed, lead: initialState().lead, ref: '' };
+    const planes = parsed.planes.map((plane) => withPlaneDefaults({ ...emptyPlane(plane.id || 'plane'), ...plane }));
+    return { ...initialState(), ...parsed, planes, lead: initialState().lead, ref: '' };
   } catch {
     return null;
   }

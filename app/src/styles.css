@@ -259,6 +259,33 @@
   margin: 0;
 }
 
+.lss-pvf-error-summary {
+  margin: 0 0 16px;
+  padding: 16px 18px;
+  border: 3px solid var(--lss-pvf-error);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--lss-pvf-error);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.lss-pvf-error-summary p,
+.lss-pvf-error-summary ul {
+  margin: 0;
+}
+
+.lss-pvf-error-summary ul {
+  margin-top: 8px;
+  padding-left: 1.2rem;
+  font-weight: 600;
+}
+
+.lss-pvf-error-summary a {
+  color: var(--lss-pvf-error);
+  font-size: 1rem;
+}
+
 .lss-pvf-root input[aria-invalid="true"],
 .lss-pvf-root select[aria-invalid="true"] {
   border-color: var(--lss-pvf-error);

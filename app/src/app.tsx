@@ -1,4 +1,4 @@
-import type { ComponentChildren } from 'preact';
+import { cloneElement, type ComponentChildren, type VNode } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { assumptionLines, blankProject, numberFrom, kwpForDemand, type AssumptionsFile, type AssumptionLine, type ProjectResult } from '../../core/src/index';
 import { ApiError, apiFetch, readError, type PublicConfig } from './api';
@@ -8,7 +8,7 @@ import { costLines, economicsFrom } from './money';
 import { list, text, type CopyTree } from './i18n';
 import type { MapHandle } from './map/createMap';
 import { annualLoad, buildAssessment, panelDensity, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
-import { emptyPlane, initialState, loadDraft, saveDraft, siteCanContinue, type PlaneDraft, type ToolState } from './state';
+import { emptyPlane, focusTargetForError, initialState, loadDraft, planePitchDefault, saveDraft, siteCanContinue, type PlaneDraft, type ToolState } from './state';
 
 const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
 
@@ -52,13 +52,17 @@ function Field({
   children: ComponentChildren;
 }) {
   const described = [help ? `${id}-help` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ');
+  const control = cloneElement(children as VNode<Record<string, unknown>>, {
+    id,
+    'aria-invalid': error ? 'true' : undefined,
+    'aria-describedby': described || undefined,
+  });
   return (
     <div className="lss-pvf-field">
       <label for={id}>{label}</label>
-      {children}
+      {control}
       {help ? <p id={`${id}-help`} className="lss-pvf-help">{help}</p> : null}
       {error ? <p id={`${id}-error`} className="lss-pvf-error">{error}</p> : null}
-      <span hidden>{described}</span>
     </div>
   );
 }
@@ -339,12 +343,31 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
     return next;
   }
 
+  function revealErrors(found: Record<string, string>) {
+    const first = Object.keys(found)[0];
+    window.setTimeout(() => {
+      const field = first ? document.getElementById(focusTargetForError(first)) : null;
+      const summary = document.getElementById('lss-pvf-errors');
+      const target = field ?? summary;
+      target?.scrollIntoView({ block: 'center' });
+      if (field instanceof HTMLElement) {
+        field.focus();
+        return;
+      }
+      if (summary instanceof HTMLElement) summary.focus();
+    }, 0);
+  }
+
   function go(nextStep: number) {
     if (nextStep > state.step) {
       const found = validate(state.step);
       setErrors(found);
-      if (Object.keys(found).length) return;
+      if (Object.keys(found).length) {
+        revealErrors(found);
+        return;
+      }
     }
+    setErrors({});
     patch({ step: nextStep });
     setNotice('');
   }
@@ -387,7 +410,10 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
     if (!state.lead.interests.length) found.interests = text(copy, 'errors.interests');
     if (config.turnstileSiteKey && !state.lead.turnstileToken) found.turnstile = text(copy, 'errors.turnstile');
     setErrors(found);
-    if (Object.keys(found).length) return;
+    if (Object.keys(found).length) {
+      revealErrors(found);
+      return;
+    }
     setSubmitting(true);
     const response = await apiFetch(config, 'lead', {
       method: 'POST',
@@ -561,6 +587,26 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       <p>{state.step === 0 ? text(copy, 'stepper.introduction') : text(copy, 'stepper.stepOf', { step: state.step })}</p>
       <div className="lss-pvf-layout">
         <div className="lss-pvf-card">
+          {Object.keys(errors).length ? (
+            <div id="lss-pvf-errors" className="lss-pvf-error-summary" role="alert" tabIndex={-1}>
+              <p>{text(copy, 'errors.summary')}</p>
+              <ul>
+                {Object.entries(errors).map(([key, message]) => {
+                  const target = focusTargetForError(key);
+                  return (
+                    <li key={key}>
+                      <a href={`#${target}`} onClick={(event) => {
+                        event.preventDefault();
+                        const node = document.getElementById(target);
+                        node?.scrollIntoView({ block: 'center' });
+                        if (node instanceof HTMLElement) node.focus();
+                      }}>{message}</a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ) : null}
           {state.step === 0 ? (
             <section>
               <p>{text(copy, 'intro.commercial')}</p>
@@ -615,8 +661,8 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                       <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => nudge(patch, state, 0, -0.0001)}>{text(copy, 'site.west')}</button>
                     </div>
                   </fieldset>
-                  <label><input type="checkbox" checked={state.pinConfirmed} onChange={(event) => patch({ pinConfirmed: event.currentTarget.checked })} /> {text(copy, 'site.confirm')}</label>
-                  {errors.pin ? <p className="lss-pvf-error">{errors.pin}</p> : null}
+                  <label><input id="pin-confirm" type="checkbox" aria-invalid={errors.pin ? 'true' : undefined} aria-describedby={errors.pin ? 'pin-error' : undefined} checked={state.pinConfirmed} onChange={(event) => patch({ pinConfirmed: event.currentTarget.checked })} /> {text(copy, 'site.confirm')}</label>
+                  {errors.pin ? <p id="pin-error" className="lss-pvf-error">{errors.pin}</p> : null}
                 </>
               ) : null}
               <Field id="site-type" label={text(copy, 'site.type')} error={errors.siteType}>
@@ -630,6 +676,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
           {state.step === 2 ? (
             <section>
               {config.demoMode || mapFailed || state.locationSkipped ? <SamplePlan title={text(copy, 'demo.planTitle')} note={mapFailed || state.locationSkipped ? text(copy, 'demo.mapFailed') : text(copy, 'demo.planNote')} /> : null}
+              <p>{text(copy, 'plane.defaults')}</p>
               {state.planes.map((plane, index) => (
                 <fieldset key={plane.id}>
                   <legend>{text(copy, 'plane.title', { index: index + 1 })}</legend>
@@ -642,10 +689,15 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                       <input id={`area-${index}`} inputMode="decimal" value={plane.typedArea} onInput={(event) => patchPlane(index, { typedArea: event.currentTarget.value })} />
                     </Field>
                   ) : (
-                    <p>{text(copy, 'plane.drawHelp')} {prepared[index]?.area ? `${text(copy, 'plane.plan')}: ${formatNumber(prepared[index].area ?? 0)} ${text(copy, 'units.m2')}.` : ''}</p>
+                    <p id={`area-${index}`}>{text(copy, 'plane.drawHelp')} {prepared[index]?.area ? `${text(copy, 'plane.plan')}: ${formatNumber(prepared[index].area ?? 0)} ${text(copy, 'units.m2')}.` : ''} {errors[`area-${index}`] ?? ''}</p>
                   )}
                   <Field id={`mount-${index}`} label={text(copy, 'plane.mount')} error={errors[`mount-${index}`]}>
-                    <select id={`mount-${index}`} value={plane.mount} onChange={(event) => patchPlane(index, { mount: event.currentTarget.value })}>
+                    <select id={`mount-${index}`} value={plane.mount} onChange={(event) => {
+                      const mount = event.currentTarget.value;
+                      const flatTilt = numberFrom(assumptions, 'layout.flatTiltSouthDeg');
+                      const untouched = plane.pitch === planePitchDefault(flatTilt, plane.mount) || plane.pitch === planePitchDefault(null, plane.mount);
+                      patchPlane(index, { mount, pitch: untouched ? planePitchDefault(flatTilt, mount) : plane.pitch });
+                    }}>
                       <option value="">{text(copy, 'plane.mountPlaceholder')}</option>
                       {Object.entries({
                         pitched_tile: text(copy, 'mounts.pitched_tile'),
@@ -744,11 +796,11 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 </Field>
                 <p>{text(copy, 'design.mounting')}</p>
               </details>
-              <fieldset>
+              <fieldset id="ppa-question" tabIndex={-1} aria-invalid={errors.ppa ? 'true' : undefined} aria-describedby={errors.ppa ? 'ppa-error' : undefined}>
                 <legend>{text(copy, 'nzc.question')}</legend>
                 <label><input type="radio" name="ppa" checked={state.ppaNeeded === 'yes'} onChange={() => patch({ ppaNeeded: 'yes' })} /> {text(copy, 'design.yes')}</label>
                 <label><input type="radio" name="ppa" checked={state.ppaNeeded === 'no'} onChange={() => patch({ ppaNeeded: 'no' })} /> {text(copy, 'design.no')}</label>
-                {errors.ppa ? <p className="lss-pvf-error">{errors.ppa}</p> : null}
+                {errors.ppa ? <p id="ppa-error" className="lss-pvf-error">{errors.ppa}</p> : null}
               </fieldset>
               {state.ppaNeeded === 'yes' ? (
                 <aside>
@@ -897,7 +949,6 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
             {state.step === 0 ? <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" onClick={() => go(1)}>{text(copy, 'intro.start')}</button> : null}
             {state.step > 0 && state.step < 6 ? <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" onClick={() => go(state.step + 1)}>{text(copy, 'actions.next')}</button> : null}
           </div>
-          {Object.keys(errors).length ? <p className="lss-pvf-error" role="alert">{text(copy, 'errors.summary')}</p> : null}
         </div>
         <Results copy={copy} view={view} lines={lines} yieldStatus={yieldStatus} yieldError={yieldError} blocked={blocked} onRetry={() => setRetry((value) => value + 1)} />
       </div>

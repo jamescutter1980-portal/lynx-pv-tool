@@ -4,11 +4,11 @@ These steps are for a **staging copy** or a local site. They are not permission 
 
 To click through the tool with no install of your own, open the WordPress Playground link in the repository README. It loads this branch's zip into a temporary site. Cost fields start empty. Who performs them is still open (likely the site maintainer named in the footer, PVF-Q28).
 
-The plugin is version 0.3.1. Demo mode is off. Turn it on only for a Playground or other offline demo. Acceptance testing is aimed at WordPress 7.1.5 and Divi 5.18.1. The header says `Requires at least: 6.6` so a local or staging stack on 6.6 or newer can still install it.
+The plugin is version 0.3.2. Demo mode is off. Turn it on only for a Playground or other offline demo. Acceptance testing is aimed at WordPress 7.1.5 and Divi 5.18.1. The header says `Requires at least: 6.6` so a local or staging stack on 6.6 or newer can still install it.
 
 1. Take a full backup of the staging site (files and database).
 2. Confirm staging is password-protected or otherwise closed, and that it sends `noindex`. Point the plugin's notification email at a test inbox, not a customer-facing inbox.
-3. In WordPress admin: Plugins → Add New → Upload Plugin → choose `lynx-pv-tool-0.3.1.zip` → Install Now → Activate.
+3. In WordPress admin: Plugins → Add New → Upload Plugin → choose `lynx-pv-tool-0.3.2.zip` → Install Now → Activate.
 4. If the host or a security plugin blocks plugin uploads, install via SFTP into `wp-content/plugins/lynx-pv-tool/` and then activate.
 5. Add the encryption key to `wp-config.php`:
 
