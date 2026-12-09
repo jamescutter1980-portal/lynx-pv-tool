@@ -4,11 +4,11 @@ These steps are for a **staging copy** or a local site. They are not permission 
 
 To click through the tool with no install of your own, open the WordPress Playground link in the repository README. It loads this branch's zip into a temporary site. Cost fields start empty. Who performs them is still open (likely the site maintainer named in the footer, PVF-Q28).
 
-The plugin is version 0.2.0. Acceptance testing is aimed at WordPress 7.1.5 and Divi 5.18.1. The header says `Requires at least: 6.6` so a local or staging stack on 6.6 or newer can still install it.
+The plugin is version 0.3.0. Acceptance testing is aimed at WordPress 7.1.5 and Divi 5.18.1. The header says `Requires at least: 6.6` so a local or staging stack on 6.6 or newer can still install it.
 
 1. Take a full backup of the staging site (files and database).
 2. Confirm staging is password-protected or otherwise closed, and that it sends `noindex`. Point the plugin's notification email at a test inbox, not a customer-facing inbox.
-3. In WordPress admin: Plugins → Add New → Upload Plugin → choose `lynx-pv-tool-0.2.0.zip` → Install Now → Activate.
+3. In WordPress admin: Plugins → Add New → Upload Plugin → choose `lynx-pv-tool-0.3.0.zip` → Install Now → Activate.
 4. If the host or a security plugin blocks plugin uploads, install via SFTP into `wp-content/plugins/lynx-pv-tool/` and then activate.
 5. Add the encryption key to `wp-config.php`:
 
@@ -17,7 +17,7 @@ The plugin is version 0.2.0. Acceptance testing is aimed at WordPress 7.1.5 and 
    ```
 
    Generate that value on staging. Do not copy a placeholder from this repository. If a map style URL is required later, add `LYNX_PV_TOOL_MAP_STYLE` there too. Do not put a secret map key in the database or the browser.
-6. Open **Lynx PV Tool**. Leave public contact fields empty unless Matt Shaw has confirmed them. Set the test notification inbox. Leave payback and carbon off. Leave retention empty (the admin warning is expected). Confirm the privacy notice URL.
+6. Open **Lynx PV Tool**. Leave public contact fields empty unless Matt Shaw has confirmed them. Set the test notification inbox. Leave the price bands empty until they are confirmed. Carbon shows the DESNZ 2025 factor. Retention is keep indefinitely. The cost-settings notice and the Turnstile notice are expected until those are filled. Confirm the privacy notice URL.
 7. Exclude `lynx-pv-tool`, the files under `wp-content/plugins/lynx-pv-tool/assets/dist/`, and `/wp-json/lynx-pv-tool/` from minify, combine and object or page cache. The nonce route `GET /wp-json/lynx-pv-tool/v1/nonce` sends `Cache-Control: no-store`. Confirm with two logged-out browsers that each request still works. If it does not, exclude the tool page from full-page cache. Turn off rocket-loader and "defer all JavaScript" on that page.
 8. Create or edit a staging page in Divi. Keep the site header and footer. Add a Shortcode or Code module with `[lynx_pv_tool]`. Optional intro copy can sit in a Divi text module above it. It is not final until Matt approves it. The page should not add a second H1 if the shortcode is showing the tool title. `hero="true"` draws the dark band inside the tool: `[lynx_pv_tool hero="true"]`.
 9. Work through [docs/test-plan.md](test-plan.md) on desktop and mobile before anyone is invited to UAT.

@@ -90,6 +90,7 @@ export interface CostLines {
   hasCommercialFigures: boolean;
   showMoney: boolean;
   cumulativeLabel: string;
+  cumulativeBasis: 'net' | 'gross' | 'none';
 }
 
 function rangeGbp(low: number | null, high: number | null): string | null {
@@ -139,6 +140,7 @@ export function costLines(copy: CopyTree, economics: Economics, result: ProjectR
       hasCommercialFigures: carbonAnnual !== null,
       showMoney: false,
       cumulativeLabel: grossLabel || netLabel,
+      cumulativeBasis: 'none',
     };
   }
   const capex = rangeGbp(result.capexLow, result.capexHigh);
@@ -176,7 +178,8 @@ export function costLines(copy: CopyTree, economics: Economics, result: ProjectR
   }
   const visitorImport = state.importRate.trim() !== '';
   if (visitorImport) {
-    tariff.push(text(copy, 'costs.rateVisitor'));
+    const unit = state.usePence ? 'pence per kWh' : 'pounds per kWh';
+    tariff.push(text(copy, 'costs.rateVisitor', { value: `${state.importRate.trim()} ${unit}` }));
   } else if (economics.importPence !== null) {
     tariff.push(text(copy, 'costs.rateSetting', { value: formatNumber(economics.importPence, 1) }));
   }
@@ -208,5 +211,6 @@ export function costLines(copy: CopyTree, economics: Economics, result: ProjectR
     hasCommercialFigures: capex !== null || year1 !== null || cumulative !== null || carbonAnnual !== null,
     showMoney: capex !== null || year1 !== null || payback !== null || cumulative !== null,
     cumulativeLabel,
+    cumulativeBasis: result.savingBasis,
   };
 }

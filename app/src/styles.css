@@ -1,17 +1,19 @@
 .lss-pvf-root {
-  --lss-pvf-dark: #0e1a14;
-  --lss-pvf-green: #65bc46;
-  --lss-pvf-green-hover: #5dad40;
+  --lss-pvf-dark: #3c3c3b;
+  --lss-pvf-mid: #575756;
+  --lss-pvf-light: #8d8d8e;
+  --lss-pvf-green: #52d11e;
+  --lss-pvf-green-hover: #46b81a;
   --lss-pvf-bright: #52d11e;
-  --lss-pvf-pale: #e2edbf;
-  --lss-pvf-text: #000000;
-  --lss-pvf-muted: #333333;
-  --lss-pvf-help: #666666;
+  --lss-pvf-pale: #f2f2f2;
+  --lss-pvf-text: #3c3c3b;
+  --lss-pvf-muted: #575756;
+  --lss-pvf-help: #575756;
   --lss-pvf-error: #6e1220;
   --lss-pvf-white: #ffffff;
   --lss-pvf-radius-card: 20px;
   --lss-pvf-radius-button: 30px;
-  --lss-pvf-shadow: 0 8px 20px rgba(14, 26, 20, 0.12);
+  --lss-pvf-shadow: 0 8px 20px rgba(60, 60, 59, 0.12);
   box-sizing: border-box;
   max-width: 1200px;
   margin: 0 auto;
@@ -60,7 +62,7 @@
 .lss-pvf-placeholder {
   display: block;
   margin: 0;
-  color: #4d5c54;
+  color: #575756;
   font-size: 0.9rem;
   font-weight: 400;
   line-height: 1.4;
@@ -192,7 +194,7 @@
 }
 
 .lss-pvf-results .lss-pvf-placeholder {
-  color: #b7c4bb;
+  color: #f2f2f2;
   font-size: 0.9rem;
   font-weight: 400;
 }
@@ -278,6 +280,11 @@
   font-weight: 700;
   font-size: 1rem;
   cursor: pointer;
+}
+
+.lss-pvf-submit {
+  display: flex;
+  margin: 12px 0 8px;
 }
 
 .lss-pvf-btn-primary {

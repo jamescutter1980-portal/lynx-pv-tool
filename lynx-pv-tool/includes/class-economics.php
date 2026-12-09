@@ -12,6 +12,10 @@ if (!defined('ABSPATH')) {
 }
 
 class Lynx_Pv_Tool_Economics {
+    const CARBON_FACTOR = '0.177';
+    const CARBON_YEAR = '2025';
+    const CARBON_SOURCE = 'DESNZ greenhouse gas reporting conversion factors 2025, UK electricity generated, 0.177 kg CO2e per kWh. The 2025 factors use 2023 grid data and were published on 10 June 2025.';
+
     /**
      * @return array<string, mixed>
      */
@@ -36,6 +40,20 @@ class Lynx_Pv_Tool_Economics {
     }
 
     /**
+     * @param array<string, mixed> $settings
+     */
+    public static function costs_filled($settings) {
+        foreach (self::band_edges() as $band) {
+            foreach (array('low', 'high') as $side) {
+                if (trim((string) ($settings['capex_' . $band['id'] . '_' . $side] ?? '')) !== '') {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * @return array<string, string>
      */
     public static function setting_defaults() {
@@ -49,9 +67,9 @@ class Lynx_Pv_Tool_Economics {
             'om_per_kwp' => '',
             'degradation_percent' => '0.5',
             'analysis_years' => '25',
-            'carbon_kg_per_kwh' => '',
-            'carbon_source' => '',
-            'carbon_year' => '',
+            'carbon_kg_per_kwh' => self::CARBON_FACTOR,
+            'carbon_source' => self::CARBON_SOURCE,
+            'carbon_year' => self::CARBON_YEAR,
         );
         foreach (self::band_edges() as $band) {
             $defaults['capex_' . $band['id'] . '_low'] = '';
@@ -147,9 +165,21 @@ class Lynx_Pv_Tool_Economics {
             $years = self::decimal($input['analysis_years'] ?? '', 1, 40);
             $clean['analysis_years'] = $years !== '' ? (string) (int) round((float) $years) : '25';
         }
-        $clean['carbon_kg_per_kwh'] = $keep('carbon_kg_per_kwh') ?? self::decimal($input['carbon_kg_per_kwh'] ?? '', 0, 2);
-        $clean['carbon_source'] = $keep('carbon_source') ?? sanitize_text_field($input['carbon_source'] ?? '');
-        $clean['carbon_year'] = $keep('carbon_year') ?? sanitize_text_field($input['carbon_year'] ?? '');
+        $posted_carbon = $keep('carbon_kg_per_kwh');
+        if ($posted_carbon !== null) {
+            $clean['carbon_kg_per_kwh'] = $posted_carbon !== '' ? $posted_carbon : self::CARBON_FACTOR;
+        } else {
+            $carbon = self::decimal($input['carbon_kg_per_kwh'] ?? '', 0, 2);
+            $clean['carbon_kg_per_kwh'] = $carbon !== '' ? $carbon : self::CARBON_FACTOR;
+        }
+        $posted_source = $keep('carbon_source');
+        $clean['carbon_source'] = $posted_source !== null
+            ? ($posted_source !== '' ? $posted_source : self::CARBON_SOURCE)
+            : (sanitize_text_field($input['carbon_source'] ?? '') !== '' ? sanitize_text_field($input['carbon_source'] ?? '') : self::CARBON_SOURCE);
+        $posted_year = $keep('carbon_year');
+        $clean['carbon_year'] = $posted_year !== null
+            ? ($posted_year !== '' ? $posted_year : self::CARBON_YEAR)
+            : (sanitize_text_field($input['carbon_year'] ?? '') !== '' ? sanitize_text_field($input['carbon_year'] ?? '') : self::CARBON_YEAR);
         foreach (self::band_edges() as $band) {
             foreach (array('low', 'high') as $side) {
                 $key = 'capex_' . $band['id'] . '_' . $side;

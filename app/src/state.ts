@@ -49,6 +49,7 @@ export interface ToolState {
     honeypot: string;
     renderedAt: number;
     formToken: string;
+    turnstileToken: string;
   };
   ref: string;
 }
@@ -107,6 +108,7 @@ export function initialState(): ToolState {
       honeypot: '',
       renderedAt: 0,
       formToken: '',
+      turnstileToken: '',
     },
     ref: '',
   };

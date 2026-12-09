@@ -37,10 +37,11 @@ class Lynx_Pv_Tool_Options {
             'public_phone' => '',
             'from_name' => 'Lynx Sustainable Solutions',
             'contact_path' => '/contact/',
-            'retention_days' => '',
+            'retention_days' => 'indefinite',
+            'turnstile_site_key' => '',
             'delete_data_on_uninstall' => 0,
             'show_payback' => 0,
-            'show_carbon' => 0,
+            'show_carbon' => 1,
             'pdf_requires_lead' => 1,
             'output_jsonld' => 0,
             'include_agricultural' => 1,
@@ -144,9 +145,13 @@ class Lynx_Pv_Tool_Options {
             $descriptor = sanitize_key($input['logo_descriptor']);
             $clean['logo_descriptor'] = $descriptor === 'lowercase' ? 'lowercase' : 'title-case';
         }
+        if ($posted('turnstile_site_key')) {
+            $clean['turnstile_site_key'] = sanitize_text_field($input['turnstile_site_key']);
+        }
         $clean = array_merge($clean, Lynx_Pv_Tool_Economics::sanitize($input));
 
         self::maybe_store_webhook_secret();
+        self::maybe_store_turnstile_secret();
         return $clean;
     }
 
@@ -203,8 +208,8 @@ class Lynx_Pv_Tool_Options {
      */
     public static function retention($value) {
         $text = trim((string) $value);
-        if ($text === '') {
-            return '';
+        if ($text === '' || strtolower($text) === 'indefinite') {
+            return 'indefinite';
         }
         if (!preg_match('/^\d+$/', $text)) {
             return '';
@@ -223,6 +228,21 @@ class Lynx_Pv_Tool_Options {
         $secret = sanitize_text_field(wp_unslash($_POST['lynx_pv_tool_webhook_secret_new']));
         if ($secret !== '') {
             update_option('lynx_pv_tool_webhook_secret', $secret, false);
+        }
+    }
+
+    public static function turnstile_secret_is_set() {
+        $secret = get_option('lynx_pv_tool_turnstile_secret', '');
+        return is_string($secret) && $secret !== '';
+    }
+
+    private static function maybe_store_turnstile_secret() {
+        if (!isset($_POST['lynx_pv_tool_turnstile_secret_new'])) {
+            return;
+        }
+        $secret = sanitize_text_field(wp_unslash($_POST['lynx_pv_tool_turnstile_secret_new']));
+        if ($secret !== '') {
+            update_option('lynx_pv_tool_turnstile_secret', $secret, false);
         }
     }
 }

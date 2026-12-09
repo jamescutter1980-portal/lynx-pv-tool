@@ -23,7 +23,7 @@ The build brief left these to the implementer. Business figures that were marked
 | PDF | pdf-lib in the browser, with Comfortaa embedded and the white lockup on the dark header band. No map snapshot. |
 | Fonts | Static Comfortaa instances generated from the SIL Open Font License source. WOFF2 for the page, TTF for the PDF. The family name inside the tool is `LynxComfortaa` so it does not rewrite the rest of the Divi page. Only the 600 weight is preloaded. Body size follows the live site: 15px, line-height 1.4, headings weight 600. |
 | Logos | Title-case files James supplied. The 4 December 2026 JPG matches the existing transparent dark PNG (edge differences only), so that PNG is the light-background logo. The white transparent lockup is used on dark backgrounds. A settings field records the descriptor choice and defaults to title case. The lowercase files are not in this build. No accreditation marks and no project photos. |
-| Button text on green | Dark text on `#65BC46`. White on that green is about 2.4:1, which is below the WCAG 2.2 AA threshold for both small and large text, so it is not used for tool text. |
+| Button text on green | Dark text `#3C3C3B` on `#52D11E`. White on that green is about 2:1, so it is not used for tool text. |
 | Analytics | None. No `gtag`, no `dataLayer`, no cookie. |
 | CRM | Email via `wp_mail`, plus an optional HMAC-SHA256 webhook. HubSpot and solarVis classes exist and always return "not configured". An NZC Solar opt-in is stored and is never posted to NZC Solar. |
 | Energy balance on failure | The previous yield is cleared. The screen shows the error and a retry. |

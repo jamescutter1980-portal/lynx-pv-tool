@@ -51,10 +51,19 @@ James Cutter confirmed on 2 December 2026 that this tool is commercial only. The
 
 The confidence labels use thresholds stored in `assumptions.json` with status "to be confirmed". Clearing those two values hides the rating.
 
-## Added in 0.2.0, still for Matt Shaw
+## Confirmed by Matt Shaw, 9 December 2026
 
-These were not chosen for Lynx. Each one is waiting on Matt.
+* **Carbon.** Show it. The shipped factor is DESNZ 2025, 0.177 kg CO2e per kWh, 2023 grid data, labelled and editable. Tonnes in year 1 and over the analysis period. No tree or car equivalent.
+* **Report.** Available after the consultation form. The page and the PDF say "A member of our team will be in touch." No response time.
+* **Wording.** "Choose a roof type" stays. Costs show when the settings are filled. The unset line is "Your indicative costs will be confirmed by a member of our team." The 25-year headline is the net saving after installation cost. The cost disclaimer is unchanged. Price bands and tariffs are still empty until Lynx confirms the figures.
+* **Retention.** Keep indefinitely. No automatic deletion. Manual delete and export remain.
+* **Spam check.** Cloudflare Turnstile, with the keys entered in the settings. Until the keys are saved, the honeypot and the timing check are used.
 
-* **Working panel density.** `layout.workingKwpPerM2` is 0.18 kWp per square metre (180 watts per square metre), the same round figure as the example cost file. It is there so a roof area can show generation before a density is typed into the settings. It is not a Lynx module layout. Status: to be confirmed.
-* **Retention period.** Still empty. Stored enquiries are not deleted until Lynx chooses a period. The admin notice stays up until then.
-* **Visitor lines added so the page can be read with empty cost settings.** "Costs are not yet available." "Choose a roof type." "25-year gross saving (before installation cost)." The cost disclaimer text is unchanged.
+## Still open, for Nick / engineering
+
+Not answered. Left as they are.
+
+* Working panel density `layout.workingKwpPerM2` 0.18 kWp per square metre.
+* Module watt-peak, size and layout allowances.
+* Operating profile, including `profile.dayToDaySpread` 0.6.
+* Scope and grid connection.

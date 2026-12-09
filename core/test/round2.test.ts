@@ -77,7 +77,7 @@ describe('net and gross saving', () => {
     expect(net.cumulativeNetLow).toBeCloseTo(220 - 1500, 5);
     expect(net.cumulativeNetHigh).toBeCloseTo(220 - 1000, 5);
     const netLines = costLines(copy, economics(), net, state());
-    expect(netLines.cumulativeLabel).toBe('25-year net saving');
+    expect(netLines.cumulativeLabel).toBe('25-year net saving (after installation cost)');
     expect(netLines.cumulative).toContain('£');
     expect(netLines.showMoney).toBe(true);
   });

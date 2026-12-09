@@ -44,6 +44,15 @@ class Lynx_Pv_Tool_Lead {
         if (empty($validated['ok'])) {
             return Lynx_Pv_Tool_Rest::error(Lynx_Pv_Tool_Content::text('api.leadInvalid'), 400, 'invalid_lead');
         }
+        $site_key = (string) ($settings['turnstile_site_key'] ?? '');
+        $turnstile_secret = (string) get_option('lynx_pv_tool_turnstile_secret', '');
+        if (Lynx_Pv_Tool_Turnstile::required($site_key, $turnstile_secret)) {
+            $ip = class_exists('Lynx_Pv_Tool_Rate_Limiter') ? Lynx_Pv_Tool_Rate_Limiter::client_address($_SERVER, (string) ($settings['trust_proxy_header'] ?? '')) : '';
+            $checked = Lynx_Pv_Tool_Turnstile::verify($turnstile_secret, (string) ($body['turnstileToken'] ?? ''), $ip);
+            if (empty($checked['ok'])) {
+                return Lynx_Pv_Tool_Rest::error(Lynx_Pv_Tool_Content::text('api.leadInvalid'), 400, 'invalid_lead');
+            }
+        }
         $payload = $validated['payload'];
         $hashes = Lynx_Pv_Tool_Content::wording_hashes();
         $payload['consents']['recordedAt'] = gmdate('c');

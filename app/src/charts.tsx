@@ -39,8 +39,8 @@ export function MonthlyChart({ title, values, labels }: { title: string; values:
         const peak = value >= max * 0.92;
         return (
           <g key={labels[index] ?? index}>
-            <rect x={x} y={yFor(value)} width={Math.max(slot - 12, 8)} height={bar} fill="#65BC46" />
-            {peak ? <text x={x} y={yFor(value) - 4} fill="#0E1A14" font-size="11">{formatNumber(value, 0)}</text> : null}
+            <rect x={x} y={yFor(value)} width={Math.max(slot - 12, 8)} height={bar} fill="#52D11E" />
+            {peak ? <text x={x} y={yFor(value) - 4} fill="#3C3C3B" font-size="11">{formatNumber(value, 0)}</text> : null}
             <text x={x} y={plotTop + plotH + 16} fill="#333333" font-size="11">{labels[index]}</text>
           </g>
         );
@@ -90,13 +90,13 @@ export function CashflowChart({ points, breakeven, breakevenLabel }: { points: A
         </g>
       ))}
       {bands.map((band, index) => <path key={index} d={band.d} fill={band.above ? '#65BC46' : '#8C2F2F'} opacity="0.85" />)}
-      <line x1={left} y1={zero} x2={left + plotW} y2={zero} stroke="#0E1A14" stroke-width="1.4" />
-      <path d={line} fill="none" stroke="#0E1A14" stroke-width="2.5" />
+      <line x1={left} y1={zero} x2={left + plotW} y2={zero} stroke="#3C3C3B" stroke-width="1.4" />
+      <path d={line} fill="none" stroke="#3C3C3B" stroke-width="2.5" />
       {marks.map((year) => <text key={year} x={xFor(year)} y={plotTop + plotH + 18} text-anchor="middle" fill="#333333" font-size="11">{year}</text>)}
       {breakeven !== null ? (
         <g>
-          <line x1={xFor(breakeven)} y1={plotTop} x2={xFor(breakeven)} y2={plotTop + plotH} stroke="#65BC46" stroke-width="2" />
-          <text x={Math.min(xFor(breakeven) + 6, width - 120)} y={plotTop + 14} fill="#0E1A14" font-size="12">{breakevenLabel}</text>
+          <line x1={xFor(breakeven)} y1={plotTop} x2={xFor(breakeven)} y2={plotTop + plotH} stroke="#52D11E" stroke-width="2" />
+          <text x={Math.min(xFor(breakeven) + 6, width - 120)} y={plotTop + 14} fill="#3C3C3B" font-size="12">{breakevenLabel}</text>
         </g>
       ) : null}
     </svg>
@@ -126,7 +126,7 @@ export function ChartBlock({
       <p>{summary}</p>
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
         <pattern id="lss-pvf-hatch" width="6" height="6" patternUnits="userSpaceOnUse">
-          <path d="M0 6 L6 0" stroke="#0E1A14" stroke-width="1" />
+          <path d="M0 6 L6 0" stroke="#3C3C3B" stroke-width="1" />
         </pattern>
         {rows.map((row, index) => {
           const genH = (row.generation / max) * 160;
@@ -134,8 +134,8 @@ export function ChartBlock({
           const x = index * slot + 8;
           return (
             <g key={row.label}>
-              <rect x={x} y={180 - genH} width={Math.max(slot / 3, 4)} height={genH} fill="#0E1A14" />
-              <rect x={x + slot / 3} y={180 - loadH} width={Math.max(slot / 3, 4)} height={loadH} fill="url(#lss-pvf-hatch)" stroke="#0E1A14" />
+              <rect x={x} y={180 - genH} width={Math.max(slot / 3, 4)} height={genH} fill="#3C3C3B" />
+              <rect x={x + slot / 3} y={180 - loadH} width={Math.max(slot / 3, 4)} height={loadH} fill="url(#lss-pvf-hatch)" stroke="#3C3C3B" />
             </g>
           );
         })}

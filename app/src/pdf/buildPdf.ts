@@ -4,13 +4,13 @@ import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf
 const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;
 const MARGIN = 36;
-const DARK = rgb(14 / 255, 26 / 255, 20 / 255);
-const GREEN = rgb(101 / 255, 188 / 255, 70 / 255);
-const PALE = rgb(226 / 255, 237 / 255, 191 / 255);
+const DARK = rgb(60 / 255, 60 / 255, 59 / 255);
+const GREEN = rgb(82 / 255, 209 / 255, 30 / 255);
+const PALE = rgb(242 / 255, 242 / 255, 242 / 255);
 const WHITE = rgb(1, 1, 1);
-const MUTED = rgb(51 / 255, 51 / 255, 51 / 255);
+const MUTED = rgb(87 / 255, 87 / 255, 86 / 255);
 const RED = rgb(140 / 255, 47 / 255, 47 / 255);
-const GRID = rgb(213 / 255, 221 / 255, 212 / 255);
+const GRID = rgb(141 / 255, 141 / 255, 142 / 255);
 
 type Fonts = { regular: PDFFont; semibold: PDFFont; bold: PDFFont };
 type IconName = 'sun' | 'bolt' | 'pound' | 'leaf';
@@ -55,6 +55,7 @@ export interface PdfReport {
   contactTitle: string;
   contactLines: string[];
   disclaimer: string;
+  followUp: string;
   footer: string;
   fonts: { regular: ArrayBuffer; semibold: ArrayBuffer; bold: ArrayBuffer };
   logoOnDark?: ArrayBuffer;
@@ -95,13 +96,22 @@ function drawCover(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
   page.drawText(input.preparedLabel, { x: MARGIN, y: 708, size: 9, font: fonts.semibold, color: GREEN });
   page.drawText(input.preparedFor, { x: MARGIN, y: 688, size: 14, font: fonts.bold, color: WHITE });
   page.drawText(input.dateLine, { x: MARGIN, y: 668, size: 11, font: fonts.regular, color: WHITE });
-  if (input.example) badge(page, MARGIN, 640, input.exampleBadge, fonts.semibold);
+  if (input.followUp) {
+    page.drawText(input.followUp, { x: MARGIN, y: 648, size: 12, font: fonts.semibold, color: WHITE });
+  }
+  if (input.example) badge(page, MARGIN, 624, input.exampleBadge, fonts.semibold);
 
   const gap = 10;
   const cardW = (PAGE_WIDTH - MARGIN * 2 - gap * 3) / 4;
+  const cardH = 132;
   const cardTop = 560;
-  input.kpis.slice(0, 4).forEach((kpi, index) => {
-    kpiCard(page, MARGIN + index * (cardW + gap), cardTop, cardW, 132, kpi, fonts);
+  const cover = input.kpis.slice(0, 4);
+  const valueSize = cover.reduce((size, kpi) => {
+    if (!kpi.value) return size;
+    return Math.min(size, fitSize(kpi.value, fonts.bold, cardW - 24, 16));
+  }, 16);
+  cover.forEach((kpi, index) => {
+    kpiCard(page, MARGIN + index * (cardW + gap), cardTop, cardW, cardH, kpi, fonts, valueSize);
   });
 
   const artTop = 400;
@@ -196,7 +206,7 @@ function drawClose(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
         page.drawText(line, { x: MARGIN, y: top, size: 8, font: fonts.regular, color: MUTED });
         top -= 11;
       });
-      top -= 8;
+      top -= 18;
     }
   }
   page.drawText(input.nextTitle, { x: MARGIN, y: top, size: 14, font: fonts.bold, color: DARK });
@@ -215,6 +225,10 @@ function drawClose(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
     });
   });
   top -= cardH + 18;
+  if (input.followUp) {
+    page.drawText(input.followUp, { x: MARGIN, y: top, size: 12, font: fonts.semibold, color: DARK });
+    top -= 22;
+  }
   const bandH = 78;
   roundRect(page, MARGIN, top, PAGE_WIDTH - MARGIN * 2, bandH, 16, DARK);
   page.drawText(input.contactTitle, { x: MARGIN + 16, y: top - 24, size: 13, font: fonts.bold, color: WHITE });
@@ -242,14 +256,14 @@ function pageHeading(page: PDFPage, title: string, fonts: Fonts, logo: PDFImage 
   return titleY - 28;
 }
 
-function kpiCard(page: PDFPage, x: number, top: number, width: number, height: number, kpi: { label: string; value: string | null; hint: string; icon: IconName }, fonts: Fonts) {
+function kpiCard(page: PDFPage, x: number, top: number, width: number, height: number, kpi: { label: string; value: string | null; hint: string; icon: IconName }, fonts: Fonts, valueSize?: number) {
   roundRect(page, x, top, width, height, 16, PALE);
   drawIcon(page, kpi.icon, x + 12, top - 14, GREEN, fonts.bold);
   wrap(kpi.label, fonts.semibold, 8, width - 36).slice(0, 2).forEach((line, index) => {
     page.drawText(line, { x: x + 32, y: top - 22 - index * 10, size: 8, font: fonts.semibold, color: MUTED });
   });
   if (kpi.value) {
-    const size = fitSize(kpi.value, fonts.bold, width - 24, 28);
+    const size = valueSize ?? fitSize(kpi.value, fonts.bold, width - 24, 16);
     wrap(kpi.value, fonts.bold, size, width - 24).slice(0, 2).forEach((line, index) => {
       page.drawText(line, { x: x + 12, y: top - 58 - index * (size + 2), size, font: fonts.bold, color: DARK });
     });

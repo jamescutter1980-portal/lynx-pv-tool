@@ -64,8 +64,12 @@ class Lynx_Pv_Tool_Settings {
             return;
         }
         $settings = Lynx_Pv_Tool_Options::get();
-        if ((string) $settings['retention_days'] === '') {
-            echo '<div class="notice notice-warning"><p>' . esc_html__('Lynx PV Tool has no retention period, so stored enquiries are not deleted automatically. Choose a period in Lynx PV Tool settings when that decision is made. No period is set in this build.', 'lynx-pv-tool') . '</p></div>';
+        if (!Lynx_Pv_Tool_Economics::costs_filled($settings)) {
+            echo '<div class="notice notice-warning"><p>' . esc_html__('Lynx PV Tool cost settings are empty, so visitors do not see indicative costs. Fill in the cost settings when the figures are confirmed.', 'lynx-pv-tool') . '</p></div>';
+        }
+        $turnstile_secret = function_exists('get_option') ? (string) get_option('lynx_pv_tool_turnstile_secret', '') : '';
+        if (!Lynx_Pv_Tool_Turnstile::required($settings['turnstile_site_key'] ?? '', $turnstile_secret)) {
+            echo '<div class="notice notice-info"><p>' . esc_html__('Cloudflare Turnstile is not set. The consultation form is checked with the honeypot and the timing check only.', 'lynx-pv-tool') . '</p></div>';
         }
         $screen = function_exists('get_current_screen') ? get_current_screen() : null;
         $on_tool = $screen && strpos((string) $screen->id, 'lynx-pv-tool') !== false;
@@ -95,8 +99,12 @@ class Lynx_Pv_Tool_Settings {
         if (trim((string) $settings['notify_emails']) === '') {
             $items[] = array('warning', __('Lynx PV Tool has no notification inbox. Leads can be stored, and no email will be sent.', 'lynx-pv-tool'));
         }
-        if ((string) $settings['retention_days'] === '') {
-            $items[] = array('warning', __('Lynx PV Tool has no retention period, so stored enquiries are not deleted automatically. Choose a period when that decision is made. No period is set in this build.', 'lynx-pv-tool'));
+        if (!Lynx_Pv_Tool_Economics::costs_filled($settings)) {
+            $items[] = array('warning', __('Cost settings are empty, so visitors do not see indicative costs. Fill them in when the figures are confirmed.', 'lynx-pv-tool'));
+        }
+        $turnstile_secret = function_exists('get_option') ? (string) get_option('lynx_pv_tool_turnstile_secret', '') : '';
+        if (!Lynx_Pv_Tool_Turnstile::required($settings['turnstile_site_key'] ?? '', $turnstile_secret)) {
+            $items[] = array('info', __('Cloudflare Turnstile is not set. The consultation form is checked with the honeypot and the timing check only.', 'lynx-pv-tool'));
         }
         if ((string) $settings['privacy_notice_version'] === '') {
             $items[] = array('info', __('The privacy notice version is empty. Set it when the notice that covers this tool is approved.', 'lynx-pv-tool'));
@@ -182,12 +190,12 @@ class Lynx_Pv_Tool_Settings {
             self::text_row('public_phone', __('Public phone', 'lynx-pv-tool'), $settings, __('Shown in the tool only when set. Leave empty to hide it.', 'lynx-pv-tool'));
             self::text_row('from_name', __('From name', 'lynx-pv-tool'), $settings, __('The from address is left to the site mail setup.', 'lynx-pv-tool'));
         } elseif ($tab === 'privacy') {
-            self::text_row('retention_days', __('Retention period in days', 'lynx-pv-tool'), $settings, __('Leave empty. Stored enquiries are not deleted until a period is saved. The warning stays until then. Do not invent a period.', 'lynx-pv-tool'));
+            self::text_row('retention_days', __('Retention', 'lynx-pv-tool'), $settings, __('Keep indefinitely is the default. Enquiries are not deleted automatically. Type a number of days only if a limit is chosen later. Manual delete and the CSV export stay available.', 'lynx-pv-tool'));
             self::checkbox_row('delete_data_on_uninstall', __('Delete all lead data on uninstall', 'lynx-pv-tool'), $settings, __('Off by default. If you tick this, deleting the plugin also deletes stored leads. Leave it unticked to keep leads when the plugin is removed.', 'lynx-pv-tool'));
         } else {
             self::checkbox_row('show_payback', __('Show payback from configured cost bands', 'lynx-pv-tool'), $settings, __('Off. Also stays hidden while cost bands are empty. A visitor can still enter their own cost figure.', 'lynx-pv-tool'));
-            self::checkbox_row('show_carbon', __('Show carbon figures', 'lynx-pv-tool'), $settings, __('Off. Hidden while the carbon factor is empty.', 'lynx-pv-tool'));
-            self::checkbox_row('pdf_requires_lead', __('Require the consultation form before the PDF', 'lynx-pv-tool'), $settings, __('On. Untick only if the report should download without contact details.', 'lynx-pv-tool'));
+            self::checkbox_row('show_carbon', __('Show carbon figures', 'lynx-pv-tool'), $settings, __('On. The DESNZ 2025 factor is filled in and can be edited on the costs tab. Year 1 and the analysis period are shown in tonnes. No tree or car equivalent is shown.', 'lynx-pv-tool'));
+            self::checkbox_row('pdf_requires_lead', __('Require the consultation form before the PDF', 'lynx-pv-tool'), $settings, __('On. The report is available after the form is submitted. The PDF says a member of the team will be in touch, and it does not promise a response time.', 'lynx-pv-tool'));
             self::checkbox_row('output_jsonld', __('Output JSON-LD on the tool page', 'lynx-pv-tool'), $settings, __('Off. It does not describe the tool as free.', 'lynx-pv-tool'));
             self::checkbox_row('include_agricultural', __('Include agricultural as a site type', 'lynx-pv-tool'), $settings, __('On until agricultural sites are confirmed or removed (PVF-Q1b).', 'lynx-pv-tool'));
             echo '<tr><th scope="row"><label for="lynx-crm-mode">' . esc_html__('CRM mode', 'lynx-pv-tool') . '</label></th><td>';
@@ -214,6 +222,14 @@ class Lynx_Pv_Tool_Settings {
             echo '</select>';
             echo '<p class="description">' . esc_html__('Off by default. Turn a header on only when this site is behind that named proxy or CDN. Otherwise a visitor can send the header themselves. The first address in X-Forwarded-For is used.', 'lynx-pv-tool') . '</p>';
             echo '</td></tr>';
+            self::text_row('turnstile_site_key', __('Turnstile site key', 'lynx-pv-tool'), $settings, __('Public site key from Cloudflare Turnstile. Leave empty to use the honeypot and the timing check only. Do not paste the secret here.', 'lynx-pv-tool'));
+            echo '<tr><th scope="row"><label for="lynx-turnstile-secret">' . esc_html__('Turnstile secret', 'lynx-pv-tool') . '</label></th><td>';
+            echo '<input id="lynx-turnstile-secret" class="regular-text" type="password" name="lynx_pv_tool_turnstile_secret_new" value="" autocomplete="new-password" />';
+            $turnstile_note = Lynx_Pv_Tool_Options::turnstile_secret_is_set()
+                ? __('A secret is stored. Leave this blank to keep it. It is never shown again.', 'lynx-pv-tool')
+                : __('No secret is stored.', 'lynx-pv-tool');
+            echo '<p class="description">' . esc_html($turnstile_note) . '</p>';
+            echo '</td></tr>';
             self::text_row('map_style_url', __('Public map style URL', 'lynx-pv-tool'), $settings, __('Leave empty until an imagery provider is confirmed. Do not paste a secret key. A public style URL is sent to the browser. Prefer LYNX_PV_TOOL_MAP_STYLE in wp-config.php when you have one.', 'lynx-pv-tool'));
             echo '<tr><th scope="row">' . esc_html__('PVGIS cache', 'lynx-pv-tool') . '</th><td>';
             $purge = wp_nonce_url(admin_url('admin-post.php?action=lynx_pv_tool_purge_cache'), 'lynx_pv_tool_purge_cache');
@@ -231,7 +247,7 @@ class Lynx_Pv_Tool_Settings {
     private static function cost_banner($settings) {
         $load = wp_nonce_url(admin_url('admin-post.php?action=lynx_pv_tool_load_example_costs'), 'lynx_pv_tool_load_example_costs');
         $clear = wp_nonce_url(admin_url('admin-post.php?action=lynx_pv_tool_clear_costs'), 'lynx_pv_tool_clear_costs');
-        echo '<div class="lynx-pv-tool-status lynx-pv-tool-status-info"><p>' . esc_html__('Price fields ship empty. A blank field is not zero, and the report then says Lynx will confirm costs at consultation. Do not type a Lynx price until Matt Shaw has approved it.', 'lynx-pv-tool') . '</p></div>';
+        echo '<div class="lynx-pv-tool-status lynx-pv-tool-status-info"><p>' . esc_html__('Price fields ship empty. A blank field is not zero. Visitors see indicative costs only after these settings are filled. Do not type a Lynx price until it has been confirmed.', 'lynx-pv-tool') . '</p></div>';
         if (!empty($settings['costs_example']) || (isset($_GET['lynx_costs']) && $_GET['lynx_costs'] === 'example')) {
             echo '<div class="lynx-pv-tool-status lynx-pv-tool-status-warning"><p>' . esc_html__('Example values are loaded. They are not Lynx-approved prices. The tool and the PDF say so.', 'lynx-pv-tool') . '</p></div>';
         }
@@ -267,9 +283,9 @@ class Lynx_Pv_Tool_Settings {
             echo '<p class="description">' . esc_html__('Leave both empty. This is not a Lynx price. The report shows a range only after a low or a high figure is saved.', 'lynx-pv-tool') . '</p>';
             echo '</td></tr>';
         }
-        self::text_row('carbon_kg_per_kwh', __('Grid electricity factor, kg CO2e per kWh', 'lynx-pv-tool'), $settings, __('Leave empty. Use the DESNZ greenhouse gas conversion factor for UK electricity generated, and name the publication year beside it. The report hides carbon until this is set.', 'lynx-pv-tool'));
-        self::text_row('carbon_year', __('Factor publication year', 'lynx-pv-tool'), $settings, __('For example, 2025. Shown next to the factor in the PDF.', 'lynx-pv-tool'));
-        self::text_row('carbon_source', __('Factor source', 'lynx-pv-tool'), $settings, __('Name the publication. The 2025 DESNZ set was published on 10 June 2025 and uses 2023 grid data: UK electricity generated, 0.177 kg CO2e per kWh.', 'lynx-pv-tool'));
+        self::text_row('carbon_kg_per_kwh', __('Grid electricity factor, kg CO2e per kWh', 'lynx-pv-tool'), $settings, __('Shipped as 0.177, the DESNZ 2025 factor for UK electricity generated. It uses 2023 grid data. Edit it if a later publication replaces it. The report shows tonnes in year 1 and over the analysis period. No tree or car equivalent is shown.', 'lynx-pv-tool'));
+        self::text_row('carbon_year', __('Factor publication year', 'lynx-pv-tool'), $settings, __('2025. Shown with the factor in the report.', 'lynx-pv-tool'));
+        self::text_row('carbon_source', __('Factor source', 'lynx-pv-tool'), $settings, __('Shown in the report next to the tonnes. The shipped text names the DESNZ 2025 set.', 'lynx-pv-tool'));
     }
 
     /**

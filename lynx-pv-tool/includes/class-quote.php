@@ -107,6 +107,16 @@ class Lynx_Pv_Tool_Quote {
         }
 
         $years_in = self::number_or_null($input['years'] ?? null);
+        $degradation_for_carbon = self::number_or_null($input['degradationPercent'] ?? null);
+        $years_for_carbon = $years_in !== null && $years_in >= 1 ? (int) floor($years_in) : null;
+        if ($annual !== null && $carbon !== null && $carbon >= 0 && $years_for_carbon !== null && $degradation_for_carbon !== null && $degradation_for_carbon < 100) {
+            $lifetime = 0.0;
+            for ($year = 1; $year <= $years_for_carbon; $year++) {
+                $lifetime += $annual * pow(1 - $degradation_for_carbon / 100, $year - 1);
+            }
+            $empty['carbonLifetimeKg'] = $lifetime * $carbon;
+        }
+
         $years = $years_in !== null && $years_in >= 1 ? (int) floor($years_in) : null;
         $inflation = self::number_or_null($input['inflationPercent'] ?? null);
         $degradation = self::number_or_null($input['degradationPercent'] ?? null);
@@ -129,11 +139,9 @@ class Lynx_Pv_Tool_Quote {
         $export_rate = $export_kwh === 0.0 ? 0.0 : (float) $export_rate_in;
         $year_net = array();
         $gross_total = 0.0;
-        $lifetime = 0.0;
         for ($year = 1; $year <= $years; $year++) {
             $gen_scale = pow(1 - $degradation / 100, $year - 1);
             $price_scale = pow(1 + $inflation / 100, $year - 1);
-            $lifetime += $annual * $gen_scale;
             $gross = ($self * $import + $export_kwh * $export_rate) * $gen_scale * $price_scale;
             $net = $gross - ($om * $kwp * $price_scale);
             $year_net[] = $net;
@@ -155,9 +163,6 @@ class Lynx_Pv_Tool_Quote {
         } else {
             $empty['savingBasis'] = 'gross';
             $empty['cumulativeNet'] = null;
-        }
-        if ($carbon !== null && $carbon >= 0) {
-            $empty['carbonLifetimeKg'] = $lifetime * $carbon;
         }
 
         if ($empty['capexLow'] === null || $empty['capexHigh'] === null) {

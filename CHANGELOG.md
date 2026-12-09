@@ -2,6 +2,18 @@
 
 Dates are UK time.
 
+## 0.3.0 — 9 December 2026
+
+* Carbon is shown. The shipped factor is the DESNZ 2025 value, 0.177 kg CO2e per kWh for UK electricity generated (2023 grid data), with the source named in the assumptions and the report. It can be edited in the settings. Year 1 and the analysis period are shown in tonnes. No tree or car equivalent is shown.
+* The report downloads after the consultation form is submitted. The page and the PDF say "A member of our team will be in touch." No response time is promised.
+* When cost settings are filled, the indicative costs are shown. When they are not, the page says "Your indicative costs will be confirmed by a member of our team." The admin screen keeps a notice until the cost settings are filled. The 25-year headline is the net saving after installation cost. A gross figure, when there is no installation cost, is secondary. The cost disclaimer is unchanged. No Lynx price is shipped.
+* Enquiries are kept indefinitely unless a number of days is saved later. The retention notice is removed. Manual delete and the CSV export remain.
+* Cloudflare Turnstile can be turned on with a site key and secret in the settings. The secret is not in the repository or the page. The form is still accepted on the honeypot and the timing check when the keys are empty, and the admin screen says so.
+* The primary green is #52D11E. Secondary text and borders use #3C3C3B, #575756 and #8D8D8E. Small text on the green is #3C3C3B.
+* The PDF cover uses one value size on every summary tile. The import-price row names the rate that was entered. Each assumption row has a label and a value. The report date is in UK form, for example 9 December 2026.
+
+Not approved for https://lynxsustainablesolutions.co.uk/.
+
 ## 0.2.0 — 6 December 2026
 
 * Where an installed cost is known, the 25-year figure takes that cost off and is labelled a net saving. Where no installed cost is known, the same total is labelled "25-year gross saving (before installation cost)".

@@ -349,6 +349,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
     if (!state.lead.role) found.role = text(copy, 'errors.role');
     if (!state.lead.email.includes('@')) found.email = text(copy, 'errors.email');
     if (!state.lead.interests.length) found.interests = text(copy, 'errors.interests');
+    if (config.turnstileSiteKey && !state.lead.turnstileToken) found.turnstile = text(copy, 'errors.turnstile');
     setErrors(found);
     if (Object.keys(found).length) return;
     setSubmitting(true);
@@ -357,6 +358,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       body: JSON.stringify({
         honeypot: state.lead.honeypot,
         formToken: state.lead.formToken,
+        turnstileToken: state.lead.turnstileToken,
         contact: {
           name: state.lead.name,
           organisation: state.lead.organisation,
@@ -448,12 +450,12 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       assumptions: assumptionSentences(assumptions, copy),
       costsTitle: text(copy, 'costs.title'),
       costsEmpty: text(copy, 'costs.notYet'),
-      costs: lines.capex || lines.year1 || lines.payback || lines.cumulative ? [
-        { label: text(copy, 'costs.capex'), value: lines.capex ?? text(copy, 'costs.empty'), icon: 'pound' as const },
-        { label: text(copy, 'costs.year1'), value: lines.year1 ?? text(copy, 'costs.empty'), icon: 'bolt' as const },
-        { label: text(copy, 'costs.payback'), value: lines.payback ?? text(copy, 'costs.empty'), icon: 'sun' as const },
-        { label: lines.cumulativeLabel, value: lines.cumulative ?? text(copy, 'costs.notYet'), icon: 'leaf' as const },
-      ] : [],
+      costs: [
+        ...(lines.capex ? [{ label: text(copy, 'costs.capex'), value: lines.capex, icon: 'pound' as const }] : []),
+        ...(lines.year1 ? [{ label: text(copy, 'costs.year1'), value: lines.year1, icon: 'bolt' as const }] : []),
+        ...(lines.payback ? [{ label: text(copy, 'costs.payback'), value: lines.payback, icon: 'sun' as const }] : []),
+        ...(lines.cumulative && lines.cumulativeBasis === 'net' ? [{ label: lines.cumulativeLabel, value: lines.cumulative, icon: 'leaf' as const }] : []),
+      ],
       cashflow: lines.capex || lines.cumulative ? money.cashflow : null,
       breakevenYear: money.breakevenYear,
       breakevenMark: money.breakevenYear === null ? '' : text(copy, 'costs.breakevenMark', { year: money.breakevenYear }),
@@ -472,6 +474,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       contactTitle: text(copy, 'costs.contactTitle'),
       contactLines: contactLines.length ? contactLines : [text(copy, 'costs.contactEmpty')],
       disclaimer: text(copy, 'disclaimer.full'),
+      followUp: text(copy, 'report.success'),
       footer: text(copy, 'costs.footer'),
       fonts: { regular, semibold, bold },
       logoOnDark,
@@ -741,9 +744,10 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                   <Kpi icon="pound" label={text(copy, 'costs.capex')} value={lines.capex} hint={text(copy, 'costs.notYet')} />
                   <Kpi icon="bolt" label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.notYet')} />
                   <Kpi icon="sun" label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.notYet')} />
-                  <Kpi icon="leaf" label={lines.cumulativeLabel} value={lines.cumulative} hint={text(copy, 'costs.notYet')} />
+                  {lines.cumulative && lines.cumulativeBasis === 'net' ? <Kpi icon="leaf" label={lines.cumulativeLabel} value={lines.cumulative} hint={text(copy, 'costs.notYet')} /> : null}
                 </div>
               ) : <p>{text(copy, 'costs.notYet')}</p>}
+              {lines.cumulative && lines.cumulativeBasis === 'gross' ? <p>{lines.cumulativeLabel}: {lines.cumulative}</p> : null}
               {money.cashflow && money.cashflow.length > 1 && (lines.capex || lines.cumulative) ? (
                 <section>
                   <h3>{text(copy, 'costs.chartCash')}</h3>
@@ -825,13 +829,20 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 <label><input type="checkbox" checked={state.lead.nzc} onChange={(event) => patchLead(setState, { nzc: event.currentTarget.checked })} /> {text(copy, 'nzc.checkbox')}</label>
               ) : null}
               {state.ppaNeeded === 'yes' ? <p>{text(copy, 'nzc.notSent')}</p> : null}
+              {config.turnstileSiteKey ? (
+                <Turnstile siteKey={config.turnstileSiteKey} label={text(copy, 'form.security')} onToken={(token) => patchLead(setState, { turnstileToken: token })} />
+              ) : null}
+              {errors.turnstile ? <p className="lss-pvf-error">{errors.turnstile}</p> : null}
               <div className="lss-pvf-honeypot">
                 <label for="company_website">{text(copy, 'form.honeypot')}</label>
                 <input id="company_website" tabIndex={-1} autocomplete="off" value={state.lead.honeypot} onInput={(event) => patchLead(setState, { honeypot: event.currentTarget.value })} />
               </div>
-              <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" disabled={submitting} onClick={submitLead}>{text(copy, 'form.submit')}</button>
-              {notice ? <p>{notice}</p> : null}
-              {state.ref ? <p>{text(copy, 'report.reference', { ref: state.ref })} {text(copy, 'report.noPromise')}</p> : null}
+              <div className="lss-pvf-submit">
+                <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" disabled={submitting} onClick={submitLead}>{text(copy, 'form.submit')}</button>
+              </div>
+              {state.ref ? <p className="lss-pvf-followup">{text(copy, 'report.success')}</p> : null}
+              {notice && !state.ref ? <p>{notice}</p> : null}
+              {state.ref ? <p>{text(copy, 'report.reference', { ref: state.ref })}</p> : null}
               {config.consultationUrl && state.ref ? <p><a href={config.consultationUrl}>{text(copy, 'report.next')}</a></p> : null}
             </section>
           ) : null}
@@ -863,15 +874,15 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
 
 function KpiIcon({ name }: { name: 'sun' | 'bolt' | 'pound' | 'leaf' }) {
   if (name === 'sun') {
-    return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="#65BC46" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" stroke="#65BC46" stroke-width="2" /></svg>;
+    return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="#52D11E" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" stroke="#52D11E" stroke-width="2" /></svg>;
   }
   if (name === 'bolt') {
-    return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="#65BC46" /></svg>;
+    return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="#52D11E" /></svg>;
   }
   if (name === 'leaf') {
-    return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 10 12 4 20 4c0 8-6 15-15 15z" fill="#65BC46" /></svg>;
+    return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 10 12 4 20 4c0 8-6 15-15 15z" fill="#52D11E" /></svg>;
   }
-  return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#65BC46" stroke-width="2" /><text x="12" y="16" text-anchor="middle" fill="#65BC46" font-size="12">£</text></svg>;
+  return <svg className="lss-pvf-kpi-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#52D11E" stroke-width="2" /><text x="12" y="16" text-anchor="middle" fill="#52D11E" font-size="12">£</text></svg>;
 }
 
 function Kpi({ icon, label, value, hint }: { icon: 'sun' | 'bolt' | 'pound' | 'leaf'; label: string; value: string | null; hint: string }) {
@@ -911,7 +922,8 @@ function Results({
       <Figure label={text(copy, 'results.split')} detail={text(copy, 'results.profileSource')} value={view.balance ? text(copy, 'results.selfLine', { self: formatNumber(view.balance.selfConsumedKwh), exported: formatNumber(view.balance.exportedKwh) }) : null} placeholder={text(copy, 'results.generationUnknown')} />
       {lines.showMoney ? <Figure label={text(copy, 'costs.year1')} detail={text(copy, 'costs.indicative')} value={lines.year1} placeholder={text(copy, 'costs.notYet')} /> : <p>{text(copy, 'costs.notYet')}</p>}
       {lines.showMoney ? <Figure label={text(copy, 'costs.payback')} detail={text(copy, 'costs.indicative')} value={lines.payback} placeholder={text(copy, 'costs.notYet')} /> : null}
-      {lines.showMoney && lines.cumulative ? <Figure label={lines.cumulativeLabel} detail={text(copy, 'costs.indicative')} value={lines.cumulative} placeholder={text(copy, 'costs.notYet')} /> : null}
+      {lines.cumulative && lines.cumulativeBasis === 'net' ? <Figure label={lines.cumulativeLabel} detail={text(copy, 'costs.indicative')} value={lines.cumulative} placeholder={text(copy, 'costs.notYet')} /> : null}
+      {lines.cumulative && lines.cumulativeBasis === 'gross' ? <p>{lines.cumulativeLabel}: {lines.cumulative}</p> : null}
       <Figure label={text(copy, 'costs.carbonAnnual')} detail={lines.carbonSource || text(copy, 'costs.carbonHidden')} value={lines.carbonAnnual} placeholder={text(copy, 'costs.carbonHidden')} />
       <p>{text(copy, 'results.confidenceTitle')}: {view.confidence.rating ? text(copy, `results.confidence${capitalise(view.confidence.rating)}`) : text(copy, 'tbc.consultation')}</p>
       <p>{text(copy, 'results.confidenceNote')}</p>
@@ -956,9 +968,64 @@ function Figure({ label, detail, value, placeholder, note }: { label: string; de
   );
 }
 
+function Turnstile({ siteKey, label, onToken }: { siteKey: string; label: string; onToken: (token: string) => void }) {
+  const node = useRef<HTMLDivElement>(null);
+  const onTokenRef = useRef(onToken);
+  onTokenRef.current = onToken;
+  useEffect(() => {
+    let widgetId = '';
+    let cancelled = false;
+    const win = window as Window & {
+      turnstile?: { render: (el: HTMLElement, opts: Record<string, unknown>) => string; remove: (id: string) => void };
+    };
+    const mount = () => {
+      if (cancelled || !node.current || !win.turnstile || widgetId) return;
+      widgetId = win.turnstile.render(node.current, {
+        sitekey: siteKey,
+        callback: (token: string) => onTokenRef.current(token),
+      });
+    };
+    if (win.turnstile) {
+      mount();
+    } else {
+      let script = document.querySelector<HTMLScriptElement>('script[data-lynx-turnstile]');
+      if (!script) {
+        script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+        script.dataset.lynxTurnstile = '1';
+        document.head.appendChild(script);
+      }
+      script.addEventListener('load', mount);
+      const timer = window.setInterval(() => {
+        if (win.turnstile) {
+          window.clearInterval(timer);
+          mount();
+        }
+      }, 200);
+      return () => {
+        cancelled = true;
+        window.clearInterval(timer);
+        script?.removeEventListener('load', mount);
+        if (widgetId) win.turnstile?.remove(widgetId);
+      };
+    }
+    return () => {
+      cancelled = true;
+      if (widgetId) win.turnstile?.remove(widgetId);
+    };
+  }, [siteKey]);
+  return (
+    <div className="lss-pvf-field">
+      <p>{label}</p>
+      <div ref={node} />
+    </div>
+  );
+}
+
 export function assumptionSentences(file: AssumptionsFile, copy: CopyTree): string[] {
   return assumptionLines(file).map((line: AssumptionLine) => {
-    if (line.id === 'losses' || line.id === 'escalation') {
+    if (line.id === 'losses' || line.id === 'escalation' || line.id === 'carbon') {
       return text(copy, `results.assumptionLines.${line.id}`, { value: String(line.value ?? '') });
     }
     return text(copy, `results.assumptionLines.${line.id}`);

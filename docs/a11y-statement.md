@@ -14,7 +14,7 @@ The web tool aims at WCAG 2.2 level AA. The PDF is real text in English (`en-GB`
 * Pin movement and map pan or zoom have buttons. Roof area can be typed instead of drawn.
 * Charts have a data table and a text summary. Series use a solid fill and a hatch, not colour alone.
 * Buttons are at least 44 by 44 CSS pixels. Body text is 1rem. Comfortaa is the only typeface.
-* Primary buttons are `#65BC46` with `#0E1A14` text. Green is not used for text or input borders on white.
+* Primary buttons are `#52D11E` with `#3C3C3B` text. White on that green is about 2:1, so it is not used for tool text. Body text is `#3C3C3B` on white. Secondary text is `#575756`. `#8D8D8E` is used for borders and chart grid lines.
 * The sticky summary sits at the bottom on narrow screens. Fields use `scroll-margin` so the summary is less likely to cover the focused control.
 * `prefers-reduced-motion` is respected by not animating the tool.
 * The tool sets no timeout and no cookie.

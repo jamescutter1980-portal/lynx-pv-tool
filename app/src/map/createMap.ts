@@ -25,7 +25,7 @@ export async function mountMap(
       : {
           version: 8 as const,
           sources: {},
-          layers: [{ id: 'background', type: 'background' as const, paint: { 'background-color': '#E2EDBF' } }],
+          layers: [{ id: 'background', type: 'background' as const, paint: { 'background-color': '#F2F2F2' } }],
         };
   const map = new maplibre.Map({
     container,
@@ -34,7 +34,7 @@ export async function mountMap(
     zoom: 16,
     attributionControl: false,
   });
-  const pin = new maplibre.Marker({ color: '#0E1A14' }).setLngLat([options.lon, options.lat]).addTo(map);
+  const pin = new maplibre.Marker({ color: '#3C3C3B' }).setLngLat([options.lon, options.lat]).addTo(map);
   const sync = (vertices: Array<[number, number]>) => {
     const data = {
       type: 'FeatureCollection' as const,
@@ -64,7 +64,7 @@ export async function mountMap(
       id: 'outline-line',
       type: 'line',
       source: 'outline',
-      paint: { 'line-color': '#0E1A14', 'line-width': 2 },
+      paint: { 'line-color': '#3C3C3B', 'line-width': 2 },
     });
     sync(options.vertices);
   });

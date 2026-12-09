@@ -231,6 +231,21 @@ export function projectCosts(input: ProjectInput): ProjectResult {
   }
 
   const years = input.years !== null && input.years >= ONE ? Math.floor(input.years) : null;
+  if (
+    annual !== null &&
+    input.carbonKgPerKwh !== null &&
+    input.carbonKgPerKwh >= ZERO &&
+    years !== null &&
+    input.degradationPercent !== null &&
+    input.degradationPercent < PERCENT
+  ) {
+    let lifetimeKwh = ZERO;
+    for (let year = ONE; year <= years; year += ONE) {
+      lifetimeKwh += annual * (ONE - input.degradationPercent / PERCENT) ** (year - ONE);
+    }
+    empty.carbonLifetimeKg = lifetimeKwh * input.carbonKgPerKwh;
+  }
+
   const canProject =
     years !== null &&
     annual !== null &&
@@ -251,12 +266,9 @@ export function projectCosts(input: ProjectInput): ProjectResult {
   const exportRate = exportKwh === ZERO ? ZERO : (input.exportGbp as number);
   const yearNet: number[] = [];
   let grossTotal = ZERO;
-  let lifetimeKwh = ZERO;
   for (let year = ONE; year <= years; year += ONE) {
     const genScale = (ONE - input.degradationPercent / PERCENT) ** (year - ONE);
     const priceScale = (ONE + input.inflationPercent / PERCENT) ** (year - ONE);
-    const generated = annual * genScale;
-    lifetimeKwh += generated;
     const gross = (selfKwh * input.importGbp + exportKwh * exportRate) * genScale * priceScale;
     const om = input.omPerKwp * kwp * priceScale;
     const net = gross - om;
@@ -279,9 +291,6 @@ export function projectCosts(input: ProjectInput): ProjectResult {
   } else {
     empty.savingBasis = 'gross';
     empty.cumulativeNet = null;
-  }
-  if (input.carbonKgPerKwh !== null && input.carbonKgPerKwh >= ZERO) {
-    empty.carbonLifetimeKg = lifetimeKwh * input.carbonKgPerKwh;
   }
 
   const capexMid = empty.capexLow !== null && empty.capexHigh !== null ? (empty.capexLow + empty.capexHigh) / TWO : null;

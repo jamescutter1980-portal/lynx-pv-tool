@@ -57,6 +57,7 @@ class Lynx_Pv_Tool_Public_Config {
             'copy' => $copy,
             'economics' => Lynx_Pv_Tool_Economics::public_payload($settings),
             'routes' => is_array($context['routes'] ?? null) ? $context['routes'] : array(),
+            'turnstileSiteKey' => trim((string) ($settings['turnstile_site_key'] ?? '')),
         );
     }
 

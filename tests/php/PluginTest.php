@@ -177,7 +177,11 @@ class PluginTest extends TestCase {
         $this->assertStringNotContainsString('crm.example', $encoded);
         $this->assertStringNotContainsString('LYNX_PV_TOOL_LEAD_KEY', $encoded);
         $this->assertFalse($config['flags']['showPayback']);
-        $this->assertFalse($config['flags']['showCarbon']);
+        $this->assertTrue($config['flags']['showCarbon']);
+        $this->assertSame(0.177, $config['economics']['carbonKgPerKwh']);
+        $this->assertStringContainsString('DESNZ', $config['economics']['carbonSource']);
+        $this->assertSame('', $config['turnstileSiteKey']);
+        $this->assertStringNotContainsString('turnstile-secret', $encoded);
         $this->assertTrue($config['flags']['pdfRequiresLead']);
         $this->assertArrayNotHasKey('residentialMode', $config['flags']);
         $this->assertSame(array(), $config['contact']);
@@ -186,7 +190,7 @@ class PluginTest extends TestCase {
         $this->assertNull($config['economics']['exportPence']);
         $this->assertNull($config['economics']['kwpPerM2']);
         $this->assertNull($config['economics']['omPerKwp']);
-        $this->assertNull($config['economics']['carbonKgPerKwh']);
+        $this->assertSame(0.177, $config['economics']['carbonKgPerKwh']);
         $this->assertSame(0.5, $config['economics']['degradationPercent']);
         $this->assertSame(25.0, $config['economics']['years']);
         $this->assertArrayNotHasKey('bands', $config['economics']);
@@ -327,6 +331,37 @@ class PluginTest extends TestCase {
         $public = Lynx_Pv_Tool_Economics::public_payload($settings);
         $this->assertArrayNotHasKey('bands', $public);
         $this->assertStringNotContainsString('lowPerKwp', (string) json_encode($public));
+    }
+
+    public function test_keep_enquiries_turnstile_and_shipped_carbon(): void {
+        $this->assertSame('indefinite', Lynx_Pv_Tool_Options::retention(''));
+        $this->assertSame('indefinite', Lynx_Pv_Tool_Options::retention('Indefinite'));
+        $this->assertSame('365', Lynx_Pv_Tool_Options::retention('365'));
+        $this->assertFalse(Lynx_Pv_Tool_Turnstile::required('', ''));
+        $this->assertFalse(Lynx_Pv_Tool_Turnstile::required('site-key', ''));
+        $this->assertTrue(Lynx_Pv_Tool_Turnstile::required('site-key', 'secret'));
+        $this->assertTrue(Lynx_Pv_Tool_Turnstile::accepted(array('success' => true)));
+        $this->assertFalse(Lynx_Pv_Tool_Turnstile::accepted(array('success' => false)));
+        $this->assertFalse(Lynx_Pv_Tool_Turnstile::accepted(null));
+        $shipped = Lynx_Pv_Tool_Plugin::ship_confirmed_defaults(array(
+            'carbon_kg_per_kwh' => '',
+            'retention_days' => '',
+            'show_carbon' => 0,
+        ));
+        $this->assertSame('0.177', $shipped['carbon_kg_per_kwh']);
+        $this->assertSame('2025', $shipped['carbon_year']);
+        $this->assertStringContainsString('DESNZ', $shipped['carbon_source']);
+        $this->assertSame(1, $shipped['show_carbon']);
+        $this->assertSame('indefinite', $shipped['retention_days']);
+        $kept = Lynx_Pv_Tool_Plugin::ship_confirmed_defaults(array(
+            'carbon_kg_per_kwh' => '0.2',
+            'show_carbon' => 0,
+            'retention_days' => '30',
+        ));
+        $this->assertSame('0.2', $kept['carbon_kg_per_kwh']);
+        $this->assertSame(0, $kept['show_carbon']);
+        $this->assertSame('30', $kept['retention_days']);
+        $this->assertFalse(Lynx_Pv_Tool_Economics::costs_filled(Lynx_Pv_Tool_Options::defaults()));
     }
 
     /**

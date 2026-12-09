@@ -145,7 +145,7 @@ class Lynx_Pv_Tool_Leads_Store {
     public static function purge_expired() {
         $settings = Lynx_Pv_Tool_Options::get();
         $days = (string) ($settings['retention_days'] ?? '');
-        if ($days === '' || (int) $days < 1) {
+        if ($days === '' || strtolower($days) === 'indefinite' || (int) $days < 1) {
             return 0;
         }
         global $wpdb;

@@ -35,7 +35,7 @@ A day's generation is a half-cosine from sunrise to sunset. Each month is balanc
 
 Year-1 import saving is self-consumed kilowatt-hours times the visitor's import rate. Export income uses their export rate. Escalation is 0% ("today's prices") and is still marked to be confirmed, so it does not change year 1.
 
-Payback, capex, O&M, inflation, the self-consumption share and the grid carbon factor ship empty in the Costs and payback settings. An empty price is not treated as zero. Generation and the modelled used-on-site split are shown without those settings. Money figures are left out, and the page says "Costs are not yet available." The pounds-per-kWp bands are not sent to the browser. The server works out the cost and returns the result.
+Payback, capex, O&M, inflation and the self-consumption share ship empty. An empty price is not treated as zero. Generation and the modelled used-on-site split are shown without those settings. When the cost settings are empty the page says "Your indicative costs will be confirmed by a member of our team." When they are filled, the indicative costs are shown. The 25-year headline is the net saving after installation cost. The pounds-per-kWp bands are not sent to the browser. The server works out the cost and returns the result.
 
 A roof area with no typed system size uses `layout.workingKwpPerM2` (0.18, to be confirmed) so generation can be shown. A density saved in the settings replaces it. The page says when the working density is in use.
 
@@ -45,7 +45,7 @@ Panel degradation is prefilled at 0.5% per year and the analysis period at 25 ye
 
 The example file `config/example-costs.json` is loaded only when an administrator clicks "Load example values (not Lynx-approved)". Those numbers are round placeholders.
 
-The carbon setting is the DESNZ greenhouse gas conversion factor for UK electricity generated, in kg CO2e per kWh, with the publication year named. It is empty until someone enters it. The 2025 factor published on 10 June 2025 is 0.177 kg CO2e per kWh and uses 2023 grid data. No tree, car or home equivalent is shown.
+The carbon factor ships as 0.177 kg CO2e per kWh, the DESNZ 2025 factor for UK electricity generated. It uses 2023 grid data and was published on 10 June 2025. The source is named in the report. The figure can be edited. Year 1 and the analysis period are shown in tonnes. No tree, car or home equivalent is shown.
 
 ## Confidence
 
