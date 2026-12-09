@@ -148,6 +148,7 @@ class Lynx_Pv_Tool_Settings {
         echo '<img src="' . esc_url($logos['onDark']) . '" alt="' . esc_attr($logos['alt']) . '" width="240" />';
         echo '<div>';
         echo '<h1>' . esc_html__('Lynx PV Tool', 'lynx-pv-tool') . '</h1>';
+        echo '<p class="lynx-pv-tool-version">' . esc_html(sprintf(__('Plugin version %s', 'lynx-pv-tool'), LYNX_PV_TOOL_VERSION)) . '</p>';
         echo '<p>' . esc_html__('Draft tool. Do not install it on the live site until Matt Shaw has approved the copy, the figures and the go-live.', 'lynx-pv-tool') . '</p>';
         echo '</div></header>';
         echo '<hr class="wp-header-end" />';

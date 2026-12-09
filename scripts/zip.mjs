@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const plugin = join(root, 'lynx-pv-tool');
-const zipName = 'lynx-pv-tool-0.6.0.zip';
+const zipName = 'lynx-pv-tool-0.6.1.zip';
 const outDir = join(root, 'dist');
 const zipPath = join(outDir, zipName);
 const required = [

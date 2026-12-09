@@ -21,8 +21,64 @@ export const CHART_COLOURS = {
 
 export const DONUT_EXPORT_OPACITY = 0.35;
 
+/** True only when the visitor has explicitly asked for reduced motion. */
 export function prefersReducedMotion(): boolean {
-  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (typeof matchMedia !== 'function') return false;
+  try {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches === true;
+  } catch {
+    return false;
+  }
+}
+
+export function elementInView(rect: { top: number; left: number; bottom: number; right: number; width: number; height: number }, viewport = { width: window.innerWidth, height: window.innerHeight }): boolean {
+  if (rect.width <= 0 || rect.height <= 0) return false;
+  return rect.bottom > 0 && rect.right > 0 && rect.top < viewport.height && rect.left < viewport.width;
+}
+
+const MOTION_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+/** Plays the entrance on elements that are already in the document, after the start state has painted. */
+export function playChartMotion(root: ParentNode): Animation[] {
+  const animations: Animation[] = [];
+  const run = (node: Element, keyframes: Keyframe[], options: KeyframeAnimationOptions) => {
+    const element = node as HTMLElement & { animate?: Element['animate'] };
+    if (typeof element.animate !== 'function') return;
+    animations.push(element.animate(keyframes, options));
+  };
+  root.querySelectorAll('.lss-pvf-bar-3d').forEach((node, index) => {
+    const scale = (node as HTMLElement).dataset.scale || '1';
+    run(node, [{ transform: 'scaleY(0)' }, { transform: `scaleY(${scale})` }], {
+      duration: 680,
+      delay: index * 40,
+      easing: MOTION_EASE,
+      fill: 'forwards',
+    });
+  });
+  root.querySelectorAll('.lss-pvf-draw').forEach((node) => {
+    run(node, [{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], { duration: 800, easing: MOTION_EASE, fill: 'forwards' });
+  });
+  root.querySelectorAll('.lss-pvf-ring').forEach((node) => {
+    const style = (node as HTMLElement).style;
+    const self = Number(style.getPropertyValue('--self-len')) || 0;
+    const rest = Number(style.getPropertyValue('--rest-len')) || 0;
+    run(node, [{ strokeDasharray: `0 ${self + rest}` }, { strokeDasharray: `${self} ${rest}` }], { duration: 800, easing: MOTION_EASE, fill: 'forwards' });
+  });
+  root.querySelectorAll('.lss-pvf-line').forEach((node) => {
+    run(node, [{ strokeDashoffset: '1' }, { strokeDashoffset: '0' }], { duration: 850, easing: MOTION_EASE, fill: 'forwards' });
+  });
+  root.querySelectorAll('.lss-pvf-area, .lss-pvf-fade').forEach((node) => {
+    run(node, [{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: 180, easing: MOTION_EASE, fill: 'forwards' });
+  });
+  root.querySelectorAll('.lss-pvf-mark').forEach((node) => {
+    run(node, [{ opacity: 0, transform: 'translateY(-12px)' }, { opacity: 1, transform: 'translateY(0px)' }], {
+      duration: 450,
+      delay: 700,
+      easing: MOTION_EASE,
+      fill: 'forwards',
+    });
+  });
+  return animations;
 }
 
 export function motionMs(): number {
@@ -46,32 +102,53 @@ function useReveal() {
       setSettled(true);
       return;
     }
-    const node = ref.current;
-    if (!node || typeof IntersectionObserver !== 'function') {
+    const node = ref.current as HTMLElement | null;
+    if (!node) {
       setShown(true);
       setSettled(true);
       return;
     }
     let revealed = false;
+    let observer: IntersectionObserver | undefined;
+    let settleTimer = 0;
+    const finish = () => {
+      const animations = typeof playChartMotion === 'function' ? playChartMotion(node) : [];
+      setShown(true);
+      settleTimer = window.setTimeout(() => {
+        animations.forEach((animation) => animation.cancel());
+        setSettled(true);
+      }, 1300);
+    };
     const reveal = () => {
       if (revealed) return;
       revealed = true;
-      setShown(true);
+      observer?.disconnect();
+      // Two frames so the hidden start state is painted before the motion begins.
+      // A same-frame class change is what skips the entrance on WebKit.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(finish);
+      });
     };
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        reveal();
-        observer.disconnect();
-      }
-    }, { threshold: 0.2 });
-    observer.observe(node);
-    return () => observer.disconnect();
+    const visible = () => elementInView(node.getBoundingClientRect());
+    if (typeof IntersectionObserver === 'function') {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting && entry.intersectionRect.height > 0)) reveal();
+      }, { threshold: [0, 0.01] });
+      observer.observe(node);
+    }
+    if (visible()) reveal();
+    const onScroll = () => {
+      if (visible()) reveal();
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      window.clearTimeout(settleTimer);
+    };
   }, [reduced]);
-  useEffect(() => {
-    if (!shown || reduced) return;
-    const settle = window.setTimeout(() => setSettled(true), 1000);
-    return () => window.clearTimeout(settle);
-  }, [shown, reduced]);
   const className = [reduced ? '' : 'lss-pvf-motion', shown ? 'is-in' : '', settled ? 'is-settled' : ''].filter(Boolean).join(' ');
   return { ref, reduced, shown, className };
 }

@@ -2,6 +2,11 @@
 
 Dates are UK time.
 
+## 0.6.1 — 9 December 2026
+
+* Chart entrance waits until the start state has been painted, then plays, including when the chart is already on screen. Only an explicit reduced-motion setting skips it.
+* The Playground blueprint loads `lynx-pv-tool-0.6.1.zip?v=0.6.1`. The page marks the plugin version in the HTML, and the settings screen shows it.
+
 ## 0.6.0 — 9 December 2026
 
 * On-screen charts grow into view once: monthly bars rise in turn, a typical day draws across, the ring sweeps to its split, and the saving line draws with the payback marker last. The summary numbers count up. Motion is skipped when the visitor asks for reduced motion, and the figures stay in the table.

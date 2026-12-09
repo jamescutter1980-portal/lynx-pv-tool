@@ -56,8 +56,10 @@ class Lynx_Pv_Tool_Shortcode {
         $title = trim(wp_strip_all_tags((string) $atts['title']));
         $title = str_replace(array('[', ']', '"'), '', $title);
         $config_url = rest_url('lynx-pv-tool/v1/config');
-        $html = '<div id="lss-pvf-root" class="lss-pvf-root" style="min-height:32rem"';
+        $html = '<!-- lynx-pv-tool ' . esc_html(LYNX_PV_TOOL_VERSION) . ' -->';
+        $html .= '<div id="lss-pvf-root" class="lss-pvf-root" style="min-height:32rem"';
         $html .= ' data-config-url="' . esc_url($config_url) . '"';
+        $html .= ' data-version="' . esc_attr(LYNX_PV_TOOL_VERSION) . '"';
         $html .= ' data-hero="' . esc_attr($hero) . '"';
         $html .= ' data-title="' . esc_attr($title) . '"';
         $html .= '>';
