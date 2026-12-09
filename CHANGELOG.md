@@ -2,6 +2,12 @@
 
 Dates are UK time.
 
+## 0.3.1 — 9 December 2026
+
+* Playground networking is switched on in the blueprint. Demo mode is off on a real install and on in that blueprint. When a postcode or solar lookup does not answer, demo mode uses a bundled Warrington (WA1) point and a bundled PVGIS 5.3 month for that point, scaled in the usual way. The page and the PDF say "Demo mode: sample location and solar data". A sample roof outline is shown so the roof step can be completed by typing the area.
+* Outside demo mode, a failed postcode lookup or a map that does not load shows the error, a retry, and a way to continue by typing the roof area. A failed solar request can be tried again, and the visitor can go on without a generation figure.
+* The Playground blueprint loads the example cost file, still labelled "Example values, not Lynx prices".
+
 ## 0.3.0 — 9 December 2026
 
 * Carbon is shown. The shipped factor is the DESNZ 2025 value, 0.177 kg CO2e per kWh for UK electricity generated (2023 grid data), with the source named in the assumptions and the report. It can be edited in the settings. Year 1 and the analysis period are shown in tonnes. No tree or car equivalent is shown.

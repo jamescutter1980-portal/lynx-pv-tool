@@ -1,0 +1,9 @@
+{
+  "lat": 53.379958,
+  "lon": -2.598249,
+  "country": "England",
+  "adminDistrict": "Warrington",
+  "samplePostcode": "WA1 1RW",
+  "note": "This is a fixed Warrington (WA1) sample point, not a lookup of the postcode you entered.",
+  "source": "postcodes.io lookup of WA1 1RW, retrieved 9 December 2026. Used only when demo mode is on and the live lookup does not answer."
+}

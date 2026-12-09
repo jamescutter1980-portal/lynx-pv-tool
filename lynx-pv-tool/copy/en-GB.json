@@ -1,10 +1,18 @@
 {
-  "version": "0.3.0",
+  "version": "0.3.1",
   "locale": "en-GB",
   "toolName": "Solar PV feasibility and design tool",
   "brandName": "Lynx Sustainable Solutions",
   "brand": {
     "logoAlt": "Lynx Sustainable Solutions"
+  },
+  "demo": {
+    "banner": "Demo mode: sample location and solar data",
+    "locationNote": "This is a fixed Warrington (WA1) sample point, not a lookup of the postcode you entered.",
+    "planTitle": "Sample roof outline",
+    "planNote": "This drawing is a sample plan so the roof step can be completed. It is not this building. Type the roof area.",
+    "mapFailed": "The map did not load. Type the roof area to continue.",
+    "continue": "Continue and type the roof area"
   },
   "metaTitle": "Solar PV feasibility and design tool | Lynx Sustainable Solutions",
   "disclaimer": {
@@ -71,7 +79,7 @@
   "errors": {
     "summary": "Check the following before you continue.",
     "postcode": "Enter a full UK postcode.",
-    "postcodeMissing": "We could not find that postcode. Check it and try again.",
+    "postcodeMissing": "We could not find that postcode. Try again, or continue and type the roof area.",
     "pin": "Confirm the pin position.",
     "siteType": "Choose a site type.",
     "plane": "Add one roof plane, either by area or by an outline.",
@@ -233,6 +241,7 @@
     "yieldUnit": "kWh per kWp per year",
     "yieldWhenSizeUnknown": "This is the PVGIS yield for one kilowatt-peak at this location. It is not this site's annual generation.",
     "generationUnknown": "Annual generation needs a system size. Lynx will confirm that at consultation.",
+    "yieldContinue": "You can continue. Try the solar data again, or go on without a generation figure.",
     "savingUnknown": "A year-1 saving needs this site's annual generation. It is not worked out from a one kilowatt-peak yield.",
     "split": "Self-consumed and exported",
     "saving": "Indicative year-1 saving",

@@ -6,7 +6,9 @@ import type { PublicConfig } from './api';
 import type { Economics } from './money';
 import type { CopyTree } from './i18n';
 
-const exampleOn = new URLSearchParams(window.location.search).has('example');
+const params = new URLSearchParams(window.location.search);
+const exampleOn = params.has('example');
+const demoOn = params.has('demo');
 const exampleEconomics: Economics | undefined = exampleOn
   ? {
       example: true,
@@ -29,7 +31,7 @@ const config: PublicConfig = {
   restUrl: '/wp-json/lynx-pv-tool/v1/',
   nonce: 'dev',
   nonceHeader: 'X-WP-Nonce',
-  pluginVersion: '0.3.0',
+  pluginVersion: '0.3.1',
   assumptionsVersion: assumptions.version,
   copyVersion: copy.version,
   privacyNoticeUrl: 'https://lynxsustainablesolutions.co.uk/privacy/',
@@ -62,6 +64,7 @@ const config: PublicConfig = {
   assumptions: assumptions as AssumptionsFile,
   copy: copy as CopyTree,
   economics: exampleEconomics,
+  demoMode: demoOn,
 };
 
 window.LynxPvTool = config;

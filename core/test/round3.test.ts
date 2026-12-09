@@ -3,7 +3,7 @@ import copyFile from '../../lynx-pv-tool/copy/en-GB.json';
 import { projectCosts, type CostBand } from '../src/finance';
 import { ukLongDate } from '../../app/src/format';
 import { costLines, type Economics } from '../../app/src/money';
-import { initialState } from '../../app/src/state';
+import { initialState, siteCanContinue } from '../../app/src/state';
 import type { CopyTree } from '../../app/src/i18n';
 import { readFileSync } from 'node:fs';
 
@@ -86,5 +86,13 @@ describe('round 3', () => {
     }, result, { ...initialState(), importRate: '25', usePence: true });
     expect(lines.tariff.join(' ')).toContain('25 pence per kWh');
     expect(lines.tariff.join(' ')).not.toContain('the unit rate you entered');
+  });
+
+  it('lets a visitor continue after a failed lookup by typing the roof area', () => {
+    const base = { ...initialState(), postcode: 'WA1 1RW', siteType: 'warehouse' };
+    expect(siteCanContinue(base)).toBe(false);
+    expect(siteCanContinue({ ...base, locationSkipped: true })).toBe(true);
+    expect(siteCanContinue({ ...base, lat: 53.38, pinConfirmed: true })).toBe(true);
+    expect(siteCanContinue({ ...base, locationSkipped: true, siteType: '' })).toBe(false);
   });
 });

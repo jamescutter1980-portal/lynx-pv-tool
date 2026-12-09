@@ -19,6 +19,8 @@ export interface ToolState {
   adminDistrict: string;
   siteType: string;
   pinConfirmed: boolean;
+  locationSkipped: boolean;
+  sampleNote: string;
   planes: PlaneDraft[];
   annualKwh: string;
   annualSpend: string;
@@ -78,6 +80,8 @@ export function initialState(): ToolState {
     adminDistrict: '',
     siteType: '',
     pinConfirmed: false,
+    locationSkipped: false,
+    sampleNote: '',
     planes: [emptyPlane('plane-1')],
     annualKwh: '',
     annualSpend: '',
@@ -115,6 +119,16 @@ export function initialState(): ToolState {
 }
 
 const STORAGE_KEY = 'lss-pvf-draft-v1';
+
+export function siteCanContinue(state: Pick<ToolState, 'postcode' | 'lat' | 'pinConfirmed' | 'locationSkipped' | 'siteType'>): boolean {
+  if (!state.siteType) {
+    return false;
+  }
+  if (state.locationSkipped) {
+    return state.postcode.trim() !== '';
+  }
+  return state.postcode.trim() !== '' && state.lat !== null && state.pinConfirmed;
+}
 
 export function persistable(state: ToolState): ToolState {
   return {

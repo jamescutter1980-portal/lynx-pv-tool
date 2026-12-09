@@ -189,18 +189,19 @@ class Lynx_Pv_Tool_Economics {
         return $clean;
     }
 
-    public static function load_example() {
-        if (!current_user_can('lynx_pv_tool_manage')) {
-            wp_die(esc_html__('You do not have permission to manage this tool.', 'lynx-pv-tool'));
-        }
-        check_admin_referer('lynx_pv_tool_load_example_costs');
+    /**
+     * Copy the example cost file into settings. The file is labelled as not a Lynx price.
+     * The modelled operating-hours share still wins over the example percentage when the visitor has entered hours.
+     *
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    public static function apply_example($settings) {
         $path = LYNX_PV_TOOL_DIR . 'config/example-costs.json';
         $example = json_decode((string) file_get_contents($path), true);
         if (!is_array($example)) {
-            wp_safe_redirect(admin_url('admin.php?page=lynx-pv-tool&tab=costs'));
-            exit;
+            return $settings;
         }
-        $settings = Lynx_Pv_Tool_Options::get();
         $settings['costs_example'] = '1';
         $settings['kwp_per_m2'] = (string) $example['kwpPerM2'];
         $settings['import_pence'] = (string) $example['importPence'];
@@ -219,6 +220,15 @@ class Lynx_Pv_Tool_Economics {
             $settings['capex_' . $band['id'] . '_low'] = isset($pair['low']) ? (string) $pair['low'] : '';
             $settings['capex_' . $band['id'] . '_high'] = isset($pair['high']) ? (string) $pair['high'] : '';
         }
+        return $settings;
+    }
+
+    public static function load_example() {
+        if (!current_user_can('lynx_pv_tool_manage')) {
+            wp_die(esc_html__('You do not have permission to manage this tool.', 'lynx-pv-tool'));
+        }
+        check_admin_referer('lynx_pv_tool_load_example_costs');
+        $settings = self::apply_example(Lynx_Pv_Tool_Options::get());
         update_option('lynx_pv_tool_settings', Lynx_Pv_Tool_Options::sanitize($settings));
         wp_safe_redirect(admin_url('admin.php?page=lynx-pv-tool&tab=costs&lynx_costs=example'));
         exit;

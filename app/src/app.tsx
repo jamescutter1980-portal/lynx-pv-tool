@@ -8,9 +8,26 @@ import { costLines, economicsFrom } from './money';
 import { list, text, type CopyTree } from './i18n';
 import type { MapHandle } from './map/createMap';
 import { annualLoad, buildAssessment, panelDensity, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
-import { emptyPlane, initialState, loadDraft, saveDraft, type PlaneDraft, type ToolState } from './state';
+import { emptyPlane, initialState, loadDraft, saveDraft, siteCanContinue, type PlaneDraft, type ToolState } from './state';
 
 const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+
+function SamplePlan({ title, note }: { title: string; note: string }) {
+  return (
+    <figure className="lss-pvf-plan">
+      <svg viewBox="0 0 320 180" role="img" aria-label={title}>
+        <rect x="36" y="28" width="248" height="124" fill="#F2F2F2" stroke="#3C3C3B" stroke-width="3" />
+        <rect x="64" y="52" width="72" height="76" fill="#52D11E" />
+        <rect x="148" y="52" width="72" height="76" fill="#52D11E" />
+        <rect x="232" y="52" width="28" height="76" fill="#8D8D8E" />
+      </svg>
+      <figcaption>
+        <strong>{title}</strong>
+        <p>{note}</p>
+      </figcaption>
+    </figure>
+  );
+}
 
 function BrandLogo({ config, tone }: { config: PublicConfig; tone: 'on-light' | 'on-dark' }) {
   const src = tone === 'on-dark' ? config.logos?.onDark : config.logos?.onLight;
@@ -71,6 +88,8 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   const [retry, setRetry] = useState(0);
   const [live, setLive] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [lookupFailed, setLookupFailed] = useState(false);
+  const [mapFailed, setMapFailed] = useState(false);
   const mapRef = useRef<MapHandle | null>(null);
   const mapNode = useRef<HTMLDivElement>(null);
   const heading = title || config.toolTitle || text(copy, 'toolName');
@@ -189,11 +208,18 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
           });
         },
       }).then((handle) => {
+        if (!handle) {
+          setMapFailed(true);
+          return;
+        }
         if (gone) {
           handle.remove();
           return;
         }
+        setMapFailed(false);
         mapRef.current = handle;
+      }).catch(() => {
+        if (!gone) setMapFailed(true);
       });
     });
     return () => {
@@ -277,9 +303,9 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
 
   function validate(step: number): Record<string, string> {
     const next: Record<string, string> = {};
-    if (step === 1) {
-      if (!state.postcode.trim() || state.lat === null) next.postcode = text(copy, 'errors.postcode');
-      if (!state.pinConfirmed) next.pin = text(copy, 'errors.pin');
+    if (step === 1 && !siteCanContinue(state)) {
+      if (!state.postcode.trim() || (!state.locationSkipped && state.lat === null)) next.postcode = lookupFailed ? text(copy, 'errors.postcodeMissing') : text(copy, 'errors.postcode');
+      if (!state.locationSkipped && state.lat !== null && !state.pinConfirmed) next.pin = text(copy, 'errors.pin');
       if (!state.siteType) next.siteType = text(copy, 'errors.siteType');
     }
     if (step === 2) {
@@ -325,12 +351,14 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
 
   async function findPostcode() {
     setNotice('');
+    setLookupFailed(false);
     const response = await apiFetch(config, 'geocode', {}, true, { postcode: state.postcode.trim() });
     if (!response.ok) {
+      setLookupFailed(true);
       setErrors({ postcode: await readError(response, text(copy, 'errors.postcodeMissing')) });
       return;
     }
-    const body = (await response.json()) as { lat: number; lon: number; country: string; adminDistrict: string; postcode: string };
+    const body = (await response.json()) as { lat: number; lon: number; country: string; adminDistrict: string; postcode: string; sample?: boolean; note?: string };
     patch({
       lat: body.lat,
       lon: body.lon,
@@ -338,7 +366,15 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       adminDistrict: body.adminDistrict,
       postcode: body.postcode || state.postcode,
       pinConfirmed: false,
+      locationSkipped: false,
+      sampleNote: body.sample ? (body.note || text(copy, 'demo.locationNote')) : '',
     });
+    setErrors({});
+  }
+
+  function continueWithoutMap() {
+    patch({ locationSkipped: true, pinConfirmed: true });
+    setLookupFailed(false);
     setErrors({});
   }
 
@@ -424,6 +460,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       indicative: text(copy, 'costs.indicative'),
       example: economics.example,
       exampleBadge: text(copy, 'costs.exampleBadge'),
+      demoBanner: config.demoMode ? text(copy, 'demo.banner') : '',
       glanceTitle: text(copy, 'costs.glance'),
       glance: [
         { label: text(copy, 'site.postcode'), value: state.postcode || text(copy, 'tbc.consultation') },
@@ -503,6 +540,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   return (
     <div lang="en-GB">
       <p className="lss-pvf-live" aria-live="polite">{live}</p>
+      {config.demoMode ? <p className="lss-pvf-demo" role="status">{text(copy, 'demo.banner')}</p> : null}
       <header className="lss-pvf-hero">
         <BrandLogo config={config} tone="on-dark" />
         <h1>{heading}</h1>
@@ -545,10 +583,17 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               <Field id="building" label={text(copy, 'site.building')} help={text(copy, 'site.buildingHelp')}>
                 <input id="building" maxLength={100} value={state.siteName} onInput={(event) => patch({ siteName: event.currentTarget.value })} />
               </Field>
-              <button className="lss-pvf-btn lss-pvf-btn-secondary" type="button" onClick={findPostcode}>{text(copy, 'site.find')}</button>
+              <button className="lss-pvf-btn lss-pvf-btn-secondary" type="button" onClick={findPostcode}>{lookupFailed ? text(copy, 'actions.retry') : text(copy, 'site.find')}</button>
+              {lookupFailed ? (
+                <p>
+                  <button className="lss-pvf-btn lss-pvf-btn-secondary" type="button" onClick={continueWithoutMap}>{text(copy, 'demo.continue')}</button>
+                </p>
+              ) : null}
+              {state.sampleNote ? <p>{state.sampleNote}</p> : null}
               {state.country ? (
                 <p>{text(copy, 'site.country')}: {state.country}. {text(copy, 'site.district')}: {state.adminDistrict}.</p>
               ) : null}
+              {mapFailed ? <p>{text(copy, 'demo.mapFailed')}</p> : null}
               {state.lat !== null ? (
                 <>
                   <p>{text(copy, 'site.mapNote')}</p>
@@ -584,6 +629,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
           ) : null}
           {state.step === 2 ? (
             <section>
+              {config.demoMode || mapFailed || state.locationSkipped ? <SamplePlan title={text(copy, 'demo.planTitle')} note={mapFailed || state.locationSkipped ? text(copy, 'demo.mapFailed') : text(copy, 'demo.planNote')} /> : null}
               {state.planes.map((plane, index) => (
                 <fieldset key={plane.id}>
                   <legend>{text(copy, 'plane.title', { index: index + 1 })}</legend>
@@ -717,7 +763,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               <h2>{text(copy, 'results.title')}</h2>
               {yieldStatus === 'error' ? (
                 <p>
-                  {yieldError || text(copy, 'errors.pvgis')}
+                  {yieldError || text(copy, 'errors.pvgis')} {text(copy, 'results.yieldContinue')}
                   <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => setRetry((value) => value + 1)}>{text(copy, 'actions.retry')}</button>
                 </p>
               ) : null}

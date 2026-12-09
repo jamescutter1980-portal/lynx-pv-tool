@@ -1,7 +1,7 @@
 <?php
 
 define('ABSPATH', __DIR__ . '/');
-define('LYNX_PV_TOOL_VERSION', '0.3.0');
+define('LYNX_PV_TOOL_VERSION', '0.3.1');
 
 if (!function_exists('rest_url')) {
     function rest_url($path = '') {
@@ -20,6 +20,7 @@ $files = array(
     'includes/class-options.php',
     'includes/class-economics.php',
     'includes/class-turnstile.php',
+    'includes/class-demo.php',
     'includes/class-quote.php',
     'includes/class-schema.php',
     'includes/class-rate-limiter.php',

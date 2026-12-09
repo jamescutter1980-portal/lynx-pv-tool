@@ -64,6 +64,9 @@ class Lynx_Pv_Tool_Settings {
             return;
         }
         $settings = Lynx_Pv_Tool_Options::get();
+        if (Lynx_Pv_Tool_Demo::enabled($settings)) {
+            echo '<div class="notice notice-warning"><p>' . esc_html__('Lynx PV Tool demo mode is on. A failed postcode or solar lookup uses the bundled Warrington sample, and the page says so. Turn demo mode off on a live site.', 'lynx-pv-tool') . '</p></div>';
+        }
         if (!Lynx_Pv_Tool_Economics::costs_filled($settings)) {
             echo '<div class="notice notice-warning"><p>' . esc_html__('Lynx PV Tool cost settings are empty, so visitors do not see indicative costs. Fill in the cost settings when the figures are confirmed.', 'lynx-pv-tool') . '</p></div>';
         }
@@ -170,6 +173,7 @@ class Lynx_Pv_Tool_Settings {
         settings_fields('lynx_pv_tool_settings_group');
         echo '<table class="form-table" role="presentation">';
         if ($tab === 'general') {
+            self::checkbox_row('demo_mode', __('Demo mode', 'lynx-pv-tool'), $settings, __('Off on a real site. When it is on, a failed postcode lookup or solar request uses a bundled Warrington sample, and visitors see "Demo mode: sample location and solar data". The Playground blueprint turns this on. It does not invent a Lynx price.', 'lynx-pv-tool'));
             self::text_row('tool_title', __('Public tool title', 'lynx-pv-tool'), $settings, __('Leave blank to use the working name from the copy file.', 'lynx-pv-tool'));
             self::text_row('consultation_url', __('Consultation page URL', 'lynx-pv-tool'), $settings, __('Optional. If empty, the tool confirms the request on the page and does not promise a response time.', 'lynx-pv-tool'));
             self::text_row('privacy_notice_url', __('Privacy notice URL', 'lynx-pv-tool'), $settings, '');

@@ -24,6 +24,7 @@ export interface PdfReport {
   indicative: string;
   example: boolean;
   exampleBadge: string;
+  demoBanner: string;
   glanceTitle: string;
   glance: Array<{ label: string; value: string }>;
   kpis: Array<{ label: string; value: string | null; hint: string; icon: IconName }>;
@@ -99,7 +100,10 @@ function drawCover(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
   if (input.followUp) {
     page.drawText(input.followUp, { x: MARGIN, y: 648, size: 12, font: fonts.semibold, color: WHITE });
   }
-  if (input.example) badge(page, MARGIN, 624, input.exampleBadge, fonts.semibold);
+  if (input.demoBanner) {
+    page.drawText(input.demoBanner, { x: MARGIN, y: 630, size: 11, font: fonts.semibold, color: WHITE });
+  }
+  if (input.example) badge(page, MARGIN, input.demoBanner ? 604 : 624, input.exampleBadge, fonts.semibold);
 
   const gap = 10;
   const cardW = (PAGE_WIDTH - MARGIN * 2 - gap * 3) / 4;
@@ -131,7 +135,7 @@ function drawCover(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
 }
 
 function drawEnergy(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImage) {
-  let top = pageHeading(page, input.energyTitle, fonts, logo, false, '');
+  let top = pageHeading(page, input.energyTitle, fonts, logo, false, '', input.demoBanner);
   if (input.monthly && input.monthly.length === 12) {
     page.drawText(input.monthlyTitle, { x: MARGIN, y: top, size: 12, font: fonts.semibold, color: DARK });
     const base = top - 186;
@@ -151,7 +155,7 @@ function drawEnergy(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFIma
 }
 
 function drawCosts(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImage) {
-  let top = pageHeading(page, input.costsTitle, fonts, logo, input.example, input.exampleBadge);
+  let top = pageHeading(page, input.costsTitle, fonts, logo, input.example, input.exampleBadge, input.demoBanner);
   page.drawText(input.indicative, { x: MARGIN, y: top, size: 10, font: fonts.semibold, color: DARK });
   top -= 18;
   if (input.costs.length === 0) {
@@ -189,7 +193,7 @@ function drawCosts(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
 }
 
 function drawClose(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImage) {
-  let top = pageHeading(page, input.environmentTitle, fonts, logo, false, '');
+  let top = pageHeading(page, input.environmentTitle, fonts, logo, false, '', input.demoBanner);
   if (input.carbonLines.length === 0) {
     roundRect(page, MARGIN, top, PAGE_WIDTH - MARGIN * 2, 64, 16, PALE);
     page.drawText(input.carbonHidden, { x: MARGIN + 16, y: top - 36, size: 12, font: fonts.regular, color: DARK });
@@ -243,7 +247,7 @@ function drawClose(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
   });
 }
 
-function pageHeading(page: PDFPage, title: string, fonts: Fonts, logo: PDFImage | undefined, showBadge: boolean, badgeText: string): number {
+function pageHeading(page: PDFPage, title: string, fonts: Fonts, logo: PDFImage | undefined, showBadge: boolean, badgeText: string, demoBanner: string): number {
   if (logo) {
     const width = 108;
     const height = (logo.height / logo.width) * width;
@@ -253,7 +257,12 @@ function pageHeading(page: PDFPage, title: string, fonts: Fonts, logo: PDFImage 
   page.drawText(title, { x: MARGIN, y: titleY, size: 20, font: fonts.bold, color: DARK });
   page.drawRectangle({ x: MARGIN, y: titleY - 8, width: 64, height: 3, color: GREEN });
   if (showBadge) badge(page, 300, titleY + 16, badgeText, fonts.semibold);
-  return titleY - 28;
+  let next = titleY - 28;
+  if (demoBanner) {
+    page.drawText(demoBanner, { x: MARGIN, y: next, size: 10, font: fonts.semibold, color: DARK });
+    next -= 16;
+  }
+  return next;
 }
 
 function kpiCard(page: PDFPage, x: number, top: number, width: number, height: number, kpi: { label: string; value: string | null; hint: string; icon: IconName }, fonts: Fonts, valueSize?: number) {

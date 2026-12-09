@@ -21,6 +21,7 @@ class Lynx_Pv_Tool_Options {
         'pdf_requires_lead',
         'output_jsonld',
         'include_agricultural',
+        'demo_mode',
     );
 
     /**
@@ -45,6 +46,7 @@ class Lynx_Pv_Tool_Options {
             'pdf_requires_lead' => 1,
             'output_jsonld' => 0,
             'include_agricultural' => 1,
+            'demo_mode' => 0,
             'crm_mode' => 'email',
             'webhook_url' => '',
             'map_style_url' => '',

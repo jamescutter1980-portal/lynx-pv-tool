@@ -181,6 +181,7 @@ class PluginTest extends TestCase {
         $this->assertSame(0.177, $config['economics']['carbonKgPerKwh']);
         $this->assertStringContainsString('DESNZ', $config['economics']['carbonSource']);
         $this->assertSame('', $config['turnstileSiteKey']);
+        $this->assertFalse($config['demoMode']);
         $this->assertStringNotContainsString('turnstile-secret', $encoded);
         $this->assertTrue($config['flags']['pdfRequiresLead']);
         $this->assertArrayNotHasKey('residentialMode', $config['flags']);
@@ -362,6 +363,29 @@ class PluginTest extends TestCase {
         $this->assertSame(0, $kept['show_carbon']);
         $this->assertSame('30', $kept['retention_days']);
         $this->assertFalse(Lynx_Pv_Tool_Economics::costs_filled(Lynx_Pv_Tool_Options::defaults()));
+        $this->assertSame(0, Lynx_Pv_Tool_Options::defaults()['demo_mode']);
+        $live = array('lat' => 51.5, 'lon' => -0.1, 'postcode' => 'SW1A 1AA');
+        $kept = Lynx_Pv_Tool_Demo::after_lookup(true, $live, 'SW1A 1AA');
+        $this->assertFalse($kept['sample']);
+        $this->assertNull(Lynx_Pv_Tool_Demo::after_lookup(false, null, 'WA1 1RW'));
+        $sample = Lynx_Pv_Tool_Demo::after_lookup(true, null, 'M1 1AE');
+        $this->assertTrue($sample['sample']);
+        $this->assertSame('M1 1AE', $sample['postcode']);
+        $this->assertEqualsWithDelta(53.38, $sample['lat'], 0.05);
+        $this->assertStringContainsString('Warrington', $sample['note']);
+        $yield = Lynx_Pv_Tool_Demo::sample_yield();
+        $this->assertIsArray($yield);
+        $this->assertTrue($yield['sample']);
+        $this->assertCount(12, $yield['monthly']);
+        $this->assertStringContainsString('PVGIS', (string) $yield['radiationDb']);
+        $this->assertGreaterThan(700, $yield['eY']);
+        $this->assertNull(Lynx_Pv_Tool_Demo::after_fetch(false, null));
+        $real = Lynx_Pv_Tool_Demo::after_fetch(true, array('eY' => 10));
+        $this->assertFalse($real['sample']);
+        $filled = Lynx_Pv_Tool_Economics::apply_example(Lynx_Pv_Tool_Options::defaults());
+        $this->assertSame('1', $filled['costs_example']);
+        $this->assertNotSame('', $filled['capex_to250_low']);
+        $this->assertTrue(Lynx_Pv_Tool_Economics::costs_filled($filled));
     }
 
     /**
