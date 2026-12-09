@@ -117,14 +117,25 @@ export function preparePlanes(state: ToolState, assumptions: AssumptionsFile, de
   });
 }
 
-export function shadeBlocks(state: ToolState, assumptions: AssumptionsFile): boolean {
-  return state.planes.some((plane) => {
-    if (plane.shading === 'not_assessed') {
-      return false;
-    }
-    const key = plane.shading === 'little' ? 'shading.little' : plane.shading === 'some' ? 'shading.some' : 'shading.significant';
-    return numberFrom(assumptions, key) === null;
-  });
+/** Unknown near shading does not stop the estimate. No adjustment is applied instead. */
+export function shadeBlocks(_state: ToolState, _assumptions: AssumptionsFile): boolean {
+  return false;
+}
+
+export interface UsageDefaults {
+  daysPerWeek: number;
+  hourStart: number;
+  hourEnd: number;
+  weekendPercent: number;
+}
+
+export function usageDefaultsFrom(assumptions: AssumptionsFile, overrides?: Partial<UsageDefaults> | null): UsageDefaults {
+  return {
+    daysPerWeek: overrides?.daysPerWeek ?? numberFrom(assumptions, 'profile.defaultDaysPerWeek') ?? 5,
+    hourStart: overrides?.hourStart ?? numberFrom(assumptions, 'profile.defaultHourStart') ?? 8,
+    hourEnd: overrides?.hourEnd ?? numberFrom(assumptions, 'profile.defaultHourEnd') ?? 18,
+    weekendPercent: overrides?.weekendPercent ?? numberFrom(assumptions, 'profile.defaultWeekendPercent') ?? 0,
+  };
 }
 
 export function annualLoad(state: ToolState): { kwh: number | null; source: 'entered' | 'derived' | null } {
@@ -146,11 +157,34 @@ export function buildAssessment(
   yields: Array<Record<string, unknown> | null>,
   flags: { showPayback: boolean; showCarbon: boolean },
   densityKwpPerM2: number | null = null,
+  usageOverride?: Partial<UsageDefaults> & { nearShadeNone?: number | null },
 ): Assessment {
-  const prepared = preparePlanes(state, assumptions, densityKwpPerM2);
+  const usage = usageDefaultsFrom(assumptions, usageOverride);
+  const shade = usageOverride?.nearShadeNone;
+  const file = shade === null || shade === undefined || !Number.isFinite(shade)
+    ? assumptions
+    : {
+        ...assumptions,
+        assumptions: {
+          ...assumptions.assumptions,
+          'shading.notAssessed': {
+            ...(assumptions.assumptions['shading.notAssessed'] ?? {
+              value: shade,
+              unit: 'factor',
+              source: '',
+              sourceUrl: null,
+              retrieved: null,
+              status: 'tbc' as const,
+              approvedBy: null,
+            }),
+            value: shade,
+          },
+        },
+      };
+  const prepared = preparePlanes(state, file, densityKwpPerM2);
   const load = annualLoad(state);
   return assess({
-    assumptions,
+    assumptions: file,
     planes: prepared.map((plane, index) => ({
       mount: pitched(plane.draft.mount) ? 'pitched' : 'flat',
       pitchDeg: numberOrNull(plane.draft.pitch),
@@ -168,10 +202,10 @@ export function buildAssessment(
     annualLoadKwh: load.kwh,
     importRate: rateInPounds(state.importRate, state.usePence),
     exportRate: state.exportRate.trim() === '' ? 0 : rateInPounds(state.exportRate, state.usePence),
-    daysPerWeek: numberOrNull(state.daysPerWeek),
-    hourStart: numberOrNull(state.hourStart),
-    hourEnd: numberOrNull(state.hourEnd),
-    weekendUsePercent: numberOrNull(state.weekendUsePercent),
+    daysPerWeek: numberOrNull(state.daysPerWeek) ?? usage.daysPerWeek,
+    hourStart: numberOrNull(state.hourStart) ?? usage.hourStart,
+    hourEnd: numberOrNull(state.hourEnd) ?? usage.hourEnd,
+    weekendUsePercent: numberOrNull(state.weekendUsePercent) ?? usage.weekendPercent,
     userCapex: numberOrNull(state.userCapex),
     showPayback: flags.showPayback,
     showCarbon: flags.showCarbon,

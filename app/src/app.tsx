@@ -3,14 +3,109 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { assumptionLines, blankProject, numberFrom, kwpForDemand, type AssumptionsFile, type AssumptionLine, type ProjectResult } from '../../core/src/index';
 import { ApiError, apiFetch, readError, type PublicConfig } from './api';
 import { CashflowChart, ChartBlock, MonthlyChart, type ChartRow } from './charts';
-import { formatNumber, reportFileName, ukLongDate } from './format';
+import { formatGbp, formatNumber, reportFileName, ukLongDate } from './format';
 import { costLines, economicsFrom } from './money';
 import { list, text, type CopyTree } from './i18n';
 import type { MapHandle } from './map/createMap';
 import { annualLoad, buildAssessment, panelDensity, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
-import { emptyPlane, focusTargetForError, initialState, loadDraft, planePitchDefault, saveDraft, siteCanContinue, withRateDefaults, type PlaneDraft, type ToolState } from './state';
+import { emptyPlane, defaultedFields, focusTargetForError, initialState, loadDraft, planePitchDefault, saveDraft, siteCanContinue, withRateDefaults, withUsageDefaults, type PlaneDraft, type ToolState } from './state';
 
 const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+
+function defaultSentences(copy: CopyTree, state: ToolState, loadAssumed: boolean, economics: ReturnType<typeof economicsFrom>): string[] {
+  const plane = state.planes[0];
+  return defaultedFields(state, loadAssumed, {
+    importRate: economics.importPence !== null ? String(economics.importPence) : '28',
+    exportRate: economics.exportPence !== null ? String(economics.exportPence) : '9',
+    pitch: '35',
+    orientation: '180',
+    days: String(economics.profileDays ?? 5),
+    start: String(economics.profileStart ?? 8),
+    end: String(economics.profileEnd ?? 18),
+    weekend: String(economics.profileWeekend ?? 0),
+  }).map((item) => {
+    if (item.id === 'shade') return text(copy, 'results.defaultShade');
+    if (item.id === 'tilt') return text(copy, 'results.defaultTilt', { value: plane?.pitch || '35' });
+    if (item.id === 'direction') return text(copy, 'results.defaultDirection', { value: plane?.orientation || '180' });
+    if (item.id === 'import') return text(copy, 'results.defaultImport', { value: state.importRate || String(economics.importPence ?? 28) });
+    if (item.id === 'export') return text(copy, 'results.defaultExport', { value: state.exportRate || String(economics.exportPence ?? 9) });
+    if (item.id === 'use') return text(copy, 'results.defaultUse');
+    return text(copy, 'results.defaultDays', {
+      days: state.daysPerWeek || String(economics.profileDays ?? 5),
+      start: state.hourStart || String(economics.profileStart ?? 8),
+      end: state.hourEnd || String(economics.profileEnd ?? 18),
+      weekend: state.weekendUsePercent || String(economics.profileWeekend ?? 0),
+    });
+  });
+}
+
+function DefaultsUsed({
+  copy,
+  state,
+  loadAssumed,
+  importRate,
+  exportRate,
+  days,
+  start,
+  end,
+  weekend,
+  onEdit,
+}: {
+  copy: CopyTree;
+  state: ToolState;
+  loadAssumed: boolean;
+  importRate: string;
+  exportRate: string;
+  days: string;
+  start: string;
+  end: string;
+  weekend: string;
+  onEdit: (step: number, field: string) => void;
+}) {
+  const items = defaultedFields(state, loadAssumed, {
+    importRate,
+    exportRate,
+    pitch: '35',
+    orientation: '180',
+    days,
+    start,
+    end,
+    weekend,
+  });
+  if (!items.length) return null;
+  const sentences = defaultSentences(copy, state, loadAssumed, {
+    example: false,
+    kwpPerM2: null,
+    importPence: Number(importRate),
+    exportPence: Number(exportRate),
+    selfPercent: null,
+    inflationPercent: null,
+    omPerKwp: null,
+    degradationPercent: null,
+    years: null,
+    carbonKgPerKwh: null,
+    carbonSource: '',
+    carbonYear: '',
+    bands: [],
+    profileDays: Number(days),
+    profileStart: Number(start),
+    profileEnd: Number(end),
+    profileWeekend: Number(weekend),
+  });
+  return (
+    <section className="lss-pvf-defaults">
+      <h3>{text(copy, 'results.defaultsTitle')}</h3>
+      <ul>
+        {items.map((item, index) => (
+          <li key={item.id}>
+            <span>{sentences[index]}</span>
+            <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => onEdit(item.step, item.field)}>{text(copy, 'results.edit')}</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function SamplePlan({ title, note }: { title: string; note: string }) {
   return (
@@ -126,12 +221,17 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
 
   const economics = economicsFrom(config);
   useEffect(() => {
-    setState((current) => withRateDefaults({
+    setState((current) => withUsageDefaults(withRateDefaults({
       ...current,
       lossPercent: current.lossPercent || String(numberFrom(assumptions, 'pvgis.lossPercent') ?? ''),
       kMatch: current.kMatch || String(numberFrom(assumptions, 'match.kDefault') ?? ''),
-    }, economics.importPence, economics.exportPence));
-  }, [assumptions, economics.importPence, economics.exportPence]);
+    }, economics.importPence, economics.exportPence), {
+      daysPerWeek: economics.profileDays ?? 5,
+      hourStart: economics.profileStart ?? 8,
+      hourEnd: economics.profileEnd ?? 18,
+      weekendPercent: economics.profileWeekend ?? 0,
+    }));
+  }, [assumptions, economics.importPence, economics.exportPence, economics.profileDays, economics.profileStart, economics.profileEnd, economics.profileWeekend]);
   const density = useMemo(() => panelDensity(economics.kwpPerM2, assumptions), [economics.kwpPerM2, assumptions]);
   const prepared = useMemo(() => preparePlanes(state, assumptions, density.kwpPerM2), [state, assumptions, density.kwpPerM2]);
   const blocked = shadeBlocks(state, assumptions);
@@ -240,8 +340,14 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   }, [state.planes, state.lat, state.lon]);
 
   const view = useMemo(
-    () => buildAssessment(state, assumptions, yieldRows, config.flags, density.kwpPerM2),
-    [state, assumptions, yieldRows, config.flags, density.kwpPerM2],
+    () => buildAssessment(state, assumptions, yieldRows, config.flags, density.kwpPerM2, {
+      daysPerWeek: economics.profileDays ?? undefined,
+      hourStart: economics.profileStart ?? undefined,
+      hourEnd: economics.profileEnd ?? undefined,
+      weekendPercent: economics.profileWeekend ?? undefined,
+      nearShadeNone: economics.nearShadeNoneFactor ?? undefined,
+    }),
+    [state, assumptions, yieldRows, config.flags, density.kwpPerM2, economics.profileDays, economics.profileStart, economics.profileEnd, economics.profileWeekend, economics.nearShadeNoneFactor],
   );
   const [money, setMoney] = useState<ProjectResult>(() => blankProject());
   const quoteKey = JSON.stringify({
@@ -520,7 +626,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
         ...(lines.payback ? [{ label: text(copy, 'costs.payback'), value: lines.payback, icon: 'sun' as const }] : []),
         ...(lines.cumulative && lines.cumulativeBasis === 'net' ? [{ label: lines.cumulativeLabel, value: lines.cumulative, icon: 'leaf' as const }] : []),
       ],
-      costNotes: [lines.gridLine, lines.exclusions].filter((line): line is string => Boolean(line)),
+      costNotes: [lines.gridLine, lines.exclusions, ...defaultSentences(copy, state, view.loadAssumed, economics)].filter((line): line is string => Boolean(line)),
       cashflow: lines.capex || lines.cumulative ? money.cashflow : null,
       breakevenYear: money.breakevenYear,
       breakevenMark: money.breakevenYear === null ? '' : text(copy, 'costs.breakevenMark', { year: money.breakevenYear }),
@@ -826,6 +932,29 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               ) : null}
               {blocked ? <p>{text(copy, 'results.shade')}</p> : null}
               {economics.example ? <p className="lss-pvf-badge">{text(copy, 'costs.exampleBadge')}</p> : null}
+              <DefaultsUsed
+                copy={copy}
+                state={state}
+                loadAssumed={view.loadAssumed}
+                importRate={economics.importPence !== null ? String(economics.importPence) : '28'}
+                exportRate={economics.exportPence !== null ? String(economics.exportPence) : '9'}
+                days={String(economics.profileDays ?? 5)}
+                start={String(economics.profileStart ?? 8)}
+                end={String(economics.profileEnd ?? 18)}
+                weekend={String(economics.profileWeekend ?? 0)}
+                onEdit={(step, field) => {
+                  setErrors({});
+                  patch({ step });
+                  window.setTimeout(() => {
+                    const node = document.getElementById(field);
+                    node?.scrollIntoView({ block: 'center' });
+                    if (node instanceof HTMLElement) node.focus();
+                  }, 0);
+                }}
+              />
+              <Field id="results-kwh" label={text(copy, 'energy.kwh')} help={view.loadAssumed ? text(copy, 'results.assumedUse') : text(copy, 'energy.kwhHelp')}>
+                <input id="results-kwh" inputMode="decimal" value={state.annualKwh || (view.annualKwh === null ? '' : String(Math.round(view.annualKwh)))} onInput={(event) => patch({ annualKwh: event.currentTarget.value })} />
+              </Field>
               <div className="lss-pvf-kpis">
                 <Kpi icon="sun" label={text(copy, 'results.size')} value={view.kwp === null ? null : `${formatNumber(view.kwp, 1)} kWp`} hint={text(copy, 'tbc.consultation')} />
                 <Kpi icon="bolt" label={text(copy, 'results.generation')} value={view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} kWh`} hint={text(copy, 'results.generationUnknown')} />
@@ -961,8 +1090,9 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
         <Results copy={copy} view={view} lines={lines} yieldStatus={yieldStatus} yieldError={yieldError} blocked={blocked} onRetry={() => setRetry((value) => value + 1)} />
       </div>
       <div className="lss-pvf-summary" aria-hidden="false">
-        <p>{view.annualKwh !== null ? text(copy, 'results.generation') : view.specificYield !== null ? `${text(copy, 'results.yield')}, ${text(copy, 'results.yieldUnit')}` : text(copy, 'results.yield')}</p>
-        {view.annualKwh !== null ? <strong>{formatNumber(view.annualKwh)}</strong> : view.specificYield !== null ? <strong>{formatNumber(view.specificYield)}</strong> : <p className="lss-pvf-placeholder">{text(copy, 'results.waiting')}</p>}
+        <p>{view.annualKwh !== null ? text(copy, 'results.generation') : text(copy, 'results.waiting')}</p>
+        {view.annualKwh !== null ? <strong>{formatNumber(view.annualKwh)} kWh</strong> : null}
+        {lines.year1 ? <p>{text(copy, 'costs.year1')}: {lines.year1}</p> : view.year1Benefit !== null ? <p>{text(copy, 'costs.year1')}: {formatGbp(view.year1Benefit)}</p> : null}
       </div>
       <footer className="lss-pvf-footer">
         {config.logos?.mark ? <img className="lss-pvf-logo lss-pvf-logo-mark" src={config.logos.mark} alt="" /> : null}

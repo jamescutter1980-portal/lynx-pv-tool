@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import copyFile from '../../lynx-pv-tool/copy/en-GB.json';
 import { projectCosts, roofGroup, type CostBand } from '../src/finance';
 import { ukLongDate } from '../../app/src/format';
+import { buildAssessment } from '../../app/src/model';
+import assumptionsFile from '../../lynx-pv-tool/config/assumptions.json';
+import type { AssumptionsFile } from '../src/assumptions';
 import { costLines, type Economics } from '../../app/src/money';
 import { initialState, siteCanContinue, withRateDefaults } from '../../app/src/state';
 import type { CopyTree } from '../../app/src/i18n';
@@ -207,5 +210,59 @@ describe('round 3', () => {
     expect(withRateDefaults({ ...filled, importRate: '31', exportRate: '4' }, 28, 9).importRate).toBe('31');
     expect(withRateDefaults(initialState(), 30, 11).importRate).toBe('30');
     expect(withRateDefaults(initialState(), 30, 11).exportRate).toBe('11');
+  });
+
+  it('estimates generation, saving, payback and carbon when near shading and annual use are left unset', () => {
+    const assumptions = assumptionsFile as AssumptionsFile;
+    const annual = 16381.62;
+    const state = {
+      ...initialState(),
+      lat: 53.38,
+      lon: -2.6,
+      siteType: 'warehouse',
+      pinConfirmed: true,
+      planes: [{ ...initialState().planes[0], typedArea: '100', mount: 'pitched_tile', shading: 'not_assessed' as const }],
+      importRate: '28',
+      exportRate: '9',
+      usePence: true,
+    };
+    const view = buildAssessment(
+      state,
+      assumptions,
+      [{ eY: annual, monthly: Array.from({ length: 12 }, () => annual / 12), sdY: 400, radiationDb: 'PVGIS-SARAH3', yearMin: 2005, yearMax: 2023 }],
+      { showPayback: true, showCarbon: true },
+      0.18,
+    );
+    expect(view.kwp).toBeCloseTo(18, 5);
+    expect(view.annualKwh).toBeCloseTo(annual, 1);
+    expect(view.specificYield).toBeGreaterThan(0);
+    expect(view.loadAssumed).toBe(true);
+    expect(view.balance?.selfConsumedKwh).toBeGreaterThan(0);
+    expect(view.balance?.exportedKwh).toBeGreaterThan(0);
+    expect(view.year1Benefit).toBeGreaterThan(0);
+    expect(view.shadeBlocked).toBe(false);
+    const priced = projectCosts({
+      annualKwh: view.annualKwh,
+      kwp: view.kwp,
+      profileSelfKwh: view.balance?.selfConsumedKwh ?? null,
+      profileExportKwh: view.balance?.exportedKwh ?? null,
+      selfPercent: null,
+      importGbp: 0.28,
+      exportGbp: 0.09,
+      inflationPercent: 0,
+      degradationPercent: 0.5,
+      years: 25,
+      omPerKwp: 12,
+      bands: edges.map((band) => ({ ...band, lowPerKwp: 800, highPerKwp: 900 })),
+      userCapex: null,
+      carbonKgPerKwh: 0.177,
+      gridConnectionGbp: null,
+      gridThresholdKwp: 50,
+    });
+    expect(priced.carbonAnnualKg).toBeCloseTo(annual * 0.177, 0);
+    expect(priced.carbonLifetimeKg).toBeGreaterThan(priced.carbonAnnualKg ?? 0);
+    expect(priced.paybackLow).not.toBeNull();
+    expect(priced.cumulativeNetLow).not.toBeNull();
+    expect(priced.gridApplies).toBe(false);
   });
 });

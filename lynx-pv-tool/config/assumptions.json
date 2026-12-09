@@ -1,5 +1,5 @@
 {
-  "version": "0.3.3",
+  "version": "0.4.0",
   "assumptions": {
     "pvgis.lossPercent": {
       "value": 14,
@@ -430,6 +430,42 @@
       "source": "Lynx method awaiting approval. At or above this score the label is Strong.",
       "sourceUrl": null,
       "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.defaultDaysPerWeek": {
+      "value": 5,
+      "unit": "days",
+      "source": "Starting operating week used when the visitor has not entered one. Weekdays, 08:00 to 18:00. It can be changed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-09",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.defaultHourStart": {
+      "value": 8,
+      "unit": "hour",
+      "source": "Starting operating day. It can be changed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-09",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.defaultHourEnd": {
+      "value": 18,
+      "unit": "hour",
+      "source": "Starting operating day. It can be changed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-09",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.defaultWeekendPercent": {
+      "value": 0,
+      "unit": "%",
+      "source": "Starting weekend use when the visitor has not entered one. Closed days. It can be changed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-09",
       "status": "tbc",
       "approvedBy": null
     },

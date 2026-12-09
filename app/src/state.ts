@@ -149,6 +149,45 @@ export function initialState(): ToolState {
 const STORAGE_KEY = 'lss-pvf-draft-v1';
 
 /** Fill empty rate boxes from the admin defaults. The figures are pence. */
+export function withUsageDefaults(
+  state: ToolState,
+  usage: { daysPerWeek: number; hourStart: number; hourEnd: number; weekendPercent: number },
+): ToolState {
+  return {
+    ...state,
+    daysPerWeek: state.daysPerWeek.trim() === '' ? String(usage.daysPerWeek) : state.daysPerWeek,
+    hourStart: state.hourStart.trim() === '' ? String(usage.hourStart) : state.hourStart,
+    hourEnd: state.hourEnd.trim() === '' ? String(usage.hourEnd) : state.hourEnd,
+    weekendUsePercent: state.weekendUsePercent.trim() === '' ? String(usage.weekendPercent) : state.weekendUsePercent,
+  };
+}
+
+export interface DefaultedField {
+  id: string;
+  step: number;
+  field: string;
+}
+
+/** Inputs still sitting on a starting value. The results name these and link back to the field. */
+export function defaultedFields(
+  state: ToolState,
+  loadAssumed: boolean,
+  defaults: { importRate: string; exportRate: string; pitch: string; orientation: string; days: string; start: string; end: string; weekend: string },
+): DefaultedField[] {
+  const plane = state.planes[0];
+  const items: DefaultedField[] = [];
+  if (!plane || plane.shading === 'not_assessed') items.push({ id: 'shade', step: 2, field: 'shading-0' });
+  if (!plane || plane.pitch.trim() === '' || plane.pitch === defaults.pitch) items.push({ id: 'tilt', step: 2, field: 'pitch-0' });
+  if (!plane || plane.orientation.trim() === '' || plane.orientation === defaults.orientation) items.push({ id: 'direction', step: 2, field: 'orientation-0' });
+  if (state.importRate.trim() === '' || state.importRate === defaults.importRate) items.push({ id: 'import', step: 3, field: 'import' });
+  if (state.exportRate.trim() === '' || state.exportRate === defaults.exportRate) items.push({ id: 'export', step: 3, field: 'export' });
+  if (loadAssumed || state.annualKwh.trim() === '') items.push({ id: 'use', step: 5, field: 'results-kwh' });
+  if (state.daysPerWeek.trim() === '' || state.daysPerWeek === defaults.days || state.hourStart === defaults.start || state.weekendUsePercent === defaults.weekend) {
+    items.push({ id: 'days', step: 3, field: 'days' });
+  }
+  return items;
+}
+
 export function withRateDefaults(state: ToolState, importPence: number | null, exportPence: number | null): ToolState {
   const importEmpty = state.importRate.trim() === '';
   const exportEmpty = state.exportRate.trim() === '';

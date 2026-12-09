@@ -20,6 +20,11 @@ export interface Economics {
   carbonSource: string;
   carbonYear: string;
   bands: CostBand[];
+  nearShadeNoneFactor?: number | null;
+  profileDays?: number | null;
+  profileStart?: number | null;
+  profileEnd?: number | null;
+  profileWeekend?: number | null;
 }
 
 export function economicsFrom(config: PublicConfig): Economics {

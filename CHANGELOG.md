@@ -2,6 +2,12 @@
 
 Dates are UK time.
 
+## 0.4.0 — 9 December 2026
+
+* Headline figures are calculated as soon as a site, a roof area and a roof type exist. Unknown near shading applies no adjustment instead of hiding generation. A blank annual electricity use is treated as equal to annual generation, using the same used-on-site method, and the visitor can change it on the results. Tilt, direction, rates and operating hours keep their starting values.
+* The results and the PDF list those starting values, each with a way back to its field on screen. The firmness rating stays, and starting values keep it indicative instead of removing the figures.
+* The line about a member of the team confirming a figure stays for installation cost only when no price is configured.
+
 ## 0.3.3 — 9 December 2026
 
 * A system over the grid-connection threshold, 50 kWp unless that setting is changed, shows its own grid-connection line. When an amount is saved it is added to the cost used for payback and the net saving. When the amount is empty, the page says the cost will be confirmed. The amount is not a plugin default.

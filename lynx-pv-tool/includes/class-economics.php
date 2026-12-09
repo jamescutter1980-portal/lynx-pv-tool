@@ -62,6 +62,11 @@ class Lynx_Pv_Tool_Economics {
             'kwp_per_m2' => '',
             'import_pence' => '28',
             'export_pence' => '9',
+            'near_shade_none_factor' => '1',
+            'profile_days' => '5',
+            'profile_start' => '8',
+            'profile_end' => '18',
+            'profile_weekend' => '0',
             'grid_connection_gbp' => '',
             'grid_connection_threshold_kwp' => '50',
             'roof_gbp_tile_slate' => '',
@@ -143,6 +148,11 @@ class Lynx_Pv_Tool_Economics {
             'carbonKgPerKwh' => self::number_or_null($settings['carbon_kg_per_kwh'] ?? ''),
             'carbonSource' => trim((string) ($settings['carbon_source'] ?? '')),
             'carbonYear' => trim((string) ($settings['carbon_year'] ?? '')),
+            'nearShadeNoneFactor' => self::number_or_null($settings['near_shade_none_factor'] ?? '') ?? 1,
+            'profileDays' => self::number_or_null($settings['profile_days'] ?? '') ?? 5,
+            'profileStart' => self::number_or_null($settings['profile_start'] ?? '') ?? 8,
+            'profileEnd' => self::number_or_null($settings['profile_end'] ?? '') ?? 18,
+            'profileWeekend' => self::number_or_null($settings['profile_weekend'] ?? '') ?? 0,
         );
     }
 
@@ -164,6 +174,11 @@ class Lynx_Pv_Tool_Economics {
         $clean['kwp_per_m2'] = $keep('kwp_per_m2') ?? self::decimal($input['kwp_per_m2'] ?? '', 0, 2);
         $clean['import_pence'] = $keep('import_pence') ?? self::pence_or_default($input['import_pence'] ?? '', '28');
         $clean['export_pence'] = $keep('export_pence') ?? self::pence_or_default($input['export_pence'] ?? '', '9');
+        $clean['near_shade_none_factor'] = $keep('near_shade_none_factor') ?? self::fallback_decimal($input['near_shade_none_factor'] ?? '', 0, 1, '1');
+        $clean['profile_days'] = $keep('profile_days') ?? self::fallback_decimal($input['profile_days'] ?? '', 1, 7, '5');
+        $clean['profile_start'] = $keep('profile_start') ?? self::fallback_decimal($input['profile_start'] ?? '', 0, 23, '8');
+        $clean['profile_end'] = $keep('profile_end') ?? self::fallback_decimal($input['profile_end'] ?? '', 1, 24, '18');
+        $clean['profile_weekend'] = $keep('profile_weekend') ?? self::fallback_decimal($input['profile_weekend'] ?? '', 0, 100, '0');
         $clean['grid_connection_gbp'] = $keep('grid_connection_gbp') ?? self::decimal($input['grid_connection_gbp'] ?? '', 0, 1000000);
         $kept_threshold = $keep('grid_connection_threshold_kwp');
         if ($kept_threshold !== null) {
@@ -320,5 +335,13 @@ class Lynx_Pv_Tool_Economics {
     private static function pence_or_default($value, $fallback) {
         $pence = self::decimal($value, 0, 200);
         return $pence !== '' ? $pence : $fallback;
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private static function fallback_decimal($value, $min, $max, $fallback) {
+        $parsed = self::decimal($value, $min, $max);
+        return $parsed !== '' ? $parsed : $fallback;
     }
 }

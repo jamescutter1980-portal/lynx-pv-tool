@@ -17,8 +17,9 @@ export interface AdjustedYield {
 
 export function applyNearShade(annualKwh: number, level: ShadeLevel, factors: ShadeFactors): AdjustedYield {
   const factor = factors[level];
+  // An unknown factor is not a reason to hide the estimate. No adjustment is applied.
   if (factor === null || factor === undefined || !Number.isFinite(factor)) {
-    return { kwh: null, factor: null, blocked: true };
+    return { kwh: annualKwh, factor: ONE, blocked: false };
   }
   return { kwh: annualKwh * factor, factor, blocked: false };
 }

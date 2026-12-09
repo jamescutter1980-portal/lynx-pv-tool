@@ -17,7 +17,7 @@ function config(): PublicConfig {
     restUrl: '/wp-json/lynx-pv-tool/v1/',
     nonce: 'test',
     nonceHeader: 'X-WP-Nonce',
-    pluginVersion: '0.3.3',
+    pluginVersion: '0.4.0',
     assumptionsVersion: assumptions.version,
     copyVersion: copy.version,
     privacyNoticeUrl: 'https://lynxsustainablesolutions.co.uk/privacy/',
@@ -63,7 +63,7 @@ describe('tool shell', () => {
     expect(text.toLowerCase()).not.toContain('residential');
     expect(text.toLowerCase()).not.toContain('home');
     expect(text).toContain('Your indicative costs will be confirmed by a member of our team.');
-    expect(text).toContain('Your indicative carbon saving will be confirmed by a member of our team.');
+    expect(text).toContain('Carbon appears once a roof area is entered.');
     expect(root.querySelector('a[href^="mailto:"]')).toBeNull();
     expect(root.querySelector('input[type="checkbox"]')).toBeNull();
     const dark = root.querySelectorAll('img.lss-pvf-logo-on-dark');
