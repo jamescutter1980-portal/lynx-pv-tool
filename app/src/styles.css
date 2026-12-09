@@ -498,19 +498,86 @@
   border-bottom: 1px solid #ccc;
 }
 
+.lss-pvf-chart h3,
+.lss-pvf-strip span {
+  font-family: "LynxComfortaa", sans-serif;
+  font-weight: 700;
+}
+
+.lss-pvf-chart,
+.lss-pvf-strip,
+.lss-pvf-readout,
+.lss-pvf-note,
+.lss-pvf-kpi strong,
+.lss-pvf-figure strong,
+.lss-pvf-strip strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.lss-pvf-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 16px 0;
+}
+
+.lss-pvf-strip p {
+  margin: 0;
+  padding: 16px;
+  background: var(--lss-pvf-pale);
+  border-radius: 16px;
+}
+
+.lss-pvf-strip span,
+.lss-pvf-strip strong {
+  display: block;
+}
+
+.lss-pvf-strip strong,
+.lss-pvf-readout,
+.lss-pvf-chart svg text {
+  font-family: system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
 .lss-pvf-chart {
   background: var(--lss-pvf-white);
   border: 1px solid #e4e4e4;
   border-radius: var(--lss-pvf-radius-card);
-  padding: 16px;
+  padding: 24px;
   margin: 16px 0;
   box-shadow: 0 10px 28px rgba(60, 60, 59, 0.08);
 }
 
+.lss-pvf-chart h3,
+.lss-pvf-intro,
+.lss-pvf-chart-tools,
+.lss-pvf-readout,
+.lss-pvf-chart-stage,
+.lss-pvf-note {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
 .lss-pvf-chart details {
   display: block;
-  margin-top: 8px;
+  margin: 0;
   clear: both;
+}
+
+.lss-pvf-intro {
+  color: var(--lss-pvf-dark);
+}
+
+.lss-pvf-note {
+  color: var(--lss-pvf-mid);
+  font-size: 13px;
+}
+
+.lss-pvf-readout {
+  min-height: 1.4em;
+  color: var(--lss-pvf-dark);
+  font-size: 14px;
 }
 
 .lss-pvf-chart svg {
@@ -524,58 +591,62 @@
   position: relative;
 }
 
-.lss-pvf-bar {
-  filter: drop-shadow(0 6px 8px rgba(27, 122, 14, 0.28));
-}
-
-.lss-pvf-tip {
-  position: absolute;
-  z-index: 3;
-  max-width: 220px;
-  background: var(--lss-pvf-white);
-  color: var(--lss-pvf-dark);
-  border: 1px solid var(--lss-pvf-light);
-  border-radius: 12px;
-  padding: 8px 10px;
-  pointer-events: none;
-  box-shadow: 0 8px 18px rgba(60, 60, 59, 0.14);
-}
-
-.lss-pvf-tip p {
-  margin: 0;
-  color: var(--lss-pvf-dark);
-  font-size: 13px;
-}
-
 .lss-pvf-chart-tools,
 .lss-pvf-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 16px;
   align-items: center;
 }
 
-.lss-pvf-legend button {
-  min-height: 44px;
-  border-radius: 22px;
+.lss-pvf-segment {
+  display: inline-flex;
   border: 1px solid var(--lss-pvf-light);
-  background: var(--lss-pvf-white);
-  color: var(--lss-pvf-dark);
-  padding: 0 12px;
+  border-radius: 22px;
+  overflow: hidden;
 }
 
-.lss-pvf-legend button[aria-pressed='true'] {
-  border-color: var(--lss-pvf-green);
+.lss-pvf-segment button {
+  min-height: 44px;
+  border: 0;
+  background: var(--lss-pvf-white);
+  color: var(--lss-pvf-dark);
+  padding: 0 14px;
+}
+
+.lss-pvf-segment button[aria-pressed='true'] {
+  background: var(--lss-pvf-green);
+  color: var(--lss-pvf-dark);
+}
+
+.lss-pvf-legend button,
+.lss-pvf-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--lss-pvf-dark);
+  padding: 0;
+  font-size: 14px;
 }
 
 .lss-pvf-legend .is-off {
-  opacity: 0.45;
+  opacity: 0.4;
+}
+
+.lss-pvf-segment button:focus-visible,
+.lss-pvf-legend button:focus-visible,
+.lss-pvf-chart [role='button']:focus-visible {
+  outline: 2px solid var(--lss-pvf-dark);
+  outline-offset: 2px;
 }
 
 .lss-pvf-donut {
   display: grid;
   grid-template-columns: minmax(160px, 220px) 1fr;
-  gap: 12px;
+  gap: 16px;
   align-items: center;
 }
 
@@ -586,8 +657,25 @@
 }
 
 @media (max-width: 520px) {
+  .lss-pvf-strip,
   .lss-pvf-donut {
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .lss-pvf-chart-stage {
+    min-height: 220px;
+  }
+
+  .lss-pvf-chart-stage svg {
+    min-height: 220px;
+  }
+
+  .lss-pvf-chart-tools {
+    flex-wrap: wrap;
+  }
+
+  .lss-pvf-segment {
+    flex: 1 0 100%;
   }
 }
 
@@ -597,18 +685,23 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .lss-pvf-rise {
-    animation: lss-rise 0.65s ease;
+  .lss-pvf-rise,
+  .lss-pvf-ring {
+    animation: lss-rise 0.4s ease;
+  }
+
+  .lss-pvf-segment button {
+    transition: background 0.4s ease;
   }
 }
 
 .lss-pvf-swatch {
   display: inline-block;
-  width: 16px;
-  height: 16px;
-  margin: 0 6px 0 12px;
+  width: 12px;
+  height: 12px;
+  margin: 0;
   vertical-align: middle;
-  border: 1px solid var(--lss-pvf-dark);
+  border-radius: 2px;
 }
 
 .lss-pvf-swatch-solid {
@@ -662,5 +755,7 @@
 @media (prefers-reduced-motion: reduce) {
   .lss-pvf-root * {
     scroll-behavior: auto;
+    animation: none;
+    transition: none;
   }
 }

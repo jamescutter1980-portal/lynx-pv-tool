@@ -10,16 +10,73 @@ export interface ChartRow {
 
 export const CHART_COLOURS = {
   generation: '#52D11E',
-  deep: '#1B7A0E',
-  light: '#C6F7AE',
+  generationDeep: '#3EAE16',
+  self: '#2E8B12',
   demand: '#F7941D',
   axis: '#575756',
   grid: '#8D8D8E',
   label: '#3C3C3B',
+  breakeven: '#3C3C3B',
 };
+
+export const DONUT_EXPORT_OPACITY = 0.35;
 
 export function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function motionMs(): number {
+  return prefersReducedMotion() ? 0 : 400;
+}
+
+/** Rounded axis ticks that cover the series, such as 0, 500, 1,000, 1,500, 2,000. */
+export function niceTicks(max: number): number[] {
+  if (!(max > 0)) return [0];
+  const pow = 10 ** Math.floor(Math.log10(max));
+  const bases = [1, 2, 2.5, 5];
+  for (const scale of [pow / 10, pow, pow * 10]) {
+    for (const base of bases) {
+      const step = base * scale;
+      if (!(step > 0)) continue;
+      const top = Math.ceil((max * 1.001) / step) * step;
+      const count = Math.round(top / step);
+      if (count >= 3 && count <= 5) {
+        return Array.from({ length: count + 1 }, (_, index) => Math.round(step * index * 1000) / 1000);
+      }
+    }
+  }
+  return [0, max];
+}
+
+export function moneyTicks(min: number, max: number): number[] {
+  const span = Math.max(max - min, 1);
+  const rough = span / 4;
+  const pow = 10 ** Math.floor(Math.log10(Math.max(rough, 1)));
+  const bases = [1, 2, 2.5, 5, 10];
+  let step = 10 * pow;
+  for (const base of bases) {
+    if (base * pow >= rough) {
+      step = base * pow;
+      break;
+    }
+  }
+  const start = Math.floor(min / step) * step;
+  const end = Math.ceil(max / step) * step;
+  const ticks: number[] = [];
+  for (let value = start; value <= end + step * 0.01; value += step) ticks.push(Math.round(value));
+  if (min < 0 && max > 0 && !ticks.includes(0)) ticks.push(0);
+  return [...new Set(ticks)].sort((a, b) => a - b);
+}
+
+export function compactGbp(value: number): string {
+  const sign = value < 0 ? '-' : '';
+  const abs = Math.abs(value);
+  if (abs >= 1000) {
+    const thousands = abs / 1000;
+    const digits = thousands >= 10 || Math.abs(thousands - Math.round(thousands)) < 0.05 ? 0 : 1;
+    return `${sign}£${formatNumber(thousands, digits)}k`;
+  }
+  return `${sign}£${formatNumber(abs, 0)}`;
 }
 
 /** Monthly £ from the existing generation and use series. Not a new tariff. */
@@ -46,6 +103,26 @@ export function splitShare(selfKwh: number, exportKwh: number): { selfPct: numbe
   return { selfPct: (selfKwh / total) * 100, exportPct: (exportKwh / total) * 100 };
 }
 
+/**
+ * Year-1 saving is self-consumed kWh at the import rate plus exported kWh at the export rate.
+ * Rounded pounds are adjusted so the two parts add up to the rounded total.
+ */
+export function year1Parts(selfKwh: number, exportKwh: number, importGbp: number, exportGbp: number): {
+  selfPounds: number;
+  exportPounds: number;
+  total: number;
+  selfRounded: number;
+  exportRounded: number;
+  totalRounded: number;
+} {
+  const selfPounds = selfKwh * importGbp;
+  const exportPounds = exportKwh * exportGbp;
+  const total = selfPounds + exportPounds;
+  const totalRounded = Math.round(total);
+  const selfRounded = Math.round(selfPounds);
+  return { selfPounds, exportPounds, total, selfRounded, exportRounded: totalRounded - selfRounded, totalRounded };
+}
+
 export function CountUp({ value, format }: { value: number; format: (n: number) => string }) {
   const reduced = prefersReducedMotion();
   const [shown, setShown] = useState(reduced ? value : 0);
@@ -57,9 +134,8 @@ export function CountUp({ value, format }: { value: number; format: (n: number) 
     const start = performance.now();
     let frame = 0;
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / 700);
-      const eased = 1 - (1 - t) ** 3;
-      setShown(value * eased);
+      const t = Math.min(1, (now - start) / 400);
+      setShown(value * (1 - (1 - t) ** 3));
       if (t < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -68,25 +144,47 @@ export function CountUp({ value, format }: { value: number; format: (n: number) 
   return <>{format(shown)}</>;
 }
 
-function Tip({ x, y, lines }: { x: number; y: number; lines: string[] }) {
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(typeof window !== 'undefined' && window.innerWidth <= 420);
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth <= 420);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return narrow;
+}
+
+function topBar(x: number, y: number, width: number, height: number, radius: number): string {
+  const r = Math.min(radius, width / 2, Math.max(height, 0));
+  const bottom = y + height;
+  return `M ${x} ${bottom} L ${x} ${y + r} Q ${x} ${y} ${x + r} ${y} L ${x + width - r} ${y} Q ${x + width} ${y} ${x + width} ${y + r} L ${x + width} ${bottom} Z`;
+}
+
+function Segment({ label, options, value, onChange }: { label: string; options: Array<{ id: string; label: string }>; value: string; onChange: (id: string) => void }) {
   return (
-    <div className="lss-pvf-tip" style={{ left: `${x}px`, top: `${y}px` }} role="status">
-      {lines.map((line) => <p key={line}>{line}</p>)}
+    <div className="lss-pvf-segment" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button key={option.id} type="button" aria-pressed={value === option.id} onClick={() => onChange(option.id)}>{option.label}</button>
+      ))}
     </div>
   );
 }
 
-function Legend({ items, hidden, onToggle }: { items: Array<{ id: string; label: string; colour: string }>; hidden: Record<string, boolean>; onToggle: (id: string) => void }) {
+function Legend({ items, hidden, onToggle }: { items: Array<{ id: string; label: string; colour: string; opacity?: number }>; hidden: Record<string, boolean>; onToggle: (id: string) => void }) {
   return (
     <div className="lss-pvf-legend" role="group">
       {items.map((item) => (
         <button key={item.id} type="button" aria-pressed={!hidden[item.id]} className={hidden[item.id] ? 'is-off' : ''} onClick={() => onToggle(item.id)}>
-          <span className="lss-pvf-swatch" style={{ background: item.colour }} />
+          <span className="lss-pvf-swatch" style={{ background: item.colour, opacity: item.opacity ?? 1 }} />
           {item.label}
         </button>
       ))}
     </div>
   );
+}
+
+function Readout({ text: value }: { text: string }) {
+  return <p className="lss-pvf-readout" aria-live="polite">{value || '\u00a0'}</p>;
 }
 
 export function MonthlyChart({
@@ -106,32 +204,39 @@ export function MonthlyChart({
 }) {
   const [unit, setUnit] = useState<'kwh' | 'gbp'>('kwh');
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
-  const [tip, setTip] = useState<{ x: number; y: number; lines: string[] } | null>(null);
+  const [readout, setReadout] = useState('');
   const reduced = prefersReducedMotion();
+  const narrow = useNarrow();
   const series = unit === 'gbp' && money ? money : values;
-  const max = Math.max(...series, ...(hidden.use || !load ? [0] : load), 1);
+  const ticks = niceTicks(Math.max(...series, ...(hidden.use || !load || unit !== 'kwh' ? [0] : load), 1));
+  const max = ticks[ticks.length - 1] || 1;
   const width = 640;
   const height = 280;
-  const left = 56;
+  const left = 64;
   const plotW = width - left - 16;
-  const plotTop = 24;
-  const plotH = 190;
+  const plotTop = 28;
+  const plotH = 188;
   const slot = plotW / Math.max(series.length, 1);
   const yFor = (value: number) => plotTop + plotH - (value / max) * plotH;
-  const show = (index: number, clientX: number, clientY: number, box: DOMRect) => {
-    const lines = [`${labels[index]}: ${formatNumber(series[index] ?? 0, unit === 'gbp' ? 0 : 0)} ${unit === 'gbp' ? '£' : 'kWh'}`];
-    if (load && !hidden.use) lines.push(`Use: ${formatNumber(load[index] ?? 0, 0)} kWh`);
-    setTip({ x: clientX - box.left, y: clientY - box.top - 48, lines });
+  const unitLabel = unit === 'gbp' ? '£' : 'kWh';
+  const peak = series.reduce((best, value, index) => (value > series[best] ? index : best), 0);
+  const describe = (index: number) => {
+    const generated = `${labels[index]}: ${formatNumber(series[index] ?? 0, 0)} ${unitLabel} ${unit === 'gbp' ? 'saving' : 'generated'}`;
+    if (load && unit === 'kwh' && !hidden.use) return `${generated}, ${formatNumber(load[index] ?? 0, 0)} kWh used`;
+    return generated;
   };
   return (
-    <section className="lss-pvf-chart">
+    <section className="lss-pvf-chart" aria-label={title}>
       <h3>{title}</h3>
+      <p className="lss-pvf-intro">{copy ? text(copy, 'results.chartMonthlyIntro') : 'Generation each month, with electricity use.'}</p>
       <div className="lss-pvf-chart-tools">
         {money ? (
-          <div className="lss-pvf-legend" role="group" aria-label="Units">
-            <button type="button" aria-pressed={unit === 'kwh'} onClick={() => setUnit('kwh')}>kWh</button>
-            <button type="button" aria-pressed={unit === 'gbp'} onClick={() => setUnit('gbp')}>£ saving</button>
-          </div>
+          <Segment
+            label="Units"
+            value={unit}
+            onChange={(id) => setUnit(id === 'gbp' ? 'gbp' : 'kwh')}
+            options={[{ id: 'kwh', label: 'kWh' }, { id: 'gbp', label: '£ saving' }]}
+          />
         ) : null}
         {load ? (
           <Legend
@@ -144,46 +249,46 @@ export function MonthlyChart({
           />
         ) : null}
       </div>
-      <div className="lss-pvf-chart-stage" onPointerLeave={() => setTip(null)}>
-        {tip ? <Tip x={tip.x} y={tip.y} lines={tip.lines} /> : null}
-        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
+      <Readout text={readout} />
+      <div className="lss-pvf-chart-stage">
+        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title} font-size={narrow ? 22 : 12}>
           <defs>
             <linearGradient id="lss-bar" x1="0" y1="1" x2="0" y2="0">
-              <stop offset="0%" stop-color={CHART_COLOURS.deep} />
+              <stop offset="0%" stop-color={CHART_COLOURS.generationDeep} />
               <stop offset="100%" stop-color={CHART_COLOURS.generation} />
             </linearGradient>
           </defs>
-          {[0, 0.5, 1].map((share) => (
-            <g key={share}>
-              <line x1={left} y1={yFor(max * share)} x2={left + plotW} y2={yFor(max * share)} stroke={CHART_COLOURS.grid} stroke-width="1" />
-              <text x={left - 8} y={yFor(max * share) + 4} text-anchor="end" fill={CHART_COLOURS.axis} font-size="11">{formatNumber(max * share, 0)}</text>
+          <text x={left} y="16" fill={CHART_COLOURS.axis}>{unitLabel}</text>
+          {ticks.map((tick) => (
+            <g key={tick}>
+              <line x1={left} y1={yFor(tick)} x2={left + plotW} y2={yFor(tick)} stroke={CHART_COLOURS.grid} stroke-opacity="0.3" stroke-width="1" />
+              <text x={left - 8} y={yFor(tick) + 4} text-anchor="end" fill={CHART_COLOURS.axis}>{formatNumber(tick, 0)}</text>
             </g>
           ))}
           {!hidden.gen ? series.map((value, index) => {
-            const barW = Math.max(slot - 14, 8);
-            const x = left + index * slot + 7;
+            const barW = slot * 0.62;
+            const x = left + index * slot + (slot - barW) / 2;
             const y = yFor(value);
-            const h = plotTop + plotH - y;
+            const h = Math.max(plotTop + plotH - y, 0);
+            const short = narrow ? (labels[index] ?? '').slice(0, 1) : labels[index];
             return (
-              <g key={labels[index] ?? index} className={reduced ? '' : 'lss-pvf-rise'} style={{ transformOrigin: `${x + barW / 2}px ${plotTop + plotH}px` }}>
-                <rect
-                  x={x}
-                  y={y}
-                  width={barW}
-                  height={Math.max(h, 0)}
-                  rx="6"
-                  className="lss-pvf-bar"
+              <g key={labels[index] ?? index}>
+                <path
+                  d={topBar(x, y, barW, h, 6)}
+                  className={reduced ? 'lss-pvf-bar' : 'lss-pvf-bar lss-pvf-rise'}
                   fill="url(#lss-bar)"
                   tabIndex={0}
                   role="button"
-                  aria-label={`${labels[index]} ${formatNumber(value, 0)} ${unit === 'gbp' ? 'pounds' : 'kilowatt hours'}`}
-                  onPointerEnter={(event) => show(index, event.clientX, event.clientY, (event.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect())}
-                  onFocus={(event) => {
-                    const box = (event.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-                    setTip({ x: box.width * (x / width), y: 12, lines: [`${labels[index]}: ${formatNumber(value, 0)} ${unit === 'gbp' ? '£' : 'kWh'}`] });
-                  }}
+                  aria-label={describe(index)}
+                  style={{ transformOrigin: `${x + barW / 2}px ${plotTop + plotH}px` }}
+                  onPointerEnter={() => setReadout(describe(index))}
+                  onClick={() => setReadout(describe(index))}
+                  onFocus={() => setReadout(describe(index))}
                 />
-                <text x={x + barW / 2} y={plotTop + plotH + 18} text-anchor="middle" fill={CHART_COLOURS.label} font-size="11">{labels[index]}</text>
+                <text x={x + barW / 2} y={plotTop + plotH + 18} text-anchor="middle" fill={CHART_COLOURS.axis}>{short}</text>
+                {index === peak && !hidden.gen ? (
+                  <text x={x + barW / 2} y={Math.max(y - 8, 26)} text-anchor="middle" fill={CHART_COLOURS.label}>{labels[index]}</text>
+                ) : null}
               </g>
             );
           }) : null}
@@ -197,6 +302,7 @@ export function MonthlyChart({
           ) : null}
         </svg>
       </div>
+      <p className="lss-pvf-note">{copy ? text(copy, 'results.chartMonthlySummary') : ''}</p>
       <details>
         <summary>{copy ? text(copy, 'results.showTable') : 'Show as table'}</summary>
         <table>
@@ -205,7 +311,7 @@ export function MonthlyChart({
             {labels.map((label, index) => (
               <tr key={label}>
                 <th scope="row">{label}</th>
-                <td>{formatNumber(series[index] ?? 0, 0)} {unit === 'gbp' ? '£' : 'kWh'}</td>
+                <td>{formatNumber(series[index] ?? 0, 0)} {unitLabel}</td>
               </tr>
             ))}
           </tbody>
@@ -228,74 +334,88 @@ export function DayChart({
   winter: ChartRow[];
   copy: CopyTree;
 }) {
+  const narrow = useNarrow();
   const [season, setSeason] = useState<'summer' | 'winter'>('summer');
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
-  const [tip, setTip] = useState<{ x: number; y: number; lines: string[] } | null>(null);
+  const [readout, setReadout] = useState('');
   const rows = season === 'summer' ? summer : winter;
   const bands = dayBands(rows);
-  const max = Math.max(1, ...bands.map((band) => Math.max(band.generation, band.use)));
+  const ticks = niceTicks(Math.max(1, ...bands.map((band) => Math.max(band.generation, band.use))));
+  const max = ticks[ticks.length - 1] || 1;
   const width = 640;
-  const height = 260;
-  const left = 44;
-  const plotW = width - left - 12;
+  const height = 280;
+  const left = 52;
+  const plotW = width - left - 16;
   const plotTop = 16;
-  const plotH = 180;
-  const xFor = (index: number) => left + (index / Math.max(rows.length - 1, 1)) * plotW;
+  const plotH = 190;
+  const xFor = (hour: number) => left + (hour / 24) * plotW;
   const yFor = (value: number) => plotTop + plotH - (value / max) * plotH;
-  const area = (pick: (band: (typeof bands)[number]) => number) => bands.map((band, index) => `${index === 0 ? 'M' : 'L'} ${xFor(index)} ${yFor(pick(band))}`).join(' ') + ` L ${xFor(bands.length - 1)} ${yFor(0)} L ${xFor(0)} ${yFor(0)} Z`;
+  const area = (pick: (band: (typeof bands)[number]) => number) => {
+    const line = bands.map((band, index) => `${index === 0 ? 'M' : 'L'} ${xFor(index)} ${yFor(pick(band))}`).join(' ');
+    return `${line} L ${xFor(bands.length - 1)} ${yFor(0)} L ${xFor(0)} ${yFor(0)} Z`;
+  };
   const line = (pick: (band: (typeof bands)[number]) => number) => bands.map((band, index) => `${index === 0 ? 'M' : 'L'} ${xFor(index)} ${yFor(pick(band))}`).join(' ');
+  const hours = [0, 6, 12, 18, 24];
   return (
-    <section className="lss-pvf-chart">
+    <section className="lss-pvf-chart" aria-label={title}>
       <h3>{title}</h3>
-      <p>{summary}</p>
+      <p className="lss-pvf-intro">{text(copy, 'results.chartDayIntro')}</p>
       <div className="lss-pvf-chart-tools">
-        <div className="lss-pvf-legend" role="group" aria-label="Season">
-          <button type="button" aria-pressed={season === 'summer'} onClick={() => setSeason('summer')}>{text(copy, 'results.summer')}</button>
-          <button type="button" aria-pressed={season === 'winter'} onClick={() => setSeason('winter')}>{text(copy, 'results.winter')}</button>
-        </div>
+        <Segment
+          label="Month"
+          value={season}
+          onChange={(id) => setSeason(id === 'winter' ? 'winter' : 'summer')}
+          options={[{ id: 'summer', label: text(copy, 'results.summer') }, { id: 'winter', label: text(copy, 'results.winter') }]}
+        />
         <Legend
           items={[
-            { id: 'self', label: text(copy, 'results.selfSeries'), colour: CHART_COLOURS.deep },
-            { id: 'export', label: text(copy, 'results.exportSeries'), colour: CHART_COLOURS.light },
+            { id: 'self', label: text(copy, 'results.selfSeries'), colour: CHART_COLOURS.self },
+            { id: 'export', label: text(copy, 'results.exportSeries'), colour: CHART_COLOURS.generation, opacity: DONUT_EXPORT_OPACITY },
             { id: 'use', label: text(copy, 'results.loadSeries'), colour: CHART_COLOURS.demand },
           ]}
           hidden={hidden}
           onToggle={(id) => setHidden((current) => ({ ...current, [id]: !current[id] }))}
         />
       </div>
-      <div className="lss-pvf-chart-stage" onPointerLeave={() => setTip(null)}>
-        {tip ? <Tip x={tip.x} y={tip.y} lines={tip.lines} /> : null}
-        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
-          {!hidden.export ? <path d={area((band) => band.generation)} fill={CHART_COLOURS.light} /> : null}
-          {!hidden.self ? <path d={area((band) => band.self)} fill={CHART_COLOURS.deep} opacity="0.9" /> : null}
+      <Readout text={readout} />
+      <div className="lss-pvf-chart-stage">
+        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title}. ${summary}`} font-size={narrow ? 22 : 12}>
+          <text x={left + 4} y={plotTop - 2} fill={CHART_COLOURS.axis}>kW</text>
+          {ticks.map((tick) => (
+            <g key={tick}>
+              <line x1={left} y1={yFor(tick)} x2={left + plotW} y2={yFor(tick)} stroke={CHART_COLOURS.grid} stroke-opacity="0.3" stroke-width="1" />
+              <text x={left - 8} y={yFor(tick) + 4} text-anchor="end" fill={CHART_COLOURS.axis}>{formatNumber(tick, tick >= 10 ? 0 : 1)}</text>
+            </g>
+          ))}
+          {!hidden.export ? <path d={area((band) => band.generation)} fill={CHART_COLOURS.generation} fill-opacity={DONUT_EXPORT_OPACITY} /> : null}
+          {!hidden.self ? <path d={area((band) => band.self)} fill={CHART_COLOURS.self} /> : null}
           {!hidden.use ? <path d={line((band) => band.use)} fill="none" stroke={CHART_COLOURS.demand} stroke-width="2.5" /> : null}
-          {bands.map((band, index) => (
-            <rect
-              key={rows[index].label}
-              x={xFor(index) - 8}
-              y={plotTop}
-              width="16"
-              height={plotH}
-              fill="transparent"
-              tabIndex={0}
-              role="button"
-              aria-label={`${rows[index].label}:00 generation ${formatNumber(band.generation, 1)} kilowatt hours`}
-              onPointerEnter={(event) => {
-                const box = (event.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-                setTip({
-                  x: event.clientX - box.left,
-                  y: event.clientY - box.top - 56,
-                  lines: [`${rows[index].label}:00`, `Generation ${formatNumber(band.generation, 1)} kWh`, `Use ${formatNumber(band.use, 1)} kWh`, `Used on site ${formatNumber(band.self, 1)} kWh`],
-                });
-              }}
-              onFocus={(event) => {
-                const box = (event.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-                setTip({ x: box.width * (xFor(index) / width), y: 8, lines: [`${rows[index].label}:00`, `${formatNumber(band.generation, 1)} kWh`] });
-              }}
-            />
+          {bands.map((band, index) => {
+            const hour = `${String(index).padStart(2, '0')}:00`;
+            const detail = `${hour}: ${formatNumber(band.generation, 1)} kW generated, ${formatNumber(band.use, 1)} kW used`;
+            return (
+              <rect
+                key={hour}
+                x={xFor(index)}
+                y={plotTop}
+                width={plotW / 24}
+                height={plotH}
+                fill="transparent"
+                tabIndex={0}
+                role="button"
+                aria-label={detail}
+                onPointerEnter={() => setReadout(detail)}
+                onClick={() => setReadout(detail)}
+                onFocus={() => setReadout(detail)}
+              />
+            );
+          })}
+          {hours.map((hour) => (
+            <text key={hour} x={xFor(hour)} y={plotTop + plotH + 18} text-anchor="middle" fill={CHART_COLOURS.axis}>{`${String(hour).padStart(2, '0')}:00`}</text>
           ))}
         </svg>
       </div>
+      <p className="lss-pvf-note">{summary}</p>
       <details>
         <summary>{text(copy, 'results.showTable')}</summary>
         <table>
@@ -303,9 +423,9 @@ export function DayChart({
           <tbody>
             {rows.map((row) => (
               <tr key={row.label}>
-                <th scope="row">{row.label}</th>
-                <td>{formatNumber(row.generation, 1)}</td>
-                <td>{formatNumber(row.load, 1)}</td>
+                <th scope="row">{`${row.label.padStart(2, '0')}:00`}</th>
+                <td>{formatNumber(row.generation, 1)} kW</td>
+                <td>{formatNumber(row.load, 1)} kW</td>
               </tr>
             ))}
           </tbody>
@@ -332,54 +452,49 @@ export function SplitDonut({
   exportGbp: number | null;
   copy: CopyTree;
 }) {
-  const [hidden, setHidden] = useState<Record<string, boolean>>({});
-  const share = splitShare(hidden.self ? 0 : selfKwh, hidden.export ? 0 : exportKwh);
+  const share = splitShare(selfKwh, exportKwh);
+  const parts = importGbp !== null && exportGbp !== null ? year1Parts(selfKwh, exportKwh, importGbp, exportGbp) : null;
   const r = 72;
   const c = 2 * Math.PI * r;
   const selfLen = (share.selfPct / 100) * c;
-  const selfPounds = importGbp === null ? null : selfKwh * importGbp;
-  const exportPounds = exportGbp === null ? null : exportKwh * exportGbp;
   return (
-    <section className="lss-pvf-chart">
+    <section className="lss-pvf-chart" aria-label={title}>
       <h3>{title}</h3>
-      <p>{summary}</p>
-      <Legend
-        items={[
-          { id: 'self', label: text(copy, 'results.selfSeries'), colour: CHART_COLOURS.deep },
-          { id: 'export', label: text(copy, 'results.exportSeries'), colour: CHART_COLOURS.generation },
-        ]}
-        hidden={hidden}
-        onToggle={(id) => setHidden((current) => ({ ...current, [id]: !current[id] }))}
-      />
+      <p className="lss-pvf-intro">{text(copy, 'results.chartSplitIntro')}</p>
+      <div className="lss-pvf-legend" role="group" aria-label={title}>
+        <span><span className="lss-pvf-swatch" style={{ background: CHART_COLOURS.self }} />{text(copy, 'results.selfSeries')}</span>
+        <span><span className="lss-pvf-swatch" style={{ background: CHART_COLOURS.generation, opacity: DONUT_EXPORT_OPACITY }} />{text(copy, 'results.exportSeries')}</span>
+      </div>
       <div className="lss-pvf-donut">
-        <svg viewBox="0 0 200 200" role="img" aria-label={title}>
-          <circle cx="100" cy="100" r={r} fill="none" stroke={CHART_COLOURS.light} stroke-width="22" />
+        <svg viewBox="0 0 200 200" role="img" aria-label={`${title}. ${formatNumber(share.selfPct, 0)} percent used on site.`}>
+          <circle cx="100" cy="100" r={r} fill="none" stroke={CHART_COLOURS.generation} stroke-opacity={DONUT_EXPORT_OPACITY} stroke-width="22" />
           <circle
             cx="100"
             cy="100"
             r={r}
             fill="none"
-            stroke={CHART_COLOURS.deep}
+            stroke={CHART_COLOURS.self}
             stroke-width="22"
             stroke-dasharray={`${selfLen} ${c - selfLen}`}
-            stroke-linecap="round"
+            stroke-linecap="butt"
             transform="rotate(-90 100 100)"
           />
           <text x="100" y="96" text-anchor="middle" fill={CHART_COLOURS.label} font-size="28" font-weight="700">{formatNumber(share.selfPct, 0)}%</text>
-          <text x="100" y="118" text-anchor="middle" fill={CHART_COLOURS.axis} font-size="12">{text(copy, 'results.selfSeries')}</text>
+          <text x="100" y="118" text-anchor="middle" fill={CHART_COLOURS.axis}>{text(copy, 'results.usedOnSite')}</text>
         </svg>
         <ul>
-          <li>{text(copy, 'results.selfSeries')}: {formatNumber(selfKwh, 0)} kWh{selfPounds !== null ? `, ${formatGbp(selfPounds)}` : ''}</li>
-          <li>{text(copy, 'results.exportSeries')}: {formatNumber(exportKwh, 0)} kWh{exportPounds !== null ? `, ${formatGbp(exportPounds)}` : ''}</li>
+          <li>{text(copy, 'results.selfSeries')}: {formatNumber(selfKwh, 0)} kWh{parts ? `, ${formatGbp(parts.selfRounded)}` : ''}</li>
+          <li>{text(copy, 'results.exportSeries')}: {formatNumber(exportKwh, 0)} kWh{parts ? `, ${formatGbp(parts.exportRounded)}` : ''}</li>
         </ul>
       </div>
+      <p className="lss-pvf-note">{summary}</p>
       <details>
         <summary>{text(copy, 'results.showTable')}</summary>
         <table>
           <caption>{title}</caption>
           <tbody>
-            <tr><th scope="row">{text(copy, 'results.selfSeries')}</th><td>{formatNumber(selfKwh, 0)} kWh</td></tr>
-            <tr><th scope="row">{text(copy, 'results.exportSeries')}</th><td>{formatNumber(exportKwh, 0)} kWh</td></tr>
+            <tr><th scope="row">{text(copy, 'results.selfSeries')}</th><td>{formatNumber(selfKwh, 0)} kWh{parts ? `, ${formatGbp(parts.selfRounded)}` : ''}</td></tr>
+            <tr><th scope="row">{text(copy, 'results.exportSeries')}</th><td>{formatNumber(exportKwh, 0)} kWh{parts ? `, ${formatGbp(parts.exportRounded)}` : ''}</td></tr>
           </tbody>
         </table>
       </details>
@@ -388,46 +503,57 @@ export function SplitDonut({
 }
 
 export function CashflowChart({ points, breakeven, breakevenLabel }: { points: Array<{ year: number; cumulative: number }>; breakeven: number | null; breakevenLabel: string }) {
-  const [tip, setTip] = useState<{ x: number; y: number; lines: string[] } | null>(null);
+  const narrow = useNarrow();
+  const [readout, setReadout] = useState('');
   const width = 640;
-  const height = 280;
-  const left = 78;
+  const height = 300;
+  const left = 72;
   const plotW = width - left - 16;
-  const plotTop = 28;
+  const plotTop = 36;
   const plotH = 190;
   const values = points.map((point) => point.cumulative);
-  const min = Math.min(0, ...values);
-  const max = Math.max(0, ...values);
-  const span = Math.max(max - min, 1);
+  const min = Math.min(...values, 0);
+  const max = Math.max(...values, 0);
+  const ticks = moneyTicks(min, max);
+  const axisMin = ticks[0] ?? min;
+  const axisMax = ticks[ticks.length - 1] ?? max;
+  const span = Math.max(axisMax - axisMin, 1);
   const last = Math.max(points[points.length - 1]?.year ?? 1, 1);
   const xFor = (year: number) => left + (year / last) * plotW;
-  const yFor = (value: number) => plotTop + ((max - value) / span) * plotH;
+  const yFor = (value: number) => plotTop + ((axisMax - value) / span) * plotH;
   const zero = yFor(0);
   const line = points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${xFor(point.year)} ${yFor(point.cumulative)}`).join(' ');
-  const area = `${line} L ${xFor(last)} ${zero} L ${xFor(0)} ${zero} Z`;
+  const end = points[points.length - 1];
+  const positive = closedArea(points, xFor, yFor, zero, 'above');
+  const negative = closedArea(points, xFor, yFor, zero, 'below');
   return (
-    <div className="lss-pvf-chart-stage" onPointerLeave={() => setTip(null)}>
-      {tip ? <Tip x={tip.x} y={tip.y} lines={tip.lines} /> : null}
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Cumulative cash flow">
+    <div className="lss-pvf-chart-stage">
+      <Readout text={readout} />
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Cumulative cash flow" font-size={narrow ? 22 : 12}>
         <defs>
-          <linearGradient id="lss-cash" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color={CHART_COLOURS.generation} stop-opacity="0.85" />
-            <stop offset="100%" stop-color={CHART_COLOURS.light} stop-opacity="0.2" />
+          <linearGradient id="lss-cash" x1="0" y1={yFor(axisMax)} x2="0" y2={zero} gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color={CHART_COLOURS.generation} stop-opacity="1" />
+            <stop offset="100%" stop-color={CHART_COLOURS.generation} stop-opacity="0.1" />
           </linearGradient>
         </defs>
-        <line x1={left} y1={zero} x2={left + plotW} y2={zero} stroke={CHART_COLOURS.grid} stroke-width="1.2" />
-        <text x={left - 8} y={yFor(max) + 4} text-anchor="end" fill={CHART_COLOURS.axis} font-size="11">{formatNumber(max, 0)}</text>
-        <text x={left - 8} y={zero + 4} text-anchor="end" fill={CHART_COLOURS.axis} font-size="11">0</text>
-        <text x={left - 8} y={yFor(min) + 4} text-anchor="end" fill={CHART_COLOURS.axis} font-size="11">{formatNumber(min, 0)}</text>
-        <path d={area} fill="url(#lss-cash)" />
-        <path d={line} fill="none" stroke={CHART_COLOURS.deep} stroke-width="2.5" />
-        {points.filter((point) => point.year % 5 === 0).map((point) => (
-          <text key={point.year} x={xFor(point.year)} y={plotTop + plotH + 18} text-anchor="middle" fill={CHART_COLOURS.label} font-size="11">{point.year}</text>
+        {ticks.map((tick) => (
+          <g key={tick}>
+            <line x1={left} y1={yFor(tick)} x2={left + plotW} y2={yFor(tick)} stroke={CHART_COLOURS.grid} stroke-opacity="0.3" stroke-width="1" />
+            <text x={left - 8} y={yFor(tick) + 4} text-anchor="end" fill={CHART_COLOURS.axis}>{compactGbp(tick)}</text>
+          </g>
         ))}
+        {positive ? <path d={positive} fill="url(#lss-cash)" /> : null}
+        {negative ? <path d={negative} fill={CHART_COLOURS.grid} fill-opacity="0.15" /> : null}
+        <path d={line} fill="none" stroke={CHART_COLOURS.generationDeep} stroke-width="2.5" />
+        {points.filter((point) => point.year % 5 === 0).map((point) => (
+          <text key={point.year} x={xFor(point.year)} y={plotTop + plotH + 18} text-anchor="middle" fill={CHART_COLOURS.axis}>{point.year}</text>
+        ))}
+        <text x={left + plotW} y={plotTop + plotH + 36} text-anchor="end" fill={CHART_COLOURS.axis}>Years</text>
+        {end ? <text x={Math.max(xFor(end.year) - 8, left + 80)} y={yFor(end.cumulative) - 10} text-anchor="end" fill={CHART_COLOURS.label}>{compactGbp(end.cumulative)} at year {end.year}</text> : null}
         {breakeven !== null ? (
           <g>
-            <line x1={xFor(breakeven)} y1={plotTop} x2={xFor(breakeven)} y2={plotTop + plotH} stroke={CHART_COLOURS.demand} stroke-width="2" />
-            <text x={Math.min(xFor(breakeven) + 14, width - 150)} y={plotTop + 14} fill={CHART_COLOURS.label} font-size="12">{breakevenLabel}</text>
+            <line x1={xFor(breakeven)} y1={plotTop} x2={xFor(breakeven)} y2={plotTop + plotH} stroke={CHART_COLOURS.breakeven} stroke-width="1.5" stroke-dasharray="5 4" />
+            <text x={Math.min(xFor(breakeven) + 8, width - 150)} y={plotTop + 14} fill={CHART_COLOURS.label}>{breakevenLabel}</text>
           </g>
         ) : null}
         {points.map((point) => (
@@ -435,21 +561,57 @@ export function CashflowChart({ points, breakeven, breakevenLabel }: { points: A
             key={point.year}
             cx={xFor(point.year)}
             cy={yFor(point.cumulative)}
-            r="6"
+            r="8"
             fill="transparent"
             tabIndex={0}
             role="button"
             aria-label={`Year ${point.year} ${formatGbp(point.cumulative)}`}
-            onPointerEnter={(event) => {
-              const box = (event.currentTarget.ownerSVGElement as SVGSVGElement).getBoundingClientRect();
-              setTip({ x: event.clientX - box.left, y: event.clientY - box.top - 40, lines: [`Year ${point.year}`, formatGbp(point.cumulative)] });
-            }}
-            onFocus={() => setTip({ x: xFor(point.year), y: 8, lines: [`Year ${point.year}`, formatGbp(point.cumulative)] })}
+            onPointerEnter={() => setReadout(`Year ${point.year}: ${formatGbp(point.cumulative)}`)}
+            onClick={() => setReadout(`Year ${point.year}: ${formatGbp(point.cumulative)}`)}
+            onFocus={() => setReadout(`Year ${point.year}: ${formatGbp(point.cumulative)}`)}
           />
         ))}
       </svg>
     </div>
   );
+}
+
+function closedArea(
+  points: Array<{ year: number; cumulative: number }>,
+  xFor: (year: number) => number,
+  yFor: (value: number) => number,
+  zero: number,
+  side: 'above' | 'below',
+): string {
+  const samples: Array<{ year: number; value: number }> = [];
+  points.forEach((point, index) => {
+    if (index > 0) {
+      const previous = points[index - 1];
+      if ((previous.cumulative >= 0) !== (point.cumulative >= 0) && previous.cumulative !== point.cumulative) {
+        const t = previous.cumulative / (previous.cumulative - point.cumulative);
+        samples.push({ year: previous.year + (point.year - previous.year) * t, value: 0 });
+      }
+    }
+    samples.push({ year: point.year, value: point.cumulative });
+  });
+  const wanted = (value: number) => (side === 'above' ? value >= 0 : value <= 0);
+  let path = '';
+  let run: Array<{ year: number; value: number }> = [];
+  const flush = () => {
+    if (run.length < 2) {
+      run = [];
+      return;
+    }
+    const forward = run.map((sample, index) => `${index === 0 ? 'M' : 'L'} ${xFor(sample.year)} ${yFor(sample.value)}`).join(' ');
+    path += `${forward} L ${xFor(run[run.length - 1].year)} ${zero} L ${xFor(run[0].year)} ${zero} Z `;
+    run = [];
+  };
+  samples.forEach((sample) => {
+    if (wanted(sample.value) || sample.value === 0) run.push(sample);
+    else flush();
+  });
+  flush();
+  return path.trim();
 }
 
 export function ChartBlock({
@@ -466,17 +628,7 @@ export function ChartBlock({
   mode: 'monthly' | 'day' | 'split';
 }) {
   if (mode === 'split') {
-    return (
-      <SplitDonut
-        title={title}
-        summary={summary}
-        selfKwh={rows[0]?.load ?? 0}
-        exportKwh={rows[0]?.generation ?? 0}
-        importGbp={null}
-        exportGbp={null}
-        copy={copy}
-      />
-    );
+    return <SplitDonut title={title} summary={summary} selfKwh={rows[0]?.load ?? 0} exportKwh={rows[0]?.generation ?? 0} importGbp={null} exportGbp={null} copy={copy} />;
   }
   if (mode === 'day') {
     return <DayChart title={title} summary={summary} summer={rows} winter={rows} copy={copy} />;

@@ -2,6 +2,12 @@
 
 Dates are UK time.
 
+## 0.5.1 — 9 December 2026
+
+* Amber is used only for electricity use. The payback marker is a dark dashed line. The saving chart is green above zero and grey below zero, on screen and in the PDF.
+* Chart axes use rounded steps and units. A typical day shows the hour and the kilowatt value. The used-on-site ring uses the same green as its key, and its pounds are the year-1 saving split into used-on-site and export.
+* Starting values are written with their units, including import and export price, facing and roof pitch, in a two-column list on screen and in the PDF.
+
 ## 0.5.0 — 9 December 2026
 
 * The results charts use the Lynx green for generation, a deeper green for energy used on site, a light green for export, and amber for electricity use. Grey is used only for labels, axes and gridlines.

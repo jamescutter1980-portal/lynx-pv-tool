@@ -2,7 +2,7 @@ import { cloneElement, type ComponentChildren, type VNode } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { assumptionLines, blankProject, numberFrom, kwpForDemand, type AssumptionsFile, type AssumptionLine, type ProjectResult } from '../../core/src/index';
 import { ApiError, apiFetch, readError, type PublicConfig } from './api';
-import { CashflowChart, CountUp, DayChart, MonthlyChart, SplitDonut, monthlyMoney, type ChartRow } from './charts';
+import { CashflowChart, CountUp, DayChart, MonthlyChart, SplitDonut, monthlyMoney, splitShare, year1Parts, type ChartRow } from './charts';
 import { formatGbp, formatNumber, reportFileName, ukLongDate } from './format';
 import { costLines, economicsFrom } from './money';
 import { list, text, type CopyTree } from './i18n';
@@ -25,10 +25,13 @@ function defaultSentences(copy: CopyTree, state: ToolState, loadAssumed: boolean
     weekend: String(economics.profileWeekend ?? 0),
   }).map((item) => {
     if (item.id === 'shade') return text(copy, 'results.defaultShade');
-    if (item.id === 'tilt') return text(copy, 'results.defaultTilt', { value: plane?.pitch || '35' });
-    if (item.id === 'direction') return text(copy, 'results.defaultDirection', { value: plane?.orientation || '180' });
-    if (item.id === 'import') return text(copy, 'results.defaultImport', { value: state.importRate || String(economics.importPence ?? 28) });
-    if (item.id === 'export') return text(copy, 'results.defaultExport', { value: state.exportRate || String(economics.exportPence ?? 9) });
+    if (item.id === 'tilt') return text(copy, 'results.defaultTilt', { value: `${plane?.pitch || '35'}°` });
+    if (item.id === 'direction') {
+      const degrees = plane?.orientation || '180';
+      return text(copy, 'results.defaultDirection', { value: degrees === '180' ? 'south (180°)' : `${degrees}°` });
+    }
+    if (item.id === 'import') return text(copy, 'results.defaultImport', { value: penceLabel(state.importRate || String(economics.importPence ?? 28), state.usePence) });
+    if (item.id === 'export') return text(copy, 'results.defaultExport', { value: penceLabel(state.exportRate || String(economics.exportPence ?? 9), state.usePence) });
     if (item.id === 'use') return text(copy, 'results.defaultUse');
     return text(copy, 'results.defaultDays', {
       days: state.daysPerWeek || String(economics.profileDays ?? 5),
@@ -36,6 +39,17 @@ function defaultSentences(copy: CopyTree, state: ToolState, loadAssumed: boolean
       end: state.hourEnd || String(economics.profileEnd ?? 18),
       weekend: state.weekendUsePercent || String(economics.profileWeekend ?? 0),
     });
+  });
+}
+
+function penceLabel(value: string, usePence: boolean): string {
+  return usePence ? `${value}p` : `£${value}`;
+}
+
+function assumptionRows(lines: string[]): Array<{ label: string; value: string }> {
+  return lines.map((line) => {
+    const split = line.indexOf(':');
+    return split > 0 ? { label: line.slice(0, split), value: line.slice(split + 1).trim() } : { label: line, value: '' };
   });
 }
 
@@ -95,14 +109,20 @@ function DefaultsUsed({
   return (
     <section className="lss-pvf-defaults">
       <h3>{text(copy, 'results.defaultsTitle')}</h3>
-      <ul>
-        {items.map((item, index) => (
-          <li key={item.id}>
-            <span>{sentences[index]}</span>
-            <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => onEdit(item.step, item.field)}>{text(copy, 'results.edit')}</button>
-          </li>
-        ))}
-      </ul>
+      <table className="lss-pvf-assumptions">
+        <tbody>
+          {items.map((item, index) => {
+            const row = assumptionRows([sentences[index] ?? ''])[0];
+            return (
+              <tr key={item.id}>
+                <th scope="row">{row?.label}</th>
+                <td>{row?.value}</td>
+                <td><button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => onEdit(item.step, item.field)}>{text(copy, 'results.edit')}</button></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </section>
   );
 }
@@ -964,6 +984,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               </div>
               {density.workingDefault && state.userKwp.trim() === '' && view.kwp !== null ? <p>{text(copy, 'design.workingDensity', { density: formatNumber(density.kwpPerM2 ?? 0, 2) })}</p> : null}
               <p>{text(copy, 'costs.indicative')}</p>
+              <SummaryStrip copy={copy} view={view} lines={lines} selfKwh={money.selfKwh} exportKwh={money.exportKwh} importGbp={rateInPounds(state.importRate, state.usePence)} exportGbp={rateInPounds(state.exportRate, state.usePence)} />
               {view.monthlyKwh ? (
                 <MonthlyChart
                   title={text(copy, 'costs.chartMonthly')}
@@ -1003,16 +1024,13 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                   <CashflowChart points={money.cashflow} breakeven={money.breakevenYear} breakevenLabel={money.breakevenYear === null ? '' : text(copy, 'costs.breakevenMark', { year: money.breakevenYear })} />
                 </section>
               ) : null}
-              <Charts copy={copy} view={view} hideMonthly={Boolean(view.monthlyKwh)} importGbp={rateInPounds(state.importRate, state.usePence)} exportGbp={rateInPounds(state.exportRate, state.usePence)} />
+              <Charts copy={copy} view={view} hideMonthly={Boolean(view.monthlyKwh)} importGbp={rateInPounds(state.importRate, state.usePence)} exportGbp={rateInPounds(state.exportRate, state.usePence)} selfKwh={money.selfKwh} exportKwh={money.exportKwh} />
               <h3>{text(copy, 'results.assumptionsTitle')}</h3>
               <table className="lss-pvf-assumptions">
                 <tbody>
-                  {assumptionSentences(assumptions, copy).map((line) => {
-                    const split = line.indexOf(':');
-                    const label = split > 0 ? line.slice(0, split) : line;
-                    const value = split > 0 ? line.slice(split + 1).trim() : '';
-                    return <tr key={line}><th scope="row">{label}</th><td>{value}</td></tr>;
-                  })}
+                  {assumptionRows(assumptionSentences(assumptions, copy)).map((row) => (
+                    <tr key={row.label}><th scope="row">{row.label}</th><td>{row.value}</td></tr>
+                  ))}
                 </tbody>
               </table>
               <h3>{text(copy, 'results.cannotTitle')}</h3>
@@ -1100,7 +1118,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
             {state.step > 0 && state.step < 6 ? <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" onClick={() => go(state.step + 1)}>{text(copy, 'actions.next')}</button> : null}
           </div>
         </div>
-        <Results copy={copy} view={view} lines={lines} yieldStatus={yieldStatus} yieldError={yieldError} blocked={blocked} onRetry={() => setRetry((value) => value + 1)} />
+        <Results copy={copy} view={view} lines={lines} yieldStatus={yieldStatus} yieldError={yieldError} blocked={blocked} onRetry={() => setRetry((value) => value + 1)} selfKwh={money.selfKwh} exportKwh={money.exportKwh} />
       </div>
       <div className="lss-pvf-summary" aria-hidden="false">
         <p>{view.annualKwh !== null ? text(copy, 'results.generation') : text(copy, 'results.waiting')}</p>
@@ -1150,6 +1168,8 @@ function Results({
   yieldError,
   blocked,
   onRetry,
+  selfKwh = null,
+  exportKwh = null,
 }: {
   copy: CopyTree;
   view: ReturnType<typeof buildAssessment>;
@@ -1158,7 +1178,12 @@ function Results({
   yieldError: string;
   blocked: boolean;
   onRetry: () => void;
+  selfKwh?: number | null;
+  exportKwh?: number | null;
 }) {
+  const self = selfKwh ?? view.balance?.selfConsumedKwh ?? null;
+  const exported = exportKwh ?? view.balance?.exportedKwh ?? null;
+  const splitText = self !== null && exported !== null ? text(copy, 'results.selfLine', { self: formatNumber(self), exported: formatNumber(exported) }) : null;
   return (
     <aside className="lss-pvf-results" aria-label={text(copy, 'results.title')}>
       <h2>{text(copy, 'results.title')}</h2>
@@ -1167,7 +1192,7 @@ function Results({
       <Figure label={text(copy, 'results.generation')} detail={text(copy, 'results.generationNote')} value={view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} ${text(copy, 'units.kwh')}`} placeholder={blocked ? text(copy, 'results.shade') : yieldStatus === 'error' ? yieldError || text(copy, 'errors.pvgis') : text(copy, 'results.generationUnknown')} note={view.annualLow !== null && view.annualHigh !== null ? text(copy, 'results.range', { low: formatNumber(view.annualLow), high: formatNumber(view.annualHigh) }) : undefined} />
       {yieldStatus === 'error' ? <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={onRetry}>{text(copy, 'actions.retry')}</button> : null}
       <Figure label={text(copy, 'results.yield')} detail={view.annualKwh === null && view.specificYield !== null ? text(copy, 'results.yieldWhenSizeUnknown') : text(copy, 'results.pvgisSource', { database: view.radiationDb, years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '' })} value={view.specificYield === null ? null : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}`} placeholder={text(copy, 'results.waiting')} />
-      <Figure label={text(copy, 'results.split')} detail={text(copy, 'results.profileSource')} value={view.balance ? text(copy, 'results.selfLine', { self: formatNumber(view.balance.selfConsumedKwh), exported: formatNumber(view.balance.exportedKwh) }) : null} placeholder={text(copy, 'results.generationUnknown')} />
+      <Figure label={text(copy, 'results.split')} detail={text(copy, 'results.profileSource')} value={splitText} placeholder={text(copy, 'results.generationUnknown')} />
       {lines.showMoney ? <Figure label={text(copy, 'costs.year1')} detail={text(copy, 'costs.indicative')} value={lines.year1} placeholder={text(copy, 'costs.notYet')} /> : <p>{text(copy, 'costs.notYet')}</p>}
       {lines.showMoney ? <Figure label={text(copy, 'costs.payback')} detail={text(copy, 'costs.indicative')} value={lines.payback} placeholder={text(copy, 'costs.notYet')} /> : null}
       {lines.cumulative && lines.cumulativeBasis === 'net' ? <Figure label={lines.cumulativeLabel} detail={text(copy, 'costs.indicative')} value={lines.cumulative} placeholder={text(copy, 'costs.notYet')} /> : null}
@@ -1179,7 +1204,39 @@ function Results({
   );
 }
 
-function Charts({ copy, view, hideMonthly = false, importGbp = null, exportGbp = null }: { copy: CopyTree; view: ReturnType<typeof buildAssessment>; hideMonthly?: boolean; importGbp?: number | null; exportGbp?: number | null }) {
+function SummaryStrip({
+  copy,
+  view,
+  lines,
+  selfKwh,
+  exportKwh,
+  importGbp,
+  exportGbp,
+}: {
+  copy: CopyTree;
+  view: ReturnType<typeof buildAssessment>;
+  lines: ReturnType<typeof costLines>;
+  selfKwh: number | null;
+  exportKwh: number | null;
+  importGbp: number | null;
+  exportGbp: number | null;
+}) {
+  const self = selfKwh ?? view.balance?.selfConsumedKwh ?? null;
+  const exported = exportKwh ?? view.balance?.exportedKwh ?? null;
+  const parts = self !== null && exported !== null && importGbp !== null && exportGbp !== null ? year1Parts(self, exported, importGbp, exportGbp) : null;
+  const share = self !== null && exported !== null ? splitShare(self, exported).selfPct : null;
+  if (view.annualKwh === null && !parts && !lines.payback) return null;
+  return (
+    <div className="lss-pvf-strip" aria-label={text(copy, 'results.title')}>
+      <p><span>{text(copy, 'results.generation')}</span><strong>{view.annualKwh === null ? '—' : `${formatNumber(view.annualKwh, 0)} kWh`}</strong></p>
+      <p><span>{text(copy, 'costs.year1')}</span><strong>{parts ? formatGbp(parts.total) : lines.year1 ?? '—'}</strong></p>
+      <p><span>{text(copy, 'costs.payback')}</span><strong>{lines.payback ?? '—'}</strong></p>
+      <p><span>{text(copy, 'results.usedOnSite')}</span><strong>{share === null ? '—' : `${formatNumber(share, 0)}%`}</strong></p>
+    </div>
+  );
+}
+
+function Charts({ copy, view, hideMonthly = false, importGbp = null, exportGbp = null, selfKwh = null, exportKwh = null }: { copy: CopyTree; view: ReturnType<typeof buildAssessment>; hideMonthly?: boolean; importGbp?: number | null; exportGbp?: number | null; selfKwh?: number | null; exportKwh?: number | null }) {
   if (!view.balance) return null;
   const monthly: ChartRow[] = view.balance.monthlyGenerationKwh.map((generation, index) => ({
     label: list(copy, 'costs.months')[index] ?? MONTHS[index],
@@ -1191,13 +1248,15 @@ function Charts({ copy, view, hideMonthly = false, importGbp = null, exportGbp =
     generation,
     load: series.load[hour] ?? 0,
   }));
+  const splitSelf = selfKwh ?? view.balance.selfConsumedKwh;
+  const splitExport = exportKwh ?? view.balance.exportedKwh;
   return (
     <>
       {hideMonthly ? null : (
         <MonthlyChart title={text(copy, 'results.chartMonthly')} values={monthly.map((row) => row.generation)} labels={monthly.map((row) => row.label)} load={monthly.map((row) => row.load)} money={importGbp !== null && exportGbp !== null ? monthlyMoney(monthly, importGbp, exportGbp) : null} copy={copy} />
       )}
       <DayChart title={text(copy, 'results.chartDay')} summary={text(copy, 'results.chartDaySummary')} summer={toDay(view.balance.summerDay)} winter={toDay(view.balance.winterDay)} copy={copy} />
-      <SplitDonut title={text(copy, 'results.chartSplit')} summary={text(copy, 'results.chartSplitSummary')} selfKwh={view.balance.selfConsumedKwh} exportKwh={view.balance.exportedKwh} importGbp={importGbp} exportGbp={exportGbp} copy={copy} />
+      <SplitDonut title={text(copy, 'results.chartSplit')} summary={`${text(copy, 'results.chartSplitSummary')} ${text(copy, 'results.year1Note')}`} selfKwh={splitSelf} exportKwh={splitExport} importGbp={importGbp} exportGbp={exportGbp} copy={copy} />
     </>
   );
 }

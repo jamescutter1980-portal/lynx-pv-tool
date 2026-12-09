@@ -2,7 +2,7 @@
 import { h, render } from 'preact';
 import { afterEach, describe, expect, it } from 'vitest';
 import copyFile from '../../lynx-pv-tool/copy/en-GB.json';
-import { DayChart, MonthlyChart, dayBands, monthlyMoney, prefersReducedMotion, splitShare, type ChartRow } from './charts';
+import { DayChart, MonthlyChart, dayBands, monthlyMoney, niceTicks, prefersReducedMotion, splitShare, year1Parts, type ChartRow } from './charts';
 import type { CopyTree } from './i18n';
 
 const copy = copyFile as CopyTree;
@@ -26,6 +26,18 @@ describe('chart mapping', () => {
   it('reports the self-consumed share of generation', () => {
     expect(splitShare(60, 40)).toEqual({ selfPct: 60, exportPct: 40 });
     expect(splitShare(0, 0)).toEqual({ selfPct: 0, exportPct: 0 });
+  });
+
+  it('uses the same year-1 saving for the headline and the self-consumed plus export pounds', () => {
+    const selfKwh = 8794.544776772185;
+    const exportKwh = 7587.075223227818;
+    const parts = year1Parts(selfKwh, exportKwh, 0.28, 0.09);
+    expect(parts.total).toBeCloseTo(selfKwh * 0.28 + exportKwh * 0.09, 6);
+    expect(parts.selfRounded + parts.exportRounded).toBe(parts.totalRounded);
+  });
+
+  it('labels axes with rounded steps', () => {
+    expect(niceTicks(2098)).toEqual([0, 500, 1000, 1500, 2000, 2500]);
   });
 });
 
