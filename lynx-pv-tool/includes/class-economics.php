@@ -60,8 +60,15 @@ class Lynx_Pv_Tool_Economics {
         $defaults = array(
             'costs_example' => '0',
             'kwp_per_m2' => '',
-            'import_pence' => '',
-            'export_pence' => '',
+            'import_pence' => '28',
+            'export_pence' => '9',
+            'grid_connection_gbp' => '',
+            'grid_connection_threshold_kwp' => '50',
+            'roof_gbp_tile_slate' => '',
+            'roof_gbp_trapezoidal' => '',
+            'roof_gbp_standing_seam' => '',
+            'roof_gbp_flat' => '',
+            'roof_spread_percent' => '',
             'self_percent' => '',
             'inflation_percent' => '',
             'om_per_kwp' => '',
@@ -104,6 +111,15 @@ class Lynx_Pv_Tool_Economics {
         }
         $public = self::public_payload($settings);
         $public['bands'] = $bands;
+        $public['roofRates'] = array(
+            'tileSlate' => self::number_or_null($settings['roof_gbp_tile_slate'] ?? ''),
+            'trapezoidal' => self::number_or_null($settings['roof_gbp_trapezoidal'] ?? ''),
+            'standingSeam' => self::number_or_null($settings['roof_gbp_standing_seam'] ?? ''),
+            'flat' => self::number_or_null($settings['roof_gbp_flat'] ?? ''),
+        );
+        $public['roofSpreadPercent'] = self::number_or_null($settings['roof_spread_percent'] ?? '');
+        $public['gridConnectionGbp'] = self::number_or_null($settings['grid_connection_gbp'] ?? '');
+        $public['gridThresholdKwp'] = self::number_or_null($settings['grid_connection_threshold_kwp'] ?? '');
         return $public;
     }
 
@@ -146,8 +162,20 @@ class Lynx_Pv_Tool_Economics {
         $flag = $keep('costs_example');
         $clean['costs_example'] = $flag !== null ? ($flag === '1' ? '1' : '0') : (empty($input['costs_example']) ? '0' : '1');
         $clean['kwp_per_m2'] = $keep('kwp_per_m2') ?? self::decimal($input['kwp_per_m2'] ?? '', 0, 2);
-        $clean['import_pence'] = $keep('import_pence') ?? self::decimal($input['import_pence'] ?? '', 0, 200);
-        $clean['export_pence'] = $keep('export_pence') ?? self::decimal($input['export_pence'] ?? '', 0, 200);
+        $clean['import_pence'] = $keep('import_pence') ?? self::pence_or_default($input['import_pence'] ?? '', '28');
+        $clean['export_pence'] = $keep('export_pence') ?? self::pence_or_default($input['export_pence'] ?? '', '9');
+        $clean['grid_connection_gbp'] = $keep('grid_connection_gbp') ?? self::decimal($input['grid_connection_gbp'] ?? '', 0, 1000000);
+        $kept_threshold = $keep('grid_connection_threshold_kwp');
+        if ($kept_threshold !== null) {
+            $clean['grid_connection_threshold_kwp'] = $kept_threshold !== '' ? $kept_threshold : '50';
+        } else {
+            $threshold = self::decimal($input['grid_connection_threshold_kwp'] ?? '', 0, 100000);
+            $clean['grid_connection_threshold_kwp'] = $threshold !== '' ? $threshold : '50';
+        }
+        foreach (array('roof_gbp_tile_slate', 'roof_gbp_trapezoidal', 'roof_gbp_standing_seam', 'roof_gbp_flat') as $roof_key) {
+            $clean[$roof_key] = $keep($roof_key) ?? self::decimal($input[$roof_key] ?? '', 0, 10000);
+        }
+        $clean['roof_spread_percent'] = $keep('roof_spread_percent') ?? self::decimal($input['roof_spread_percent'] ?? '', 0, 80);
         $clean['self_percent'] = $keep('self_percent') ?? self::decimal($input['self_percent'] ?? '', 0, 100);
         $clean['inflation_percent'] = $keep('inflation_percent') ?? self::decimal($input['inflation_percent'] ?? '', 0, 20);
         $clean['om_per_kwp'] = $keep('om_per_kwp') ?? self::decimal($input['om_per_kwp'] ?? '', 0, 500);
@@ -214,6 +242,13 @@ class Lynx_Pv_Tool_Economics {
         $settings['carbon_kg_per_kwh'] = (string) $example['carbonKgPerKwh'];
         $settings['carbon_source'] = (string) $example['carbonSource'];
         $settings['carbon_year'] = (string) $example['carbonYear'];
+        $settings['grid_connection_gbp'] = isset($example['gridConnectionGbp']) ? (string) $example['gridConnectionGbp'] : '';
+        $roofs = is_array($example['roofGbpPerKwp'] ?? null) ? $example['roofGbpPerKwp'] : array();
+        $settings['roof_gbp_tile_slate'] = isset($roofs['tileSlate']) ? (string) $roofs['tileSlate'] : '';
+        $settings['roof_gbp_trapezoidal'] = isset($roofs['trapezoidal']) ? (string) $roofs['trapezoidal'] : '';
+        $settings['roof_gbp_standing_seam'] = isset($roofs['standingSeam']) ? (string) $roofs['standingSeam'] : '';
+        $settings['roof_gbp_flat'] = isset($roofs['flat']) ? (string) $roofs['flat'] : '';
+        $settings['roof_spread_percent'] = isset($example['roofSpreadPercent']) ? (string) $example['roofSpreadPercent'] : '';
         $prices = is_array($example['bandsPerKwp'] ?? null) ? $example['bandsPerKwp'] : array();
         foreach (self::band_edges() as $band) {
             $pair = $prices[$band['id']] ?? array();
@@ -275,5 +310,15 @@ class Lynx_Pv_Tool_Economics {
             return '';
         }
         return rtrim(rtrim(sprintf('%.4F', $number), '0'), '.');
+    }
+
+    /**
+     * A blank import or export rate keeps the client default. It is not treated as zero.
+     *
+     * @param mixed $value
+     */
+    private static function pence_or_default($value, $fallback) {
+        $pence = self::decimal($value, 0, 200);
+        return $pence !== '' ? $pence : $fallback;
     }
 }

@@ -187,8 +187,12 @@ class PluginTest extends TestCase {
         $this->assertArrayNotHasKey('residentialMode', $config['flags']);
         $this->assertSame(array(), $config['contact']);
         $this->assertFalse($config['economics']['example']);
-        $this->assertNull($config['economics']['importPence']);
-        $this->assertNull($config['economics']['exportPence']);
+        $this->assertEqualsWithDelta(28, $config['economics']['importPence'], 0.001);
+        $this->assertEqualsWithDelta(9, $config['economics']['exportPence'], 0.001);
+        $this->assertArrayNotHasKey('gridConnectionGbp', $config['economics']);
+        $this->assertArrayNotHasKey('roofRates', $config['economics']);
+        $this->assertStringNotContainsString('1500', $encoded);
+        $this->assertStringNotContainsString('800', $encoded);
         $this->assertNull($config['economics']['kwpPerM2']);
         $this->assertNull($config['economics']['omPerKwp']);
         $this->assertSame(0.177, $config['economics']['carbonKgPerKwh']);
@@ -386,6 +390,122 @@ class PluginTest extends TestCase {
         $this->assertSame('1', $filled['costs_example']);
         $this->assertNotSame('', $filled['capex_to250_low']);
         $this->assertTrue(Lynx_Pv_Tool_Economics::costs_filled($filled));
+        $this->assertSame('800', $filled['roof_gbp_tile_slate']);
+        $this->assertSame('710', $filled['roof_gbp_flat']);
+        $this->assertSame('1500', $filled['grid_connection_gbp']);
+        $this->assertSame('28', Lynx_Pv_Tool_Options::defaults()['import_pence']);
+        $this->assertSame('9', Lynx_Pv_Tool_Options::defaults()['export_pence']);
+        $this->assertSame('', Lynx_Pv_Tool_Options::defaults()['grid_connection_gbp']);
+        $this->assertSame('50', Lynx_Pv_Tool_Options::defaults()['grid_connection_threshold_kwp']);
+    }
+
+    public function test_roof_price_grid_line_and_rate_override(): void {
+        $this->assertSame('tileSlate', Lynx_Pv_Tool_Quote::roof_group('pitched_slate'));
+        $this->assertSame('flat', Lynx_Pv_Tool_Quote::roof_group('flat_other'));
+        $this->assertNull(Lynx_Pv_Tool_Quote::roof_group('pitched_unknown'));
+        $rates = array('tileSlate' => 800, 'trapezoidal' => 650, 'standingSeam' => 760, 'flat' => 710);
+        $bands = array(array('id' => 'to250', 'min' => 50, 'max' => 250, 'minInclusive' => true, 'maxInclusive' => true, 'lowPerKwp' => 1000, 'highPerKwp' => 1100));
+        $over = Lynx_Pv_Tool_Quote::calculate(array(
+            'annualKwh' => 10000,
+            'kwp' => 60,
+            'profileSelfKwh' => 4000,
+            'profileExportKwh' => 6000,
+            'importGbp' => 0.28,
+            'exportGbp' => 0.09,
+            'inflationPercent' => 0,
+            'degradationPercent' => 0,
+            'years' => 1,
+            'omPerKwp' => 0,
+            'bands' => $bands,
+            'roofPlanes' => array(array('kwp' => 60, 'mount' => 'pitched_tile')),
+            'roofRates' => $rates,
+            'roofSpreadPercent' => 10,
+            'gridConnectionGbp' => 1500,
+            'gridThresholdKwp' => 50,
+        ));
+        $this->assertSame('roof', $over['pricingBasis']);
+        $this->assertEqualsWithDelta(60 * 800 * 0.9, $over['capexLow'], 0.01);
+        $this->assertTrue($over['gridApplies']);
+        $this->assertEqualsWithDelta(1500, $over['gridGbp'], 0.01);
+        $this->assertEqualsWithDelta(($over['capexLow'] + 1500) / $over['year1Saving'], $over['paybackLow'], 0.01);
+        $under = Lynx_Pv_Tool_Quote::calculate(array(
+            'annualKwh' => 10000,
+            'kwp' => 50,
+            'profileSelfKwh' => 4000,
+            'profileExportKwh' => 6000,
+            'importGbp' => 0.28,
+            'exportGbp' => 0.09,
+            'bands' => $bands,
+            'roofPlanes' => array(array('kwp' => 50, 'mount' => 'flat_membrane')),
+            'roofRates' => $rates,
+            'roofSpreadPercent' => 10,
+            'gridConnectionGbp' => 1500,
+            'gridThresholdKwp' => 50,
+        ));
+        $this->assertFalse($under['gridApplies']);
+        $this->assertNull($under['gridGbp']);
+        $this->assertEqualsWithDelta(50 * 710 * 0.9, $under['capexLow'], 0.01);
+        $blank = Lynx_Pv_Tool_Quote::calculate(array(
+            'annualKwh' => 10000,
+            'kwp' => 60,
+            'profileSelfKwh' => 4000,
+            'profileExportKwh' => 6000,
+            'importGbp' => 0.28,
+            'exportGbp' => 0.09,
+            'bands' => $bands,
+            'roofPlanes' => array(array('kwp' => 60, 'mount' => 'pitched_tile')),
+            'roofRates' => $rates,
+            'gridConnectionGbp' => null,
+            'gridThresholdKwp' => 50,
+        ));
+        $this->assertTrue($blank['gridApplies']);
+        $this->assertNull($blank['gridGbp']);
+        $fallback = Lynx_Pv_Tool_Quote::calculate(array(
+            'annualKwh' => 10000,
+            'kwp' => 60,
+            'profileSelfKwh' => 4000,
+            'profileExportKwh' => 6000,
+            'importGbp' => 0.28,
+            'exportGbp' => 0.09,
+            'bands' => $bands,
+            'roofPlanes' => array(array('kwp' => 60, 'mount' => 'pitched_tile')),
+            'roofRates' => array('tileSlate' => null, 'trapezoidal' => null, 'standingSeam' => null, 'flat' => null),
+            'gridThresholdKwp' => 50,
+        ));
+        $this->assertSame('band', $fallback['pricingBasis']);
+        $this->assertEqualsWithDelta(60000, $fallback['capexLow'], 0.01);
+        $defaults = Lynx_Pv_Tool_Options::defaults();
+        $from_defaults = Lynx_Pv_Tool_Quote::from_request(array(
+            'annualKwh' => 1000,
+            'kwp' => 10,
+            'profileSelfKwh' => 500,
+            'profileExportKwh' => 500,
+            'importRate' => '',
+            'exportRate' => '',
+        ), $defaults);
+        $this->assertEqualsWithDelta(500 * 0.28 + 500 * 0.09, $from_defaults['year1Saving'], 0.01);
+        $visitor = Lynx_Pv_Tool_Quote::from_request(array(
+            'annualKwh' => 1000,
+            'kwp' => 10,
+            'profileSelfKwh' => 500,
+            'profileExportKwh' => 500,
+            'importRate' => '40',
+            'exportRate' => '12',
+            'usePence' => true,
+        ), $defaults);
+        $this->assertEqualsWithDelta(500 * 0.4 + 500 * 0.12, $visitor['year1Saving'], 0.01);
+        $admin = $defaults;
+        $admin['import_pence'] = '30';
+        $admin['export_pence'] = '10';
+        $overridden = Lynx_Pv_Tool_Quote::from_request(array(
+            'annualKwh' => 1000,
+            'kwp' => 10,
+            'profileSelfKwh' => 500,
+            'profileExportKwh' => 500,
+            'importRate' => '',
+            'exportRate' => '',
+        ), $admin);
+        $this->assertEqualsWithDelta(500 * 0.3 + 500 * 0.1, $overridden['year1Saving'], 0.01);
     }
 
     /**

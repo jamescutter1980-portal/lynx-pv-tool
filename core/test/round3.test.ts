@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import copyFile from '../../lynx-pv-tool/copy/en-GB.json';
-import { projectCosts, type CostBand } from '../src/finance';
+import { projectCosts, roofGroup, type CostBand } from '../src/finance';
 import { ukLongDate } from '../../app/src/format';
 import { costLines, type Economics } from '../../app/src/money';
-import { initialState, siteCanContinue } from '../../app/src/state';
+import { initialState, siteCanContinue, withRateDefaults } from '../../app/src/state';
 import type { CopyTree } from '../../app/src/i18n';
 import { readFileSync } from 'node:fs';
 
@@ -94,5 +94,118 @@ describe('round 3', () => {
     expect(siteCanContinue({ ...base, locationSkipped: true })).toBe(true);
     expect(siteCanContinue({ ...base, lat: 53.38, pinConfirmed: true })).toBe(true);
     expect(siteCanContinue({ ...base, locationSkipped: true, siteType: '' })).toBe(false);
+  });
+
+  it('prices a roof type, falls back to size bands, and adds grid connection only above 50 kWp', () => {
+    const rates = { tileSlate: 800, trapezoidal: 650, standingSeam: 760, flat: 710 };
+    const bands = edges.map((band) => ({ ...band, lowPerKwp: 1000, highPerKwp: 1100 }));
+    const shared = {
+      annualKwh: 10000,
+      profileSelfKwh: 4000,
+      profileExportKwh: 6000,
+      selfPercent: null,
+      importGbp: 0.28,
+      exportGbp: 0.09,
+      inflationPercent: 0,
+      degradationPercent: 0,
+      years: 1,
+      omPerKwp: 0,
+      bands,
+      userCapex: null,
+      carbonKgPerKwh: null,
+      roofRates: rates,
+      roofSpreadPercent: 10,
+      gridConnectionGbp: 1500,
+      gridThresholdKwp: 50,
+    };
+    const tile = projectCosts({ ...shared, kwp: 60, roofPlanes: [{ kwp: 60, mount: 'pitched_tile' }] });
+    expect(roofGroup('pitched_slate')).toBe('tileSlate');
+    expect(roofGroup('flat_membrane')).toBe('flat');
+    expect(tile.pricingBasis).toBe('roof');
+    expect(tile.capexLow).toBeCloseTo(60 * 800 * 0.9, 5);
+    expect(tile.capexHigh).toBeCloseTo(60 * 800 * 1.1, 5);
+    expect(tile.gridApplies).toBe(true);
+    expect(tile.gridGbp).toBe(1500);
+    expect(tile.paybackLow).toBeCloseTo(((tile.capexLow ?? 0) + 1500) / (tile.year1Saving ?? 1), 5);
+    const flat = projectCosts({ ...shared, kwp: 18, roofPlanes: [{ kwp: 18, mount: 'flat_concrete' }] });
+    expect(flat.pricingBasis).toBe('roof');
+    expect(flat.capexLow).toBeCloseTo(18 * 710 * 0.9, 5);
+    expect(flat.gridApplies).toBe(false);
+    expect(flat.gridGbp).toBeNull();
+    const atLimit = projectCosts({ ...shared, kwp: 50, roofPlanes: [{ kwp: 50, mount: 'pitched_metal' }] });
+    expect(atLimit.gridApplies).toBe(false);
+    expect(atLimit.capexLow).toBeCloseTo(50 * 650 * 0.9, 5);
+    const pending = projectCosts({ ...shared, kwp: 60, gridConnectionGbp: null, roofPlanes: [{ kwp: 60, mount: 'pitched_tile' }] });
+    expect(pending.gridApplies).toBe(true);
+    expect(pending.gridGbp).toBeNull();
+    expect(pending.paybackLow).toBeCloseTo((pending.capexLow ?? 0) / (pending.year1Saving ?? 1), 5);
+    const fallback = projectCosts({
+      ...shared,
+      kwp: 60,
+      roofRates: { tileSlate: null, trapezoidal: null, standingSeam: null, flat: null },
+      roofPlanes: [{ kwp: 60, mount: 'pitched_tile' }],
+    });
+    expect(fallback.pricingBasis).toBe('band');
+    expect(fallback.capexLow).toBeCloseTo(60000, 5);
+    const lines = costLines(copy, {
+      example: true,
+      kwpPerM2: null,
+      importPence: 28,
+      exportPence: 9,
+      selfPercent: null,
+      inflationPercent: null,
+      omPerKwp: null,
+      degradationPercent: null,
+      years: null,
+      carbonKgPerKwh: null,
+      carbonSource: '',
+      carbonYear: '',
+      bands: [],
+    } satisfies Economics, tile, { ...initialState(), importRate: '28', exportRate: '9', usePence: true });
+    expect(lines.exclusions).toBe('Excludes VAT, scaffolding and grid connection costs.');
+    expect(lines.gridLine).toContain('£1,500');
+    expect(lines.gridLine).toContain('Connection Offer Expenses');
+    expect(lines.tariff.join(' ')).toContain('Import rate used: 28 pence per kWh');
+    expect(lines.tariff.join(' ')).toContain('Export rate used: 9 pence per kWh');
+    const hidden = costLines(copy, {
+      example: false,
+      kwpPerM2: null,
+      importPence: 28,
+      exportPence: 9,
+      selfPercent: null,
+      inflationPercent: null,
+      omPerKwp: null,
+      degradationPercent: null,
+      years: null,
+      carbonKgPerKwh: null,
+      carbonSource: '',
+      carbonYear: '',
+      bands: [],
+    }, pending, initialState());
+    expect(hidden.gridLine).toBe('Grid connection costs for systems over 50 kWp will be confirmed by a member of our team.');
+    const under = costLines(copy, {
+      example: false,
+      kwpPerM2: null,
+      importPence: 28,
+      exportPence: 9,
+      selfPercent: null,
+      inflationPercent: null,
+      omPerKwp: null,
+      degradationPercent: null,
+      years: null,
+      carbonKgPerKwh: null,
+      carbonSource: '',
+      carbonYear: '',
+      bands: [],
+    }, flat, initialState());
+    expect(under.gridLine).toBeNull();
+    expect(under.exclusions).toContain('Excludes VAT');
+    const filled = withRateDefaults(initialState(), 28, 9);
+    expect(filled.importRate).toBe('28');
+    expect(filled.exportRate).toBe('9');
+    expect(filled.usePence).toBe(true);
+    expect(withRateDefaults({ ...filled, importRate: '31', exportRate: '4' }, 28, 9).importRate).toBe('31');
+    expect(withRateDefaults(initialState(), 30, 11).importRate).toBe('30');
+    expect(withRateDefaults(initialState(), 30, 11).exportRate).toBe('11');
   });
 });

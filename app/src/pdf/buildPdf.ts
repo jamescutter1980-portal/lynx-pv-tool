@@ -41,6 +41,7 @@ export interface PdfReport {
   costsTitle: string;
   costsEmpty: string;
   costs: Array<{ label: string; value: string; icon: IconName }>;
+  costNotes: string[];
   cashflow: Array<{ year: number; cumulative: number }> | null;
   breakevenYear: number | null;
   breakevenMark: string;
@@ -175,6 +176,13 @@ function drawCosts(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
     });
     top -= 2 * (cardH + gap) + 8;
   }
+  input.costNotes.forEach((note) => {
+    wrap(note, fonts.regular, 10, PAGE_WIDTH - MARGIN * 2).forEach((line) => {
+      page.drawText(line, { x: MARGIN, y: top, size: 10, font: fonts.regular, color: DARK });
+      top -= 13;
+    });
+    top -= 4;
+  });
   if (input.cashflow && input.cashflow.length > 1) {
     page.drawText(input.cashTitle, { x: MARGIN, y: top, size: 12, font: fonts.semibold, color: DARK });
     top -= 14;

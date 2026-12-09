@@ -20,7 +20,7 @@
       "step": "installPlugin",
       "pluginZipFile": {
         "resource": "url",
-        "url": "https://raw.githubusercontent.com/jamescutter1980-portal/lynx-pv-tool/grok/plugin-fixes-3/dist/lynx-pv-tool-0.3.2.zip"
+        "url": "https://raw.githubusercontent.com/jamescutter1980-portal/lynx-pv-tool/grok/plugin-fixes-3/dist/lynx-pv-tool-0.3.3.zip"
       }
     },
     {

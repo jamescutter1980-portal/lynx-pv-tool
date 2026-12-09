@@ -91,6 +91,8 @@ export interface CostLines {
   showMoney: boolean;
   cumulativeLabel: string;
   cumulativeBasis: 'net' | 'gross' | 'none';
+  gridLine: string | null;
+  exclusions: string | null;
 }
 
 function rangeGbp(low: number | null, high: number | null): string | null {
@@ -141,6 +143,8 @@ export function costLines(copy: CopyTree, economics: Economics, result: ProjectR
       showMoney: false,
       cumulativeLabel: grossLabel || netLabel,
       cumulativeBasis: 'none',
+      gridLine: gridSentence(copy, result),
+      exclusions: null,
     };
   }
   const capex = rangeGbp(result.capexLow, result.capexHigh);
@@ -198,6 +202,12 @@ export function costLines(copy: CopyTree, economics: Economics, result: ProjectR
   if (economics.years !== null) {
     tariff.push(text(copy, 'costs.yearsSetting', { value: formatNumber(economics.years, 0) }));
   }
+  const importUsed = statedRate(state.importRate, state.usePence, economics.importPence);
+  const exportUsed = statedRate(state.exportRate, state.usePence, economics.exportPence);
+  if (importUsed) tariff.push(text(copy, 'costs.ratesImport', { value: importUsed }));
+  if (exportUsed) tariff.push(text(copy, 'costs.ratesExport', { value: exportUsed }));
+  const gridLine = gridSentence(copy, result);
+  const exclusions = capex ? text(copy, 'costs.exclusions') : null;
   return {
     capex,
     year1,
@@ -212,5 +222,21 @@ export function costLines(copy: CopyTree, economics: Economics, result: ProjectR
     showMoney: capex !== null || year1 !== null || payback !== null || cumulative !== null,
     cumulativeLabel,
     cumulativeBasis: result.savingBasis,
+    gridLine,
+    exclusions,
   };
+}
+
+function statedRate(entered: string, usePence: boolean, fallbackPence: number | null): string | null {
+  if (entered.trim() !== '') {
+    return `${entered.trim()} ${usePence ? 'pence' : 'pounds'} per kWh`;
+  }
+  if (fallbackPence === null) return null;
+  return `${formatNumber(fallbackPence, 0)} pence per kWh`;
+}
+
+function gridSentence(copy: CopyTree, result: ProjectResult): string | null {
+  if (!result.gridApplies) return null;
+  if (result.gridGbp === null) return text(copy, 'costs.gridPending');
+  return text(copy, 'costs.gridSet', { amount: formatGbp(result.gridGbp) });
 }

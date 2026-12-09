@@ -2,6 +2,12 @@
 
 Dates are UK time.
 
+## 0.3.3 — 9 December 2026
+
+* A system over the grid-connection threshold, 50 kWp unless that setting is changed, shows its own grid-connection line. When an amount is saved it is added to the cost used for payback and the net saving. When the amount is empty, the page says the cost will be confirmed. The amount is not a plugin default.
+* Installation cost can be a price per kWp for tile or slate, trapezoidal metal, standing seam, and flat roofs. Size-band prices are used when that roof group has no price. A spread percent, if set, shows a low and a high. The installation line says it excludes VAT, scaffolding and grid connection costs.
+* The import rate starts at 28 pence per kWh and the export rate at 9 pence per kWh. Both are filled in on the energy step, can be changed there, and can be changed in the settings. The results and the PDF state the rates used. Exported electricity uses the export rate.
+
 ## 0.3.2 — 9 December 2026
 
 * Each roof starts at 35 degrees of tilt and 180 degrees (south). Both can be changed. Flat-roof racking tilt is still unset, so 35 is used until the visitor changes it. The page says these are starting values.

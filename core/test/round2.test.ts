@@ -198,6 +198,9 @@ describe('figures before cost settings', () => {
       cumulativeNetLow: null,
       cumulativeNetHigh: null,
       savingBasis: 'none',
+      gridApplies: false,
+      gridGbp: null,
+      pricingBasis: 'none',
     }, draft);
     expect(lines.showMoney).toBe(false);
     expect(view.annualKwh).not.toBeNull();

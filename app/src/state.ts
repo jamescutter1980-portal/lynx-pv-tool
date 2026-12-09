@@ -148,6 +148,19 @@ export function initialState(): ToolState {
 
 const STORAGE_KEY = 'lss-pvf-draft-v1';
 
+/** Fill empty rate boxes from the admin defaults. The figures are pence. */
+export function withRateDefaults(state: ToolState, importPence: number | null, exportPence: number | null): ToolState {
+  const importEmpty = state.importRate.trim() === '';
+  const exportEmpty = state.exportRate.trim() === '';
+  if (!importEmpty && !exportEmpty) return state;
+  return {
+    ...state,
+    importRate: importEmpty && importPence !== null ? String(importPence) : state.importRate,
+    exportRate: exportEmpty && exportPence !== null ? String(exportPence) : state.exportRate,
+    usePence: importEmpty || exportEmpty ? true : state.usePence,
+  };
+}
+
 export function siteCanContinue(state: Pick<ToolState, 'postcode' | 'lat' | 'pinConfirmed' | 'locationSkipped' | 'siteType'>): boolean {
   if (!state.siteType) {
     return false;

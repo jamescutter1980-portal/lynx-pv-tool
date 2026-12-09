@@ -3,8 +3,16 @@
   "note": "Round placeholders so a local demo can draw a chart. They are not Lynx quotes, not a supplier tariff, and not a survey of installed prices.",
   "kwpPerM2": 0.18,
   "kwpPerM2Note": "180 watts per square metre, a round demonstration density. Not a Lynx module layout.",
-  "importPence": 25,
-  "exportPence": 8,
+  "importPence": 28,
+  "exportPence": 9,
+  "gridConnectionGbp": 1500,
+  "roofSpreadPercent": 10,
+  "roofGbpPerKwp": {
+    "tileSlate": 800,
+    "trapezoidal": 650,
+    "standingSeam": 760,
+    "flat": 710
+  },
   "selfPercent": 40,
   "inflationPercent": 2,
   "omPerKwp": 12,

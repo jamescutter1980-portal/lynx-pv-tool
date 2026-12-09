@@ -8,7 +8,7 @@ import { costLines, economicsFrom } from './money';
 import { list, text, type CopyTree } from './i18n';
 import type { MapHandle } from './map/createMap';
 import { annualLoad, buildAssessment, panelDensity, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
-import { emptyPlane, focusTargetForError, initialState, loadDraft, planePitchDefault, saveDraft, siteCanContinue, type PlaneDraft, type ToolState } from './state';
+import { emptyPlane, focusTargetForError, initialState, loadDraft, planePitchDefault, saveDraft, siteCanContinue, withRateDefaults, type PlaneDraft, type ToolState } from './state';
 
 const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
 
@@ -99,14 +99,6 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   const heading = title || config.toolTitle || text(copy, 'toolName');
 
   useEffect(() => {
-    setState((current) => ({
-      ...current,
-      lossPercent: current.lossPercent || String(numberFrom(assumptions, 'pvgis.lossPercent') ?? ''),
-      kMatch: current.kMatch || String(numberFrom(assumptions, 'match.kDefault') ?? ''),
-    }));
-  }, [assumptions]);
-
-  useEffect(() => {
     saveDraft(state);
   }, [state]);
 
@@ -133,6 +125,13 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   }, [state.step, config]);
 
   const economics = economicsFrom(config);
+  useEffect(() => {
+    setState((current) => withRateDefaults({
+      ...current,
+      lossPercent: current.lossPercent || String(numberFrom(assumptions, 'pvgis.lossPercent') ?? ''),
+      kMatch: current.kMatch || String(numberFrom(assumptions, 'match.kDefault') ?? ''),
+    }, economics.importPence, economics.exportPence));
+  }, [assumptions, economics.importPence, economics.exportPence]);
   const density = useMemo(() => panelDensity(economics.kwpPerM2, assumptions), [economics.kwpPerM2, assumptions]);
   const prepared = useMemo(() => preparePlanes(state, assumptions, density.kwpPerM2), [state, assumptions, density.kwpPerM2]);
   const blocked = shadeBlocks(state, assumptions);
@@ -254,6 +253,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
     exportRate: state.exportRate,
     usePence: state.usePence,
     userCapex: state.userCapex,
+    mounts: prepared.map((plane) => `${plane.draft.mount}:${plane.kwp ?? ''}`).join('|'),
   });
   useEffect(() => {
     if (view.annualKwh === null && view.kwp === null) {
@@ -273,6 +273,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
           exportRate: state.exportRate,
           usePence: state.usePence,
           userCapex: state.userCapex,
+          roofPlanes: prepared.map((plane) => ({ kwp: plane.kwp, mount: plane.draft.mount })),
         }),
       })
         .then(async (response) => {
@@ -519,6 +520,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
         ...(lines.payback ? [{ label: text(copy, 'costs.payback'), value: lines.payback, icon: 'sun' as const }] : []),
         ...(lines.cumulative && lines.cumulativeBasis === 'net' ? [{ label: lines.cumulativeLabel, value: lines.cumulative, icon: 'leaf' as const }] : []),
       ],
+      costNotes: [lines.gridLine, lines.exclusions].filter((line): line is string => Boolean(line)),
       cashflow: lines.capex || lines.cumulative ? money.cashflow : null,
       breakevenYear: money.breakevenYear,
       breakevenMark: money.breakevenYear === null ? '' : text(copy, 'costs.breakevenMark', { year: money.breakevenYear }),
@@ -743,6 +745,9 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 <input id="spend" inputMode="decimal" value={state.annualSpend} onInput={(event) => patch({ annualSpend: event.currentTarget.value })} />
               </Field>
               {load.source === 'derived' ? <p>{text(copy, 'energy.derived')}</p> : null}
+              {economics.importPence !== null && economics.exportPence !== null ? (
+                <p>{text(copy, 'energy.rateDefaults', { import: formatNumber(economics.importPence, 0), export: formatNumber(economics.exportPence, 0) })}</p>
+              ) : null}
               <Field id="import" label={text(copy, 'energy.import')} help={text(copy, 'energy.importHelp')} error={errors.import}>
                 <input id="import" inputMode="decimal" value={state.importRate} onInput={(event) => patch({ importRate: event.currentTarget.value })} />
               </Field>
@@ -846,6 +851,9 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 </div>
               ) : <p>{text(copy, 'costs.notYet')}</p>}
               {lines.cumulative && lines.cumulativeBasis === 'gross' ? <p>{lines.cumulativeLabel}: {lines.cumulative}</p> : null}
+              {lines.gridLine ? <p>{lines.gridLine}</p> : null}
+              {lines.exclusions ? <p>{lines.exclusions}</p> : null}
+              {lines.tariff.filter((line) => line.includes('rate used')).map((line) => <p key={line}>{line}</p>)}
               {money.cashflow && money.cashflow.length > 1 && (lines.capex || lines.cumulative) ? (
                 <section>
                   <h3>{text(copy, 'costs.chartCash')}</h3>
