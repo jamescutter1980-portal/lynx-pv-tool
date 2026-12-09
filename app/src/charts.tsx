@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { text, type CopyTree } from './i18n';
 import { formatGbp, formatNumber } from './format';
 
@@ -26,7 +26,68 @@ export function prefersReducedMotion(): boolean {
 }
 
 export function motionMs(): number {
-  return prefersReducedMotion() ? 0 : 400;
+  return prefersReducedMotion() ? 0 : 700;
+}
+
+/** Front-face height. The 3D cap sits on top and does not change this proportion. */
+export function barFrontHeight(value: number, max: number, plotH: number): number {
+  if (!(max > 0) || value <= 0 || !(plotH > 0)) return 0;
+  return (value / max) * plotH;
+}
+
+function useReveal() {
+  const ref = useRef<any>(null);
+  const reduced = prefersReducedMotion();
+  const [shown, setShown] = useState(reduced);
+  const [settled, setSettled] = useState(reduced);
+  useEffect(() => {
+    if (reduced) {
+      setShown(true);
+      setSettled(true);
+      return;
+    }
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver !== 'function') {
+      setShown(true);
+      setSettled(true);
+      return;
+    }
+    let revealed = false;
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
+      setShown(true);
+    };
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        reveal();
+        observer.disconnect();
+      }
+    }, { threshold: 0.2 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [reduced]);
+  useEffect(() => {
+    if (!shown || reduced) return;
+    const settle = window.setTimeout(() => setSettled(true), 1000);
+    return () => window.clearTimeout(settle);
+  }, [shown, reduced]);
+  const className = [reduced ? '' : 'lss-pvf-motion', shown ? 'is-in' : '', settled ? 'is-settled' : ''].filter(Boolean).join(' ');
+  return { ref, reduced, shown, className };
+}
+
+function useParallax(reduced: boolean) {
+  const [shift, setShift] = useState({ x: 0, y: 0 });
+  const move = (event: PointerEvent) => {
+    if (reduced || event.pointerType === 'touch' || window.matchMedia('(hover: none)').matches) return;
+    const box = (event.currentTarget as Element).getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    setShift({
+      x: ((event.clientX - box.left) / box.width - 0.5) * 6,
+      y: ((event.clientY - box.top) / box.height - 0.5) * 4,
+    });
+  };
+  return { shift, move, leave: () => setShift({ x: 0, y: 0 }) };
 }
 
 /** Rounded axis ticks that cover the series, such as 0, 500, 1,000, 1,500, 2,000. */
@@ -134,7 +195,7 @@ export function CountUp({ value, format }: { value: number; format: (n: number) 
     const start = performance.now();
     let frame = 0;
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / 400);
+      const t = Math.min(1, (now - start) / 700);
       setShown(value * (1 - (1 - t) ** 3));
       if (t < 1) frame = requestAnimationFrame(tick);
     };
@@ -158,6 +219,16 @@ function topBar(x: number, y: number, width: number, height: number, radius: num
   const r = Math.min(radius, width / 2, Math.max(height, 0));
   const bottom = y + height;
   return `M ${x} ${bottom} L ${x} ${y + r} Q ${x} ${y} ${x + r} ${y} L ${x + width - r} ${y} Q ${x + width} ${y} ${x + width} ${y + r} L ${x + width} ${bottom} Z`;
+}
+
+function extrudedBar(x: number, baseline: number, width: number, height: number) {
+  const depth = 6;
+  const lift = 4;
+  const top = baseline - height;
+  const front = topBar(x, top, width, Math.max(height, 0), Math.min(6, width / 2, Math.max(height, 0)));
+  const side = `M ${x + width} ${top} L ${x + width + depth} ${top - lift} L ${x + width + depth} ${baseline - lift} L ${x + width} ${baseline} Z`;
+  const cap = `M ${x} ${top} L ${x + width} ${top} L ${x + width + depth} ${top - lift} L ${x + depth} ${top - lift} Z`;
+  return { front, side, cap };
 }
 
 function Segment({ label, options, value, onChange }: { label: string; options: Array<{ id: string; label: string }>; value: string; onChange: (id: string) => void }) {
@@ -202,10 +273,11 @@ export function MonthlyChart({
   money?: number[] | null;
   copy?: CopyTree;
 }) {
+  const reveal = useReveal();
+  const parallax = useParallax(reveal.reduced);
   const [unit, setUnit] = useState<'kwh' | 'gbp'>('kwh');
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [readout, setReadout] = useState('');
-  const reduced = prefersReducedMotion();
   const narrow = useNarrow();
   const series = unit === 'gbp' && money ? money : values;
   const ticks = niceTicks(Math.max(...series, ...(hidden.use || !load || unit !== 'kwh' ? [0] : load), 1));
@@ -226,7 +298,7 @@ export function MonthlyChart({
     return generated;
   };
   return (
-    <section className="lss-pvf-chart" aria-label={title}>
+    <section ref={reveal.ref} className={`lss-pvf-chart ${reveal.className}`} aria-label={title} onPointerMove={parallax.move} onPointerLeave={parallax.leave}>
       <h3>{title}</h3>
       <p className="lss-pvf-intro">{copy ? text(copy, 'results.chartMonthlyIntro') : 'Generation each month, with electricity use.'}</p>
       <div className="lss-pvf-chart-tools">
@@ -257,7 +329,11 @@ export function MonthlyChart({
               <stop offset="0%" stop-color={CHART_COLOURS.generationDeep} />
               <stop offset="100%" stop-color={CHART_COLOURS.generation} />
             </linearGradient>
+            <filter id="lss-ground" x="-20%" y="-20%" width="140%" height="160%">
+              <feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="#3C3C3B" flood-opacity="0.2" />
+            </filter>
           </defs>
+          <rect x={left} y={plotTop} width={plotW} height={plotH} fill={CHART_COLOURS.generation} opacity="0.045" transform={`translate(${parallax.shift.x} ${parallax.shift.y})`} />
           <text x={left} y="16" fill={CHART_COLOURS.axis}>{unitLabel}</text>
           {ticks.map((tick) => (
             <g key={tick}>
@@ -268,32 +344,39 @@ export function MonthlyChart({
           {!hidden.gen ? series.map((value, index) => {
             const barW = slot * 0.62;
             const x = left + index * slot + (slot - barW) / 2;
+            const baseline = plotTop + plotH;
+            const scale = value / max;
             const y = yFor(value);
-            const h = Math.max(plotTop + plotH - y, 0);
+            const faces = extrudedBar(x, baseline, barW, plotH);
             const short = narrow ? (labels[index] ?? '').slice(0, 1) : labels[index];
             return (
               <g key={labels[index] ?? index}>
-                <path
-                  d={topBar(x, y, barW, h, 6)}
-                  className={reduced ? 'lss-pvf-bar' : 'lss-pvf-bar lss-pvf-rise'}
-                  fill="url(#lss-bar)"
-                  tabIndex={0}
-                  role="button"
-                  aria-label={describe(index)}
-                  style={{ transformOrigin: `${x + barW / 2}px ${plotTop + plotH}px` }}
-                  onPointerEnter={() => setReadout(describe(index))}
-                  onClick={() => setReadout(describe(index))}
-                  onFocus={() => setReadout(describe(index))}
-                />
-                <text x={x + barW / 2} y={plotTop + plotH + 18} text-anchor="middle" fill={CHART_COLOURS.axis}>{short}</text>
-                {index === peak && !hidden.gen ? (
-                  <text x={x + barW / 2} y={Math.max(y - 8, 26)} text-anchor="middle" fill={CHART_COLOURS.label}>{labels[index]}</text>
+                <g className="lss-pvf-bar-3d" data-scale={scale} style={{ '--bar-scale': String(scale), '--i': String(index) }}>
+                  <path d={faces.side} fill="#1E8C0E" />
+                  <path d={faces.cap} fill="#C8F7B0" />
+                  <path
+                    d={faces.front}
+                    className="lss-pvf-bar"
+                    fill="url(#lss-bar)"
+                    filter="url(#lss-ground)"
+                    tabIndex={0}
+                    role="button"
+                    aria-label={describe(index)}
+                    onPointerEnter={() => setReadout(describe(index))}
+                    onClick={() => setReadout(describe(index))}
+                    onFocus={() => setReadout(describe(index))}
+                  />
+                </g>
+                <text x={x + barW / 2} y={baseline + 18} text-anchor="middle" fill={CHART_COLOURS.axis}>{short}</text>
+                {index === peak ? (
+                  <text x={x + barW / 2} y={Math.max(y - 12, 26)} text-anchor="middle" fill={CHART_COLOURS.label}>{labels[index]}</text>
                 ) : null}
               </g>
             );
           }) : null}
           {load && !hidden.use && unit === 'kwh' ? (
             <polyline
+              className="lss-pvf-fade"
               fill="none"
               stroke={CHART_COLOURS.demand}
               stroke-width="2.5"
@@ -334,13 +417,15 @@ export function DayChart({
   winter: ChartRow[];
   copy: CopyTree;
 }) {
+  const reveal = useReveal();
+  const parallax = useParallax(reveal.reduced);
   const narrow = useNarrow();
   const [season, setSeason] = useState<'summer' | 'winter'>('summer');
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [readout, setReadout] = useState('');
   const rows = season === 'summer' ? summer : winter;
   const bands = dayBands(rows);
-  const ticks = niceTicks(Math.max(1, ...bands.map((band) => Math.max(band.generation, band.use))));
+  const ticks = niceTicks(Math.max(1, ...dayBands(summer).map((band) => Math.max(band.generation, band.use)), ...dayBands(winter).map((band) => Math.max(band.generation, band.use))));
   const max = ticks[ticks.length - 1] || 1;
   const width = 640;
   const height = 280;
@@ -350,14 +435,9 @@ export function DayChart({
   const plotH = 190;
   const xFor = (hour: number) => left + (hour / 24) * plotW;
   const yFor = (value: number) => plotTop + plotH - (value / max) * plotH;
-  const area = (pick: (band: (typeof bands)[number]) => number) => {
-    const line = bands.map((band, index) => `${index === 0 ? 'M' : 'L'} ${xFor(index)} ${yFor(pick(band))}`).join(' ');
-    return `${line} L ${xFor(bands.length - 1)} ${yFor(0)} L ${xFor(0)} ${yFor(0)} Z`;
-  };
-  const line = (pick: (band: (typeof bands)[number]) => number) => bands.map((band, index) => `${index === 0 ? 'M' : 'L'} ${xFor(index)} ${yFor(pick(band))}`).join(' ');
   const hours = [0, 6, 12, 18, 24];
   return (
-    <section className="lss-pvf-chart" aria-label={title}>
+    <section ref={reveal.ref} className={`lss-pvf-chart ${reveal.className}`} aria-label={title} onPointerMove={parallax.move} onPointerLeave={parallax.leave}>
       <h3>{title}</h3>
       <p className="lss-pvf-intro">{text(copy, 'results.chartDayIntro')}</p>
       <div className="lss-pvf-chart-tools">
@@ -380,6 +460,12 @@ export function DayChart({
       <Readout text={readout} />
       <div className="lss-pvf-chart-stage">
         <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title}. ${summary}`} font-size={narrow ? 22 : 12}>
+          <defs>
+            <filter id="lss-line-shade" x="-5%" y="-20%" width="110%" height="150%">
+              <feDropShadow dx="0" dy="2" stdDeviation="1.2" flood-color="#1B5E0C" flood-opacity="0.28" />
+            </filter>
+          </defs>
+          <rect x={left} y={plotTop} width={plotW} height={plotH} fill={CHART_COLOURS.generation} opacity="0.04" transform={`translate(${parallax.shift.x} ${parallax.shift.y})`} />
           <text x={left + 4} y={plotTop - 2} fill={CHART_COLOURS.axis}>kW</text>
           {ticks.map((tick) => (
             <g key={tick}>
@@ -387,9 +473,21 @@ export function DayChart({
               <text x={left - 8} y={yFor(tick) + 4} text-anchor="end" fill={CHART_COLOURS.axis}>{formatNumber(tick, tick >= 10 ? 0 : 1)}</text>
             </g>
           ))}
-          {!hidden.export ? <path d={area((band) => band.generation)} fill={CHART_COLOURS.generation} fill-opacity={DONUT_EXPORT_OPACITY} /> : null}
-          {!hidden.self ? <path d={area((band) => band.self)} fill={CHART_COLOURS.self} /> : null}
-          {!hidden.use ? <path d={line((band) => band.use)} fill="none" stroke={CHART_COLOURS.demand} stroke-width="2.5" /> : null}
+          {(['summer', 'winter'] as const).map((name) => {
+            const set = dayBands(name === 'summer' ? summer : winter);
+            const shape = (pick: (band: (typeof set)[number]) => number) => {
+              const edge = set.map((band, index) => `${index === 0 ? 'M' : 'L'} ${xFor(index)} ${yFor(pick(band))}`).join(' ');
+              return `${edge} L ${xFor(Math.max(set.length - 1, 0))} ${yFor(0)} L ${xFor(0)} ${yFor(0)} Z`;
+            };
+            const stroke = (pick: (band: (typeof set)[number]) => number) => set.map((band, index) => `${index === 0 ? 'M' : 'L'} ${xFor(index)} ${yFor(pick(band))}`).join(' ');
+            return (
+              <g key={name} className="lss-pvf-draw" opacity={season === name ? 1 : 0} pointer-events={season === name ? 'auto' : 'none'}>
+                {!hidden.export ? <path d={shape((band) => band.generation)} fill={CHART_COLOURS.generation} fill-opacity={DONUT_EXPORT_OPACITY} /> : null}
+                {!hidden.self ? <path d={shape((band) => band.self)} fill={CHART_COLOURS.self} /> : null}
+                {!hidden.use ? <path d={stroke((band) => band.use)} fill="none" stroke={CHART_COLOURS.demand} stroke-width="2.5" filter="url(#lss-line-shade)" /> : null}
+              </g>
+            );
+          })}
           {bands.map((band, index) => {
             const hour = `${String(index).padStart(2, '0')}:00`;
             const detail = `${hour}: ${formatNumber(band.generation, 1)} kW generated, ${formatNumber(band.use, 1)} kW used`;
@@ -452,13 +550,14 @@ export function SplitDonut({
   exportGbp: number | null;
   copy: CopyTree;
 }) {
+  const reveal = useReveal();
   const share = splitShare(selfKwh, exportKwh);
   const parts = importGbp !== null && exportGbp !== null ? year1Parts(selfKwh, exportKwh, importGbp, exportGbp) : null;
   const r = 72;
   const c = 2 * Math.PI * r;
   const selfLen = (share.selfPct / 100) * c;
   return (
-    <section className="lss-pvf-chart" aria-label={title}>
+    <section ref={reveal.ref} className={`lss-pvf-chart ${reveal.className}`} aria-label={title}>
       <h3>{title}</h3>
       <p className="lss-pvf-intro">{text(copy, 'results.chartSplitIntro')}</p>
       <div className="lss-pvf-legend" role="group" aria-label={title}>
@@ -467,18 +566,33 @@ export function SplitDonut({
       </div>
       <div className="lss-pvf-donut">
         <svg viewBox="0 0 200 200" role="img" aria-label={`${title}. ${formatNumber(share.selfPct, 0)} percent used on site.`}>
-          <circle cx="100" cy="100" r={r} fill="none" stroke={CHART_COLOURS.generation} stroke-opacity={DONUT_EXPORT_OPACITY} stroke-width="22" />
-          <circle
-            cx="100"
-            cy="100"
-            r={r}
-            fill="none"
-            stroke={CHART_COLOURS.self}
-            stroke-width="22"
-            stroke-dasharray={`${selfLen} ${c - selfLen}`}
-            stroke-linecap="butt"
-            transform="rotate(-90 100 100)"
-          />
+          <defs>
+            <radialGradient id="lss-self-bevel" cx="38%" cy="32%" r="70%">
+              <stop offset="0%" stop-color="#6FDB45" />
+              <stop offset="46%" stop-color={CHART_COLOURS.self} />
+              <stop offset="100%" stop-color="#1B640C" />
+            </radialGradient>
+            <filter id="lss-ring-shadow" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="5" stdDeviation="3" flood-color="#3C3C3B" flood-opacity="0.22" />
+            </filter>
+          </defs>
+          <circle cx="100" cy="108" r={r} fill="none" stroke="#3C3C3B" stroke-opacity="0.12" stroke-width="26" />
+          <g filter="url(#lss-ring-shadow)">
+            <circle cx="100" cy="100" r={r} fill="none" stroke={CHART_COLOURS.generation} stroke-opacity={DONUT_EXPORT_OPACITY} stroke-width="24" />
+            <circle cx="100" cy="100" r={r - 5} fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="3" />
+            <circle
+              className="lss-pvf-ring"
+              cx="100"
+              cy="100"
+              r={r}
+              fill="none"
+              stroke="url(#lss-self-bevel)"
+              stroke-width="24"
+              stroke-linecap="butt"
+              transform="rotate(-90 100 100)"
+              style={{ '--self-len': String(selfLen), '--rest-len': String(c - selfLen) }}
+            />
+          </g>
           <text x="100" y="96" text-anchor="middle" fill={CHART_COLOURS.label} font-size="28" font-weight="700">{formatNumber(share.selfPct, 0)}%</text>
           <text x="100" y="118" text-anchor="middle" fill={CHART_COLOURS.axis}>{text(copy, 'results.usedOnSite')}</text>
         </svg>
@@ -503,6 +617,7 @@ export function SplitDonut({
 }
 
 export function CashflowChart({ points, breakeven, breakevenLabel }: { points: Array<{ year: number; cumulative: number }>; breakeven: number | null; breakevenLabel: string }) {
+  const reveal = useReveal();
   const narrow = useNarrow();
   const [readout, setReadout] = useState('');
   const width = 640;
@@ -527,7 +642,7 @@ export function CashflowChart({ points, breakeven, breakevenLabel }: { points: A
   const positive = closedArea(points, xFor, yFor, zero, 'above');
   const negative = closedArea(points, xFor, yFor, zero, 'below');
   return (
-    <div className="lss-pvf-chart-stage">
+    <div ref={reveal.ref} className={`lss-pvf-chart-stage ${reveal.className}`}>
       <Readout text={readout} />
       <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Cumulative cash flow" font-size={narrow ? 22 : 12}>
         <defs>
@@ -542,16 +657,16 @@ export function CashflowChart({ points, breakeven, breakevenLabel }: { points: A
             <text x={left - 8} y={yFor(tick) + 4} text-anchor="end" fill={CHART_COLOURS.axis}>{compactGbp(tick)}</text>
           </g>
         ))}
-        {positive ? <path d={positive} fill="url(#lss-cash)" /> : null}
-        {negative ? <path d={negative} fill={CHART_COLOURS.grid} fill-opacity="0.15" /> : null}
-        <path d={line} fill="none" stroke={CHART_COLOURS.generationDeep} stroke-width="2.5" />
+        {positive ? <path className="lss-pvf-area" d={positive} fill="url(#lss-cash)" /> : null}
+        {negative ? <path className="lss-pvf-area" d={negative} fill={CHART_COLOURS.grid} fill-opacity="0.15" /> : null}
+        <path className="lss-pvf-line" d={line} pathLength="1" fill="none" stroke={CHART_COLOURS.generationDeep} stroke-width="2.5" stroke-dasharray="1" />
         {points.filter((point) => point.year % 5 === 0).map((point) => (
           <text key={point.year} x={xFor(point.year)} y={plotTop + plotH + 18} text-anchor="middle" fill={CHART_COLOURS.axis}>{point.year}</text>
         ))}
         <text x={left + plotW} y={plotTop + plotH + 36} text-anchor="end" fill={CHART_COLOURS.axis}>Years</text>
         {end ? <text x={Math.max(xFor(end.year) - 8, left + 80)} y={yFor(end.cumulative) - 10} text-anchor="end" fill={CHART_COLOURS.label}>{compactGbp(end.cumulative)} at year {end.year}</text> : null}
         {breakeven !== null ? (
-          <g>
+          <g className="lss-pvf-mark">
             <line x1={xFor(breakeven)} y1={plotTop} x2={xFor(breakeven)} y2={plotTop + plotH} stroke={CHART_COLOURS.breakeven} stroke-width="1.5" stroke-dasharray="5 4" />
             <text x={Math.min(xFor(breakeven) + 8, width - 150)} y={plotTop + 14} fill={CHART_COLOURS.label}>{breakevenLabel}</text>
           </g>

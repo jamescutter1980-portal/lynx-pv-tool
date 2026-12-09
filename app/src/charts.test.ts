@@ -2,7 +2,7 @@
 import { h, render } from 'preact';
 import { afterEach, describe, expect, it } from 'vitest';
 import copyFile from '../../lynx-pv-tool/copy/en-GB.json';
-import { DayChart, MonthlyChart, dayBands, monthlyMoney, niceTicks, prefersReducedMotion, splitShare, year1Parts, type ChartRow } from './charts';
+import { DayChart, MonthlyChart, barFrontHeight, dayBands, monthlyMoney, niceTicks, prefersReducedMotion, splitShare, year1Parts, type ChartRow } from './charts';
 import type { CopyTree } from './i18n';
 
 const copy = copyFile as CopyTree;
@@ -46,7 +46,7 @@ describe('reduced motion', () => {
     document.body.innerHTML = '';
   });
 
-  it('skips the bar rise when the visitor prefers reduced motion', () => {
+  it('shows the final bar heights immediately when motion is reduced', () => {
     window.matchMedia = ((query: string) => ({
       matches: query === '(prefers-reduced-motion: reduce)',
       media: query,
@@ -60,8 +60,13 @@ describe('reduced motion', () => {
     expect(prefersReducedMotion()).toBe(true);
     const root = document.createElement('div');
     document.body.append(root);
-    render(h(MonthlyChart, { title: 'Monthly', values: [10, 20], labels: ['Jan', 'Jun'], copy }), root);
-    expect(root.querySelectorAll('.lss-pvf-rise').length).toBe(0);
+    render(h(MonthlyChart, { title: 'Monthly', values: [100, 200], labels: ['Jan', 'Jun'], copy }), root);
+    expect(root.querySelector('.lss-pvf-motion')).toBeNull();
+    expect(root.textContent).toContain('200');
+    const scales = [...root.querySelectorAll('.lss-pvf-bar-3d')].map((node) => Number((node as HTMLElement).dataset.scale));
+    expect(scales[1]).toBeCloseTo(scales[0] * 2, 5);
+    expect(barFrontHeight(100, 200, 188)).toBeCloseTo(94, 5);
+    expect(barFrontHeight(200, 200, 188)).toBeCloseTo(188, 5);
   });
 
   it('keeps a summer and winter control on the daily chart', () => {

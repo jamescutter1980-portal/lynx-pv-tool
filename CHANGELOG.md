@@ -2,6 +2,11 @@
 
 Dates are UK time.
 
+## 0.6.0 — 9 December 2026
+
+* On-screen charts grow into view once: monthly bars rise in turn, a typical day draws across, the ring sweeps to its split, and the saving line draws with the payback marker last. The summary numbers count up. Motion is skipped when the visitor asks for reduced motion, and the figures stay in the table.
+* Monthly bars have a light top and a darker side, the ring has a soft bevel, and the chart cards lift slightly on hover. The PDF charts stay flat.
+
 ## 0.5.1 — 9 December 2026
 
 * Amber is used only for electricity use. The payback marker is a dark dashed line. The saving chart is green above zero and grey below zero, on screen and in the PDF.

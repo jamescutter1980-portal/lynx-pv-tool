@@ -546,7 +546,28 @@
   border-radius: var(--lss-pvf-radius-card);
   padding: 24px;
   margin: 16px 0;
-  box-shadow: 0 10px 28px rgba(60, 60, 59, 0.08);
+  box-shadow:
+    0 1px 2px rgba(60, 60, 59, 0.06),
+    0 8px 20px rgba(60, 60, 59, 0.08),
+    0 18px 40px rgba(60, 60, 59, 0.05);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+@media (hover: hover) {
+  .lss-pvf-chart:hover,
+  .lss-pvf-chart:focus-within {
+    transform: translateY(-2px);
+    box-shadow:
+      0 2px 4px rgba(60, 60, 59, 0.08),
+      0 14px 28px rgba(60, 60, 59, 0.12),
+      0 24px 48px rgba(60, 60, 59, 0.08);
+  }
+}
+
+@media (hover: none) {
+  .lss-pvf-chart:active {
+    transform: translateY(-2px);
+  }
 }
 
 .lss-pvf-chart h3,
@@ -679,17 +700,85 @@
   }
 }
 
-@keyframes lss-rise {
-  from { transform: scaleY(0.04); }
-  to { transform: scaleY(1); }
+.lss-pvf-bar-3d {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transform: scaleY(var(--bar-scale, 1));
+}
+
+.lss-pvf-draw {
+  transition: opacity 0.55s ease, clip-path 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lss-pvf-ring {
+  stroke-dasharray: var(--self-len) var(--rest-len);
+}
+
+.lss-pvf-line {
+  stroke-dashoffset: 0;
+}
+
+.lss-pvf-motion:not(.is-in) .lss-pvf-bar-3d {
+  transform: scaleY(0);
+}
+
+.lss-pvf-motion.is-in .lss-pvf-bar-3d {
+  transform: scaleY(var(--bar-scale, 1));
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lss-pvf-motion.is-in:not(.is-settled) .lss-pvf-bar-3d {
+  transition-delay: calc(var(--i) * 40ms);
+}
+
+.lss-pvf-motion:not(.is-in) .lss-pvf-draw {
+  clip-path: inset(0 100% 0 0);
+}
+
+.lss-pvf-motion.is-in .lss-pvf-draw {
+  clip-path: inset(0 0 0 0);
+}
+
+.lss-pvf-motion:not(.is-in) .lss-pvf-ring {
+  stroke-dasharray: 0 calc(var(--self-len) + var(--rest-len));
+}
+
+.lss-pvf-motion.is-in .lss-pvf-ring {
+  transition: stroke-dasharray 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lss-pvf-motion:not(.is-in) .lss-pvf-area,
+.lss-pvf-motion:not(.is-in) .lss-pvf-fade {
+  opacity: 0;
+}
+
+.lss-pvf-motion.is-in .lss-pvf-area,
+.lss-pvf-motion.is-in .lss-pvf-fade {
+  opacity: 1;
+  transition: opacity 0.7s ease 0.2s;
+}
+
+.lss-pvf-motion:not(.is-in) .lss-pvf-line {
+  stroke-dashoffset: 1;
+}
+
+.lss-pvf-motion.is-in .lss-pvf-line {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lss-pvf-motion:not(.is-in) .lss-pvf-mark {
+  opacity: 0;
+  transform: translateY(-12px);
+}
+
+.lss-pvf-motion.is-in .lss-pvf-mark {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 0.4s ease 0.7s, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.7s;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .lss-pvf-rise,
-  .lss-pvf-ring {
-    animation: lss-rise 0.4s ease;
-  }
-
   .lss-pvf-segment button {
     transition: background 0.4s ease;
   }
@@ -757,5 +846,11 @@
     scroll-behavior: auto;
     animation: none;
     transition: none;
+  }
+
+  .lss-pvf-chart:hover,
+  .lss-pvf-chart:focus-within,
+  .lss-pvf-chart:active {
+    transform: none;
   }
 }

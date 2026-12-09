@@ -1228,10 +1228,10 @@ function SummaryStrip({
   if (view.annualKwh === null && !parts && !lines.payback) return null;
   return (
     <div className="lss-pvf-strip" aria-label={text(copy, 'results.title')}>
-      <p><span>{text(copy, 'results.generation')}</span><strong>{view.annualKwh === null ? '—' : `${formatNumber(view.annualKwh, 0)} kWh`}</strong></p>
-      <p><span>{text(copy, 'costs.year1')}</span><strong>{parts ? formatGbp(parts.total) : lines.year1 ?? '—'}</strong></p>
+      <p><span>{text(copy, 'results.generation')}</span><strong>{view.annualKwh === null ? '—' : <CountUp value={view.annualKwh} format={(n) => `${formatNumber(n, 0)} kWh`} />}</strong></p>
+      <p><span>{text(copy, 'costs.year1')}</span><strong>{parts ? <CountUp value={parts.total} format={(n) => formatGbp(n)} /> : lines.year1 ?? '—'}</strong></p>
       <p><span>{text(copy, 'costs.payback')}</span><strong>{lines.payback ?? '—'}</strong></p>
-      <p><span>{text(copy, 'results.usedOnSite')}</span><strong>{share === null ? '—' : `${formatNumber(share, 0)}%`}</strong></p>
+      <p><span>{text(copy, 'results.usedOnSite')}</span><strong>{share === null ? '—' : <CountUp value={share} format={(n) => `${formatNumber(n, 0)}%`} />}</strong></p>
     </div>
   );
 }
