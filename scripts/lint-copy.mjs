@@ -26,6 +26,7 @@ function walk(node) {
 walk(copy);
 
 const allowedGuarantee = new Set([shortDisclaimer]);
+const allowedFree = new Set(['Get my free quote']);
 const banned = [
   [/cheap/i, 'cheap'],
   [/bargain/i, 'bargain'],
@@ -49,6 +50,7 @@ for (const value of strings) {
   if (/\bguarantee\b/i.test(scan)) failures.push('guarantee: ' + value);
   for (const [pattern, label] of banned) {
     if (label === 'exclamation' || label === 'guarantee') continue;
+    if (label === 'free' && allowedFree.has(value)) continue;
     if (pattern.test(value)) failures.push(label + ': ' + value);
   }
   const nzcHits = value.match(/\bNZC\b/g) || [];

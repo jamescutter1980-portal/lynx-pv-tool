@@ -1,3 +1,5 @@
+import { emptyEnquiry, type EnquiryDraft } from './enquiry';
+
 export interface PlaneDraft {
   id: string;
   mode: 'type' | 'draw';
@@ -42,6 +44,8 @@ export interface ToolState {
   batteryKwh: string;
   batteryAsked: boolean;
   batteryMode: 'pv' | 'battery';
+  enquiry: EnquiryDraft;
+  enquiryTouched: boolean;
   lead: {
     name: string;
     organisation: string;
@@ -136,6 +140,8 @@ export function initialState(): ToolState {
     batteryKwh: '',
     batteryAsked: false,
     batteryMode: 'pv',
+    enquiry: emptyEnquiry(),
+    enquiryTouched: false,
     lead: {
       name: '',
       organisation: '',
@@ -242,7 +248,15 @@ export function loadDraft(): ToolState | null {
       return null;
     }
     const planes = parsed.planes.map((plane) => withPlaneDefaults({ ...emptyPlane(plane.id || 'plane'), ...plane }));
-    return { ...initialState(), ...parsed, planes, lead: initialState().lead, ref: '' };
+    return {
+      ...initialState(),
+      ...parsed,
+      planes,
+      enquiry: { ...emptyEnquiry(), ...(parsed.enquiry ?? {}) },
+      enquiryTouched: Boolean(parsed.enquiryTouched),
+      lead: initialState().lead,
+      ref: '',
+    };
   } catch {
     return null;
   }

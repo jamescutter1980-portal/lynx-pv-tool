@@ -911,6 +911,72 @@
   margin-bottom: 8px;
 }
 
+.lss-pvf-nudge {
+  margin: 0 0 16px;
+}
+
+.lss-pvf-nudge .lss-pvf-btn {
+  text-align: left;
+  white-space: normal;
+  max-width: 100%;
+}
+
+.lss-pvf-sources,
+.lss-pvf-journey {
+  list-style: none;
+  margin: 12px 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.lss-pvf-sources li,
+.lss-pvf-journey li {
+  background: var(--lss-pvf-white);
+  border-radius: 16px;
+  padding: 12px 14px;
+  color: var(--lss-pvf-dark);
+}
+
+.lss-pvf-sources p,
+.lss-pvf-journey p {
+  margin: 0 0 4px;
+}
+
+.lss-pvf-journey {
+  counter-reset: none;
+}
+
+.lss-pvf-journey-title {
+  font-weight: 700;
+}
+
+.lss-pvf-journey-title span {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--lss-pvf-green);
+  color: var(--lss-pvf-dark);
+  font-weight: 700;
+}
+
+.lss-pvf-journey-timing {
+  color: var(--lss-pvf-mid);
+}
+
+.lss-pvf-enquiry-cta {
+  margin: 16px 0 8px;
+}
+
+.lss-pvf-enquiry-figures {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lss-pvf-root * {
     scroll-behavior: auto;

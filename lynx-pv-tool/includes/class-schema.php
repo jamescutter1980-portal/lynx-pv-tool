@@ -418,6 +418,7 @@ class Lynx_Pv_Tool_Schema {
                 'design' => self::plain_structure($input['design'] ?? array()),
                 'energy' => self::plain_structure($input['energy'] ?? array()),
                 'results' => self::plain_structure($input['results'] ?? array()),
+                'enquiry' => self::enquiry_from($input['enquiry'] ?? array()),
                 'assumptionsVersion' => self::plain($input['assumptionsVersion'] ?? '', 40),
                 'consents' => array(
                     'privacyWordingHash' => (string) $hashes['privacy'],
@@ -425,6 +426,29 @@ class Lynx_Pv_Tool_Schema {
                     'nzcWordingHash' => (string) $hashes['nzc'],
                 ),
             ),
+        );
+    }
+
+    /**
+     * Figures the visitor can see and edit before the enquiry is stored.
+     * A street address and any extra keys are dropped. An unusable postcode is stored blank.
+     *
+     * @param mixed $input
+     * @return array<string, string>
+     */
+    public static function enquiry_from($input) {
+        $raw = is_array($input) ? $input : array();
+        $postcode = self::normalise_postcode($raw['postcode'] ?? '');
+        return array(
+            'postcode' => self::is_postcode($postcode) ? $postcode : '',
+            'area' => self::plain($raw['area'] ?? '', 80),
+            'roofType' => self::plain($raw['roofType'] ?? '', 80),
+            'kwp' => self::plain($raw['kwp'] ?? '', 40),
+            'annualGeneration' => self::plain($raw['annualGeneration'] ?? '', 40),
+            'annualUse' => self::plain($raw['annualUse'] ?? '', 40),
+            'year1Saving' => self::plain($raw['year1Saving'] ?? '', 60),
+            'costRange' => self::plain($raw['costRange'] ?? '', 80),
+            'battery' => self::plain($raw['battery'] ?? '', 40),
         );
     }
 

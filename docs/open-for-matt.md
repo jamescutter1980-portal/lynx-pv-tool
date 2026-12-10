@@ -71,6 +71,42 @@ Copy for the claims check, in `copy/en-GB.json` under `site`:
 
 * "Aerial imagery is not available. Trace the roof on the street map."
 
+Copy for the claims check, added with the results-first enquiry:
+
+* "Get my free quote"
+* "Figures sent with this enquiry"
+* "These figures are sent with your enquiry. You can edit them before you submit."
+* "No battery"
+* "What happens next"
+* "Site survey"
+* "A visit to record the roof, access and the surroundings."
+* "Structural assessment"
+* "A check of whether the roof structure can carry the array."
+* "Half-hourly data analysis"
+* "A review of half-hourly electricity data for how the site uses power."
+* "Proposal"
+* "A written proposal for this site, covering the design and the price."
+* "Grid (DNO) application"
+* "An application to the distribution network operator for a grid connection."
+* "Installation and commissioning"
+* "The array is fitted and commissioned after the earlier steps."
+* "Add your actual annual use for a more accurate result"
+* "Kilowatt-hours a year. Leave this blank and the result assumes your annual use matches annual generation. You can change it on the results."
+* "Sources"
+* "Source"
+* "Last checked {date}"
+* "Indicative cost per kWp by roof type"
+* "Lynx Sustainable Solutions indicative pricing"
+* "Import and export rates"
+* "Default rates"
+* "Entered for this result"
+* "Grid carbon factor"
+* "PVGIS yield"
+* "PVGIS © European Union, {database}"
+* "Battery price"
+
+The enquiry button is the visitor string that uses the word "free". PVF-Q30 recorded that the word was not used. The button is the exception, for this claims check.
+
 ## Still open, for Nick / engineering
 
 Not answered. Left as they are.

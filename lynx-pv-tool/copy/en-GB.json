@@ -202,7 +202,7 @@
   },
   "energy": {
     "kwh": "Annual electricity use",
-    "kwhHelp": "Kilowatt-hours a year. Leave this blank only if you enter a spend and a unit rate instead.",
+    "kwhHelp": "Kilowatt-hours a year. Leave this blank and the result assumes your annual use matches annual generation. You can change it on the results.",
     "spend": "Annual electricity spend",
     "spendHelp": "Optional. Used only if you do not enter kilowatt-hours.",
     "derived": "Estimated from your spend. Standing charges are not separated.",
@@ -248,6 +248,7 @@
     "generationUnknown": "Add a roof area to estimate generation.",
     "waiting": "Add a site and a roof area to see an estimate.",
     "assumedUse": "No annual electricity use was entered, so this estimate assumes it matches annual generation. Change it if you know your bill.",
+    "useNudge": "Add your actual annual use for a more accurate result",
     "defaultsTitle": "Assumptions used",
     "edit": "Edit",
     "defaultShade": "Near shading: none assumed. No adjustment is applied.",
@@ -476,6 +477,65 @@
   },
   "live": {
     "updated": "Indicative results updated."
+  },
+  "enquiry": {
+    "cta": "Get my free quote",
+    "title": "Figures sent with this enquiry",
+    "help": "These figures are sent with your enquiry. You can edit them before you submit.",
+    "postcode": "Postcode",
+    "area": "Area",
+    "roof": "Roof type",
+    "kwp": "System size",
+    "generation": "Annual generation",
+    "use": "Annual use",
+    "year1": "Year-1 saving",
+    "cost": "Indicative cost",
+    "battery": "Battery",
+    "batteryOff": "No battery"
+  },
+  "journey": {
+    "title": "What happens next",
+    "steps": {
+      "survey": {
+        "title": "Site survey",
+        "sentence": "A visit to record the roof, access and the surroundings."
+      },
+      "structure": {
+        "title": "Structural assessment",
+        "sentence": "A check of whether the roof structure can carry the array."
+      },
+      "halfhourly": {
+        "title": "Half-hourly data analysis",
+        "sentence": "A review of half-hourly electricity data for how the site uses power."
+      },
+      "proposal": {
+        "title": "Proposal",
+        "sentence": "A written proposal for this site, covering the design and the price."
+      },
+      "grid": {
+        "title": "Grid (DNO) application",
+        "sentence": "An application to the distribution network operator for a grid connection."
+      },
+      "install": {
+        "title": "Installation and commissioning",
+        "sentence": "The array is fitted and commissioned after the earlier steps."
+      }
+    }
+  },
+  "sources": {
+    "listLabel": "Sources",
+    "sourceLabel": "Source",
+    "checked": "Last checked {date}",
+    "cost": "Indicative cost per kWp by roof type",
+    "costSource": "Lynx Sustainable Solutions indicative pricing",
+    "rates": "Import and export rates",
+    "ratesDefault": "Default rates",
+    "ratesEntered": "Entered for this result",
+    "carbon": "Grid carbon factor",
+    "pvgis": "PVGIS yield",
+    "pvgisSource": "PVGIS © European Union, {database}",
+    "battery": "Battery price",
+    "batterySource": "Lynx Sustainable Solutions indicative pricing"
   },
   "tbc": {
     "badge": "To be confirmed",

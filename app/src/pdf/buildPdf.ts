@@ -154,7 +154,7 @@ function drawEnergy(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFIma
   kpiCard(page, MARGIN + cardW + gap, top, cardW, 86, { label: input.generationLabel, value: input.generationValue, hint: '', icon: 'bolt' }, fonts);
   top -= 108;
   page.drawText('Assumptions', { x: MARGIN, y: top, size: 12, font: fonts.semibold, color: DARK });
-  drawTable(page, input.assumptions.map(pair), top - 16, fonts, 72);
+  drawTable(page, input.assumptions.map(pair), top - 16, fonts, 48);
 }
 
 function drawCosts(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImage) {

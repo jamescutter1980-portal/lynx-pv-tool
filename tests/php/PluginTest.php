@@ -597,6 +597,104 @@ class PluginTest extends TestCase {
         $this->assertSame(600, Lynx_Pv_Tool_Tiles::warn_level('600'));
     }
 
+    public function test_enquiry_figures_and_assumption_dates(): void {
+        $defaults = Lynx_Pv_Tool_Economics::setting_defaults();
+        foreach (array('checked_cost', 'checked_rates', 'checked_carbon', 'checked_pvgis', 'checked_battery') as $key) {
+            $this->assertSame('', $defaults[$key]);
+            $this->assertNull(Lynx_Pv_Tool_Economics::visible_date($defaults[$key]));
+        }
+        foreach (Lynx_Pv_Tool_Economics::JOURNEY_IDS as $id) {
+            $this->assertSame('', $defaults['journey_timing_' . $id]);
+            $this->assertNull(Lynx_Pv_Tool_Economics::visible_timing($defaults['journey_timing_' . $id]));
+            $this->assertNotSame('', $defaults['journey_sentence_' . $id]);
+        }
+        $this->assertSame('10 June 2025', Lynx_Pv_Tool_Economics::checked_date('  10 June 2025  '));
+        $this->assertSame('', Lynx_Pv_Tool_Economics::checked_date('   '));
+        $this->assertSame('2025', Lynx_Pv_Tool_Economics::checked_date('<b>2025</b>'));
+        $this->assertSame('', Lynx_Pv_Tool_Economics::timing_text('   '));
+        $this->assertSame('After the survey', Lynx_Pv_Tool_Economics::timing_text(' After the survey '));
+        $this->assertSame(
+            'A visit to record the roof, access and the surroundings.',
+            Lynx_Pv_Tool_Economics::sentence_or_shipped('', 'A visit to record the roof, access and the surroundings.')
+        );
+
+        $GLOBALS['lynx_test_options'] = array('lynx_pv_tool_settings' => array());
+        $saved = Lynx_Pv_Tool_Economics::sanitize(array(
+            'checked_cost' => '  10 June 2025 ',
+            'checked_rates' => '   ',
+            'checked_pvgis' => '<b>March 2026</b>',
+            'journey_timing_survey' => '   ',
+            'journey_timing_grid' => ' After the survey ',
+            'journey_sentence_survey' => '',
+            'journey_sentence_proposal' => '<i>A written proposal.</i>',
+        ));
+        $this->assertSame('10 June 2025', $saved['checked_cost']);
+        $this->assertSame('', $saved['checked_rates']);
+        $this->assertSame('', $saved['checked_carbon']);
+        $this->assertSame('March 2026', $saved['checked_pvgis']);
+        $this->assertSame('', $saved['journey_timing_survey']);
+        $this->assertSame('After the survey', $saved['journey_timing_grid']);
+        $this->assertSame('A visit to record the roof, access and the surroundings.', $saved['journey_sentence_survey']);
+        $this->assertSame('A written proposal.', $saved['journey_sentence_proposal']);
+        $this->assertSame('800', $saved['roof_gbp_tile_slate']);
+        $this->assertNull(Lynx_Pv_Tool_Economics::visible_date($saved['checked_rates']));
+        $this->assertNull(Lynx_Pv_Tool_Economics::visible_timing($saved['journey_timing_survey']));
+
+        $public = Lynx_Pv_Tool_Economics::public_payload($defaults);
+        $this->assertSame('', $public['checkedDates']['cost']);
+        $this->assertSame('', $public['checkedDates']['battery']);
+        $this->assertCount(6, $public['journey']);
+        $this->assertSame('', $public['journey'][0]['timing']);
+        $this->assertSame('survey', $public['journey'][0]['id']);
+        $this->assertNotSame('', $public['journey'][0]['sentence']);
+
+        $hashes = Lynx_Pv_Tool_Content::wording_hashes();
+        $bounds = Lynx_Pv_Tool_Schema::bounds_from(Lynx_Pv_Tool_Content::assumptions());
+        $now = time();
+        $secret = 'test-form-secret';
+        $input = $this->lead($hashes, Lynx_Pv_Tool_Schema::form_token($now - 30, $secret));
+        $input['enquiry'] = array(
+            'postcode' => 'wa1 1rw',
+            'area' => 'Warrington <b>borough</b>',
+            'roofType' => 'Pitched roof, tile',
+            'kwp' => '18.0 kWp',
+            'annualGeneration' => '16,382 kWh',
+            'annualUse' => '20,000 kWh',
+            'year1Saving' => '£3,261',
+            'costRange' => '£12,960 to £15,840',
+            'battery' => '20 kWh',
+            'address' => '1 High Street',
+            'email' => 'ada@example.com',
+        );
+        $ok = Lynx_Pv_Tool_Schema::validate_lead($input, $now, $bounds, $hashes, true, $secret);
+        $this->assertTrue($ok['ok']);
+        $this->assertSame('WA11RW', $ok['payload']['enquiry']['postcode']);
+        $this->assertSame('Warrington borough', $ok['payload']['enquiry']['area']);
+        $this->assertSame('Pitched roof, tile', $ok['payload']['enquiry']['roofType']);
+        $this->assertSame('18.0 kWp', $ok['payload']['enquiry']['kwp']);
+        $this->assertSame('16,382 kWh', $ok['payload']['enquiry']['annualGeneration']);
+        $this->assertSame('20,000 kWh', $ok['payload']['enquiry']['annualUse']);
+        $this->assertSame('£3,261', $ok['payload']['enquiry']['year1Saving']);
+        $this->assertSame('£12,960 to £15,840', $ok['payload']['enquiry']['costRange']);
+        $this->assertSame('20 kWh', $ok['payload']['enquiry']['battery']);
+        $this->assertArrayNotHasKey('address', $ok['payload']['enquiry']);
+        $this->assertArrayNotHasKey('email', $ok['payload']['enquiry']);
+
+        $bad = $this->lead($hashes, Lynx_Pv_Tool_Schema::form_token($now - 30, $secret));
+        $bad['enquiry'] = array('postcode' => 'not a postcode', 'area' => "Line one\nLine two");
+        $cleaned = Lynx_Pv_Tool_Schema::validate_lead($bad, $now, $bounds, $hashes, true, $secret);
+        $this->assertTrue($cleaned['ok']);
+        $this->assertSame('', $cleaned['payload']['enquiry']['postcode']);
+        $this->assertStringNotContainsString("\n", $cleaned['payload']['enquiry']['area']);
+
+        $absent = $this->lead($hashes, Lynx_Pv_Tool_Schema::form_token($now - 30, $secret));
+        $still = Lynx_Pv_Tool_Schema::validate_lead($absent, $now, $bounds, $hashes, true, $secret);
+        $this->assertTrue($still['ok']);
+        $this->assertSame('', $still['payload']['enquiry']['postcode']);
+        $this->assertSame('', $still['payload']['enquiry']['roofType']);
+        $this->assertSame('', $still['payload']['enquiry']['battery']);
+    }
+
     /**
      * @param array<string, string> $hashes
      * @return array<string, mixed>

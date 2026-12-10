@@ -27,6 +27,7 @@ class Lynx_Pv_Tool_Economics {
     const BATTERY_CAP_KWH = '200';
     const FIGURES_SHORT = 'These figures are indicative and subject to a site survey, a structural assessment, half-hourly electricity data, grid connection (DNO) approval and, where applicable, landlord or freeholder consent. Final pricing is confirmed in a formal Lynx proposal.';
     const FIGURES_FULL = 'These figures are an indicative, high-level estimate only. They are subject to a site survey, a structural assessment of the roof, analysis of your half-hourly electricity data, grid connection (DNO) approval and, where applicable, landlord or freeholder consent. Prices exclude VAT, scaffolding and grid connection costs unless shown. Your final price and savings will be confirmed in a formal Lynx proposal.';
+    const JOURNEY_IDS = array('survey', 'structure', 'halfhourly', 'proposal', 'grid', 'install');
 
     /**
      * @return array<string, mixed>
@@ -108,7 +109,16 @@ class Lynx_Pv_Tool_Economics {
             'carbon_kg_per_kwh' => self::CARBON_FACTOR,
             'carbon_source' => self::CARBON_SOURCE,
             'carbon_year' => self::CARBON_YEAR,
+            'checked_cost' => '',
+            'checked_rates' => '',
+            'checked_carbon' => '',
+            'checked_pvgis' => '',
+            'checked_battery' => '',
         );
+        foreach (self::JOURNEY_IDS as $id) {
+            $defaults['journey_timing_' . $id] = '';
+            $defaults['journey_sentence_' . $id] = self::shipped_sentence($id);
+        }
         foreach (self::band_edges() as $band) {
             $defaults['capex_' . $band['id'] . '_low'] = '';
             $defaults['capex_' . $band['id'] . '_high'] = '';
@@ -187,6 +197,14 @@ class Lynx_Pv_Tool_Economics {
             'batteryCapKwh' => self::number_or_null($settings['battery_cap_kwh'] ?? '') ?? (float) self::BATTERY_CAP_KWH,
             'figuresNoteShort' => self::figures_text($settings['figures_note_short'] ?? '', self::FIGURES_SHORT),
             'figuresNote' => self::figures_text($settings['figures_note'] ?? '', self::FIGURES_FULL),
+            'checkedDates' => array(
+                'cost' => self::checked_date($settings['checked_cost'] ?? ''),
+                'rates' => self::checked_date($settings['checked_rates'] ?? ''),
+                'carbon' => self::checked_date($settings['checked_carbon'] ?? ''),
+                'pvgis' => self::checked_date($settings['checked_pvgis'] ?? ''),
+                'battery' => self::checked_date($settings['checked_battery'] ?? ''),
+            ),
+            'journey' => self::journey_public($settings),
         );
     }
 
@@ -196,6 +214,86 @@ class Lynx_Pv_Tool_Economics {
     private static function figures_text($value, $fallback) {
         $text = trim((string) $value);
         return $text !== '' ? $text : $fallback;
+    }
+
+    /**
+     * A blank date stays blank. The page hides it rather than inventing one.
+     *
+     * @param mixed $value
+     */
+    public static function checked_date($value) {
+        return self::plain_setting($value, 40);
+    }
+
+    /**
+     * @param mixed $value
+     * @return string|null
+     */
+    public static function visible_date($value) {
+        $text = trim((string) $value);
+        return $text === '' ? null : $text;
+    }
+
+    /**
+     * @param mixed $value
+     */
+    public static function timing_text($value) {
+        return self::plain_setting($value, 80);
+    }
+
+    /**
+     * @param mixed $value
+     * @return string|null
+     */
+    public static function visible_timing($value) {
+        $text = trim((string) $value);
+        return $text === '' ? null : $text;
+    }
+
+    /**
+     * @param mixed $value
+     */
+    public static function sentence_or_shipped($value, $fallback) {
+        $text = self::plain_setting($value, 400);
+        return $text !== '' ? $text : (string) $fallback;
+    }
+
+    /**
+     * @param mixed $value
+     */
+    public static function plain_setting($value, $max) {
+        $text = trim(strip_tags((string) $value));
+        $stripped = preg_replace('/[\x00-\x1F\x7F]/u', '', $text);
+        $text = trim(is_string($stripped) ? $stripped : '');
+        if (function_exists('mb_substr')) {
+            return mb_substr($text, 0, $max);
+        }
+        return substr($text, 0, $max);
+    }
+
+    /**
+     * @return string
+     */
+    public static function shipped_sentence($id) {
+        $copy = Lynx_Pv_Tool_Content::copy();
+        $sentence = $copy['journey']['steps'][$id]['sentence'] ?? '';
+        return is_string($sentence) ? $sentence : '';
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     * @return array<int, array<string, string>>
+     */
+    public static function journey_public($settings) {
+        $steps = array();
+        foreach (self::JOURNEY_IDS as $id) {
+            $steps[] = array(
+                'id' => $id,
+                'sentence' => self::sentence_or_shipped($settings['journey_sentence_' . $id] ?? '', self::shipped_sentence($id)),
+                'timing' => self::timing_text($settings['journey_timing_' . $id] ?? ''),
+            );
+        }
+        return $steps;
     }
 
     /**
@@ -281,6 +379,22 @@ class Lynx_Pv_Tool_Economics {
         $clean['carbon_year'] = $posted_year !== null
             ? ($posted_year !== '' ? $posted_year : self::CARBON_YEAR)
             : (sanitize_text_field($input['carbon_year'] ?? '') !== '' ? sanitize_text_field($input['carbon_year'] ?? '') : self::CARBON_YEAR);
+        foreach (array('cost', 'rates', 'carbon', 'pvgis', 'battery') as $checked_id) {
+            $key = 'checked_' . $checked_id;
+            $kept_date = $keep($key);
+            $clean[$key] = self::checked_date($kept_date !== null ? $kept_date : ($input[$key] ?? ''));
+        }
+        foreach (self::JOURNEY_IDS as $id) {
+            $timing_key = 'journey_timing_' . $id;
+            $kept_timing = $keep($timing_key);
+            $clean[$timing_key] = self::timing_text($kept_timing !== null ? $kept_timing : ($input[$timing_key] ?? ''));
+            $sentence_key = 'journey_sentence_' . $id;
+            $kept_sentence = $keep($sentence_key);
+            $clean[$sentence_key] = self::sentence_or_shipped(
+                $kept_sentence !== null ? $kept_sentence : ($input[$sentence_key] ?? ''),
+                self::shipped_sentence($id)
+            );
+        }
         foreach (self::band_edges() as $band) {
             foreach (array('low', 'high') as $side) {
                 $key = 'capex_' . $band['id'] . '_' . $side;

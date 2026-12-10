@@ -33,6 +33,8 @@ export interface Economics {
   batteryCapKwh?: number | null;
   figuresNoteShort?: string;
   figuresNote?: string;
+  checkedDates?: { cost: string; rates: string; carbon: string; pvgis: string; battery: string };
+  journey?: Array<{ id: string; sentence: string; timing: string }>;
 }
 
 export function economicsFrom(config: PublicConfig): Economics {

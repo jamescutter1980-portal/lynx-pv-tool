@@ -10,6 +10,19 @@ import { list, text, type CopyTree } from './i18n';
 import type { MapHandle } from './map/createMap';
 import { annualLoad, buildAssessment, panelDensity, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
 import type { TileConfig } from './map/tiles';
+import {
+  buildEnquiryFigures,
+  enquiryBody,
+  JOURNEY_IDS,
+  mergeJourney,
+  rateSource,
+  showUsageNudge,
+  sourceSentence,
+  visibleJourney,
+  visibleSources,
+  type EnquiryDraft,
+  type SourceInput,
+} from './enquiry';
 import { emptyPlane, defaultedFields, focusTargetForError, initialState, loadDraft, planePitchDefault, saveDraft, siteCanContinue, withRateDefaults, withUsageDefaults, type PlaneDraft, type ToolState } from './state';
 
 const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
@@ -214,8 +227,8 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   const [aerial, setAerial] = useState(false);
   const mapRef = useRef<MapHandle | null>(null);
   useEffect(() => {
-    if (state.step !== 5) return;
-    const node = document.getElementById('lss-pvf-results-start');
+    if (state.step !== 5 && state.step !== 6) return;
+    const node = document.getElementById(state.step === 6 ? 'lss-pvf-enquiry' : 'lss-pvf-results-start');
     if (!node) return;
     node.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
   }, [state.step]);
@@ -490,6 +503,66 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
     return { offer, settings, scenario };
   }, [view, state.lat, state.importRate, state.exportRate, state.usePence, state.daysPerWeek, state.hourStart, state.hourEnd, state.weekendUsePercent, state.batteryKwh, economics, money, assumptions]);
   const load = annualLoad(state);
+  const usageNudge = showUsageNudge(state.annualKwh, view.loadAssumed);
+  const batteryShown = Boolean(battery && (battery.offer.triggered || state.batteryAsked || state.batteryOn));
+  const checked = economics.checkedDates ?? { cost: '', rates: '', carbon: '', pvgis: '', battery: '' };
+  const sourceItems: SourceInput[] = [
+    { id: 'cost', label: text(copy, 'sources.cost'), source: text(copy, 'sources.costSource'), checked: checked.cost ?? '' },
+    {
+      id: 'rates',
+      label: text(copy, 'sources.rates'),
+      source: rateSource(
+        state.importRate,
+        state.exportRate,
+        economics.importPence !== null ? String(economics.importPence) : '28',
+        economics.exportPence !== null ? String(economics.exportPence) : '9',
+        text(copy, 'sources.ratesEntered'),
+        text(copy, 'sources.ratesDefault'),
+      ),
+      checked: checked.rates ?? '',
+    },
+    { id: 'carbon', label: text(copy, 'sources.carbon'), source: economics.carbonSource || '', checked: checked.carbon ?? '' },
+    { id: 'pvgis', label: text(copy, 'sources.pvgis'), source: text(copy, 'sources.pvgisSource', { database: view.radiationDb || 'PVGIS' }), checked: checked.pvgis ?? '' },
+  ];
+  if (batteryShown) {
+    sourceItems.push({ id: 'battery', label: text(copy, 'sources.battery'), source: text(copy, 'sources.batterySource'), checked: checked.battery ?? '' });
+  }
+  const sources = visibleSources(sourceItems);
+  const journey = visibleJourney(mergeJourney(
+    Object.fromEntries(JOURNEY_IDS.map((id) => [id, { title: text(copy, `journey.steps.${id}.title`), sentence: text(copy, `journey.steps.${id}.sentence`) }])),
+    economics.journey,
+  ));
+
+  function currentEnquiry(): EnquiryDraft {
+    const plane = state.planes[0];
+    const withBatteryCost = state.batteryOn && battery?.scenario && battery.scenario.capexLow !== null && battery.scenario.capexHigh !== null
+      ? moneyRange(battery.scenario.capexLow, battery.scenario.capexHigh)
+      : '';
+    return buildEnquiryFigures({
+      postcode: state.postcode,
+      area: state.adminDistrict,
+      roofType: plane?.mount ? text(copy, `mounts.${plane.mount}`) : '',
+      kwp: view.kwp,
+      annualGenerationKwh: view.annualKwh,
+      annualUseKwh: load.kwh ?? view.annualKwh,
+      year1Saving: state.batteryOn && state.batteryMode === 'battery' && battery?.scenario ? formatGbp(battery.scenario.withBattery) : (lines.year1 ?? ''),
+      costRange: withBatteryCost !== '' && withBatteryCost !== '—' ? withBatteryCost : (lines.capex ?? ''),
+      batteryShown,
+      batteryOn: state.batteryOn,
+      batteryKwh: batteryShown && state.batteryOn && battery?.scenario ? battery.scenario.capacityKwh : null,
+      batteryOffLabel: text(copy, 'enquiry.batteryOff'),
+    });
+  }
+
+  useEffect(() => {
+    if (state.step !== 6 || state.enquiryTouched) return;
+    const next = currentEnquiry();
+    setState((current) => {
+      if (current.step !== 6 || current.enquiryTouched) return current;
+      if (JSON.stringify(current.enquiry) === JSON.stringify(next)) return current;
+      return { ...current, enquiry: next };
+    });
+  });
 
   function patch(partial: Partial<ToolState>) {
     setState((current) => ({ ...current, ...partial }));
@@ -524,7 +597,6 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       });
     }
     if (step === 3) {
-      if (load.kwh === null) next.kwh = text(copy, 'errors.kwh');
       const rate = rateInPounds(state.importRate, state.usePence);
       const maxRate = numberFrom(assumptions, 'energy.importRateMax') ?? 2;
       if (rate === null || rate <= 0 || rate > maxRate) next.import = text(copy, 'errors.import');
@@ -565,8 +637,12 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       }
     }
     setErrors({});
-    patch({ step: nextStep });
     setNotice('');
+    if (nextStep === 6 && !state.enquiryTouched) {
+      patch({ step: 6, enquiry: currentEnquiry() });
+      return;
+    }
+    patch({ step: nextStep });
   }
 
   async function findPostcode() {
@@ -643,6 +719,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
         design: { kwpTotal: view.kwp, loss: state.lossPercent, planes: prepared.map((plane) => ({ area: plane.area, kwp: plane.kwp, modules: plane.moduleCount, mount: plane.draft.mount })) },
         energy: { annualKwh: load.kwh, source: load.source, importRate: rateInPounds(state.importRate, state.usePence), exportRate: state.exportRate },
         results: { eYear: view.annualKwh, specificYield: view.specificYield, saving1: view.year1Benefit, payback: view.paybackYears },
+        enquiry: enquiryBody(state.enquiryTouched ? state.enquiry : currentEnquiry()),
         assumptionsVersion: assumptions.version,
       }),
     });
@@ -708,7 +785,11 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       specificValue: view.specificYield === null ? text(copy, 'tbc.consultation') : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}`,
       generationLabel: text(copy, 'results.generation'),
       generationValue: view.annualKwh === null ? text(copy, 'results.generationUnknown') : `${formatNumber(view.annualKwh)} kWh`,
-      assumptions: assumptionSentences(assumptions, copy),
+      assumptions: [
+        ...assumptionSentences(assumptions, copy),
+        ...(usageNudge ? [text(copy, 'results.useNudge')] : []),
+        ...sources.map((item) => sourceSentence(item, (date) => text(copy, 'sources.checked', { date }))),
+      ],
       costsTitle: text(copy, 'costs.title'),
       costsEmpty: text(copy, 'costs.notYet'),
       costs: [
@@ -1116,6 +1197,13 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                   onSitePct: (battery.scenario.year.onSiteKwh / battery.scenario.year.generationKwh) * 100,
                 } : null}
               />
+              {usageNudge ? (
+                <p className="lss-pvf-nudge">
+                  <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" aria-controls="results-kwh" onClick={focusAnnualUse}>
+                    {text(copy, 'results.useNudge')}
+                  </button>
+                </p>
+              ) : null}
               {view.monthlyKwh ? (
                 <MonthlyChart
                   title={text(copy, 'costs.chartMonthly')}
@@ -1190,6 +1278,15 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               />
               <h3 id="lss-pvf-figures-full">{text(copy, 'costs.figuresTitle')}</h3>
               <p>{figuresFull}</p>
+              <ul className="lss-pvf-sources" aria-label={text(copy, 'sources.listLabel')}>
+                {sources.map((item) => (
+                  <li key={item.id}>
+                    <p>{item.label}</p>
+                    <p>{text(copy, 'sources.sourceLabel')}: {item.source}</p>
+                    {item.checked ? <p>{text(copy, 'sources.checked', { date: item.checked })}</p> : null}
+                  </li>
+                ))}
+              </ul>
               <h3>{text(copy, 'results.assumptionsTitle')}</h3>
               <table className="lss-pvf-assumptions">
                 <tbody>
@@ -1208,11 +1305,57 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               <ul>{list(copy, 'results.cannot').map((item) => <li key={item}>{item}</li>)}</ul>
               <p>{text(copy, 'results.cannotClose')}</p>
               <p>{text(copy, 'disclaimer.full')}</p>
+              <h3>{text(copy, 'journey.title')}</h3>
+              <ol className="lss-pvf-journey">
+                {journey.map((step, index) => (
+                  <li key={step.id}>
+                    <p className="lss-pvf-journey-title"><span aria-hidden="true">{index + 1}</span> {step.title}</p>
+                    <p>{step.sentence}</p>
+                    {step.timing ? <p className="lss-pvf-journey-timing">{step.timing}</p> : null}
+                  </li>
+                ))}
+              </ol>
+              <div className="lss-pvf-enquiry-cta">
+                <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" onClick={() => go(6)}>{text(copy, 'enquiry.cta')}</button>
+              </div>
             </section>
           ) : null}
           {state.step === 6 ? (
             <section>
-              <h2>{text(copy, 'report.title')}</h2>
+              <h2 id="lss-pvf-enquiry">{text(copy, 'report.title')}</h2>
+              <fieldset className="lss-pvf-enquiry-figures">
+                <legend>{text(copy, 'enquiry.title')}</legend>
+                <p>{text(copy, 'enquiry.help')}</p>
+                <Field id="enquiry-postcode" label={text(copy, 'enquiry.postcode')}>
+                  <input id="enquiry-postcode" autocomplete="postal-code" value={state.enquiry.postcode} onInput={(event) => patchEnquiry(setState, { postcode: event.currentTarget.value })} />
+                </Field>
+                <Field id="enquiry-area" label={text(copy, 'enquiry.area')}>
+                  <input id="enquiry-area" value={state.enquiry.area} onInput={(event) => patchEnquiry(setState, { area: event.currentTarget.value })} />
+                </Field>
+                <Field id="enquiry-roof" label={text(copy, 'enquiry.roof')}>
+                  <input id="enquiry-roof" value={state.enquiry.roofType} onInput={(event) => patchEnquiry(setState, { roofType: event.currentTarget.value })} />
+                </Field>
+                <Field id="enquiry-kwp" label={text(copy, 'enquiry.kwp')}>
+                  <input id="enquiry-kwp" value={state.enquiry.kwp} onInput={(event) => patchEnquiry(setState, { kwp: event.currentTarget.value })} />
+                </Field>
+                <Field id="enquiry-generation" label={text(copy, 'enquiry.generation')}>
+                  <input id="enquiry-generation" value={state.enquiry.annualGeneration} onInput={(event) => patchEnquiry(setState, { annualGeneration: event.currentTarget.value })} />
+                </Field>
+                <Field id="enquiry-use" label={text(copy, 'enquiry.use')}>
+                  <input id="enquiry-use" value={state.enquiry.annualUse} onInput={(event) => patchEnquiry(setState, { annualUse: event.currentTarget.value })} />
+                </Field>
+                <Field id="enquiry-year1" label={text(copy, 'enquiry.year1')}>
+                  <input id="enquiry-year1" value={state.enquiry.year1Saving} onInput={(event) => patchEnquiry(setState, { year1Saving: event.currentTarget.value })} />
+                </Field>
+                <Field id="enquiry-cost" label={text(copy, 'enquiry.cost')}>
+                  <input id="enquiry-cost" value={state.enquiry.costRange} onInput={(event) => patchEnquiry(setState, { costRange: event.currentTarget.value })} />
+                </Field>
+                {state.enquiry.showBattery ? (
+                  <Field id="enquiry-battery" label={text(copy, 'enquiry.battery')}>
+                    <input id="enquiry-battery" value={state.enquiry.battery} onInput={(event) => patchEnquiry(setState, { battery: event.currentTarget.value })} />
+                  </Field>
+                ) : null}
+              </fieldset>
               <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={downloadPdf}>{text(copy, 'report.download')}</button>
               {config.flags.pdfRequiresLead && !state.ref ? <p>{text(copy, 'report.locked')}</p> : null}
               <Field id="name" label={text(copy, 'form.name')} error={errors.name}>
@@ -1286,7 +1429,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
           <div className="lss-pvf-actions">
             {state.step > 0 ? <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => go(state.step - 1)}>{text(copy, 'actions.back')}</button> : null}
             {state.step === 0 ? <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" onClick={() => go(1)}>{text(copy, 'intro.start')}</button> : null}
-            {state.step > 0 && state.step < 6 ? <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" onClick={() => go(state.step + 1)}>{text(copy, 'actions.next')}</button> : null}
+            {state.step > 0 && state.step < 6 ? <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" onClick={() => go(state.step + 1)}>{state.step === 5 ? text(copy, 'enquiry.cta') : text(copy, 'actions.next')}</button> : null}
           </div>
         </div>
         <Results
@@ -1676,6 +1819,16 @@ function capitalise(value: string): string {
 function nudge(patch: (partial: Partial<ToolState>) => void, state: ToolState, dLat: number, dLon: number) {
   if (state.lat === null || state.lon === null) return;
   patch({ lat: state.lat + dLat, lon: state.lon + dLon, pinConfirmed: false });
+}
+
+function focusAnnualUse() {
+  const node = document.getElementById('results-kwh');
+  node?.scrollIntoView({ block: 'center' });
+  if (node instanceof HTMLElement) node.focus();
+}
+
+function patchEnquiry(setState: (value: ToolState | ((current: ToolState) => ToolState)) => void, partial: Partial<EnquiryDraft>) {
+  setState((current) => ({ ...current, enquiryTouched: true, enquiry: { ...current.enquiry, ...partial } }));
 }
 
 function patchLead(setState: (value: ToolState | ((current: ToolState) => ToolState)) => void, partial: Partial<ToolState['lead']>) {

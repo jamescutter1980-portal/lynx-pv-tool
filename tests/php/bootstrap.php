@@ -1,5 +1,24 @@
 <?php
 
+if (!function_exists('get_option')) {
+    function get_option($key, $default = false) {
+        if (isset($GLOBALS['lynx_test_options']) && is_array($GLOBALS['lynx_test_options']) && array_key_exists($key, $GLOBALS['lynx_test_options'])) {
+            return $GLOBALS['lynx_test_options'][$key];
+        }
+        return $default;
+    }
+}
+if (!function_exists('sanitize_text_field')) {
+    function sanitize_text_field($value) {
+        return trim(strip_tags((string) $value));
+    }
+}
+if (!function_exists('sanitize_textarea_field')) {
+    function sanitize_textarea_field($value) {
+        return trim(strip_tags((string) $value));
+    }
+}
+
 define('ABSPATH', __DIR__ . '/');
 define('LYNX_PV_TOOL_VERSION', '0.7.0');
 

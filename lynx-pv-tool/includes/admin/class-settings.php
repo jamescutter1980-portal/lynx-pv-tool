@@ -325,6 +325,23 @@ class Lynx_Pv_Tool_Settings {
         self::text_row('carbon_kg_per_kwh', __('Grid electricity factor, kg CO2e per kWh', 'lynx-pv-tool'), $settings, __('Shipped as 0.177, the DESNZ 2025 factor for UK electricity generated. It uses 2023 grid data. Edit it if a later publication replaces it. The report shows tonnes in year 1 and over the analysis period. No tree or car equivalent is shown.', 'lynx-pv-tool'));
         self::text_row('carbon_year', __('Factor publication year', 'lynx-pv-tool'), $settings, __('2025. Shown with the factor in the report.', 'lynx-pv-tool'));
         self::text_row('carbon_source', __('Factor source', 'lynx-pv-tool'), $settings, __('Shown in the report next to the tonnes. The shipped text names the DESNZ 2025 set.', 'lynx-pv-tool'));
+        self::text_row('checked_cost', __('Indicative cost, last checked', 'lynx-pv-tool'), $settings, __('Leave empty. The results and the PDF show nothing for this date until one is saved.', 'lynx-pv-tool'));
+        self::text_row('checked_rates', __('Import and export rates, last checked', 'lynx-pv-tool'), $settings, __('Leave empty. The results and the PDF show nothing for this date until one is saved.', 'lynx-pv-tool'));
+        self::text_row('checked_carbon', __('Grid carbon factor, last checked', 'lynx-pv-tool'), $settings, __('Leave empty. The results and the PDF show nothing for this date until one is saved.', 'lynx-pv-tool'));
+        self::text_row('checked_pvgis', __('PVGIS yield, last checked', 'lynx-pv-tool'), $settings, __('Leave empty. The results and the PDF show nothing for this date until one is saved.', 'lynx-pv-tool'));
+        self::text_row('checked_battery', __('Battery price, last checked', 'lynx-pv-tool'), $settings, __('Leave empty. The results and the PDF show nothing for this date until one is saved.', 'lynx-pv-tool'));
+        $journey = array(
+            'survey' => __('Site survey', 'lynx-pv-tool'),
+            'structure' => __('Structural assessment', 'lynx-pv-tool'),
+            'halfhourly' => __('Half-hourly data analysis', 'lynx-pv-tool'),
+            'proposal' => __('Proposal', 'lynx-pv-tool'),
+            'grid' => __('Grid (DNO) application', 'lynx-pv-tool'),
+            'install' => __('Installation and commissioning', 'lynx-pv-tool'),
+        );
+        foreach ($journey as $id => $label) {
+            self::text_row('journey_timing_' . $id, sprintf(__('%s, timing', 'lynx-pv-tool'), $label), $settings, __('Leave empty. The step is shown with no timing.', 'lynx-pv-tool'));
+            self::textarea_row('journey_sentence_' . $id, sprintf(__('%s, sentence', 'lynx-pv-tool'), $label), $settings, __('Shown after the results. A blank save puts the shipped sentence back. Do not put a duration in this box.', 'lynx-pv-tool'));
+        }
     }
 
     /**
