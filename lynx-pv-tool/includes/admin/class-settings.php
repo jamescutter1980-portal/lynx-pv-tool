@@ -68,7 +68,7 @@ class Lynx_Pv_Tool_Settings {
             echo '<div class="notice notice-warning"><p>' . esc_html__('Lynx PV Tool demo mode is on. A failed postcode or solar lookup uses the bundled Warrington sample, and the page says so. Turn demo mode off on a live site.', 'lynx-pv-tool') . '</p></div>';
         }
         if (!Lynx_Pv_Tool_Economics::costs_filled($settings)) {
-            echo '<div class="notice notice-warning"><p>' . esc_html__('Lynx PV Tool cost settings are empty, so visitors do not see indicative costs. Fill in the cost settings when the figures are confirmed.', 'lynx-pv-tool') . '</p></div>';
+            echo '<div class="notice notice-warning"><p>' . esc_html__('Lynx PV Tool has no roof rate and no size band, so visitors do not see an installation cost. The size bands are the fallback when a roof rate is empty.', 'lynx-pv-tool') . '</p></div>';
         }
         $turnstile_secret = function_exists('get_option') ? (string) get_option('lynx_pv_tool_turnstile_secret', '') : '';
         if (!Lynx_Pv_Tool_Turnstile::required($settings['turnstile_site_key'] ?? '', $turnstile_secret)) {
@@ -103,7 +103,7 @@ class Lynx_Pv_Tool_Settings {
             $items[] = array('warning', __('Lynx PV Tool has no notification inbox. Leads can be stored, and no email will be sent.', 'lynx-pv-tool'));
         }
         if (!Lynx_Pv_Tool_Economics::costs_filled($settings)) {
-            $items[] = array('warning', __('Cost settings are empty, so visitors do not see indicative costs. Fill them in when the figures are confirmed.', 'lynx-pv-tool'));
+            $items[] = array('warning', __('No roof rate and no size band are saved, so visitors do not see an installation cost.', 'lynx-pv-tool'));
         }
         $turnstile_secret = function_exists('get_option') ? (string) get_option('lynx_pv_tool_turnstile_secret', '') : '';
         if (!Lynx_Pv_Tool_Turnstile::required($settings['turnstile_site_key'] ?? '', $turnstile_secret)) {
@@ -252,11 +252,11 @@ class Lynx_Pv_Tool_Settings {
     private static function cost_banner($settings) {
         $load = wp_nonce_url(admin_url('admin-post.php?action=lynx_pv_tool_load_example_costs'), 'lynx_pv_tool_load_example_costs');
         $clear = wp_nonce_url(admin_url('admin-post.php?action=lynx_pv_tool_clear_costs'), 'lynx_pv_tool_clear_costs');
-        echo '<div class="lynx-pv-tool-status lynx-pv-tool-status-info"><p>' . esc_html__('Price fields ship empty. A blank field is not zero. Visitors see indicative costs only after these settings are filled. Do not type a Lynx price until it has been confirmed.', 'lynx-pv-tool') . '</p></div>';
+        echo '<div class="lynx-pv-tool-status lynx-pv-tool-status-info"><p>' . esc_html__('The roof rates are indicative costs and can be edited. An empty roof field falls back to the size bands. A blank field is not zero. The page and the PDF call these figures an indicative cost.', 'lynx-pv-tool') . '</p></div>';
         if (!empty($settings['costs_example']) || (isset($_GET['lynx_costs']) && $_GET['lynx_costs'] === 'example')) {
-            echo '<div class="lynx-pv-tool-status lynx-pv-tool-status-warning"><p>' . esc_html__('Example values are loaded. They are not Lynx-approved prices. The tool and the PDF say so.', 'lynx-pv-tool') . '</p></div>';
+            echo '<div class="lynx-pv-tool-status lynx-pv-tool-status-warning"><p>' . esc_html__('Demonstration settings are loaded for the size bands, maintenance and the grid connection amount. Costs on the page are labelled as indicative.', 'lynx-pv-tool') . '</p></div>';
         }
-        echo '<p><a class="button" href="' . esc_url($load) . '">' . esc_html__('Load example values (not Lynx-approved)', 'lynx-pv-tool') . '</a> ';
+        echo '<p><a class="button" href="' . esc_url($load) . '">' . esc_html__('Load demonstration settings', 'lynx-pv-tool') . '</a> ';
         echo '<a class="button" href="' . esc_url($clear) . '">' . esc_html__('Clear cost figures', 'lynx-pv-tool') . '</a></p>';
     }
 
@@ -274,11 +274,11 @@ class Lynx_Pv_Tool_Settings {
         self::text_row('profile_end', __('Starting closing hour', 'lynx-pv-tool'), $settings, __('Starts at 18.', 'lynx-pv-tool'));
         self::text_row('profile_weekend', __('Starting weekend use, percent', 'lynx-pv-tool'), $settings, __('Starts at 0.', 'lynx-pv-tool'));
         self::text_row('grid_connection_threshold_kwp', __('Grid connection threshold, kWp', 'lynx-pv-tool'), $settings, __('Starts at 50. A system strictly over this size can show a grid connection cost. A blank save puts 50 back.', 'lynx-pv-tool'));
-        self::text_row('grid_connection_gbp', __('Grid connection cost (systems over the threshold), pounds', 'lynx-pv-tool'), $settings, __('Leave empty. When a system is over the threshold and this is filled, the amount is shown on its own line and included in payback and the net saving. It is not part of the installation range. An empty field is not zero.', 'lynx-pv-tool'));
-        self::text_row('roof_gbp_tile_slate', __('Pitched roof tile or slate, pounds per kWp', 'lynx-pv-tool'), $settings, __('Leave empty. Used for pitched tile and pitched slate. An empty field falls back to the size bands. This is not a Lynx price.', 'lynx-pv-tool'));
-        self::text_row('roof_gbp_trapezoidal', __('Pitched roof metal trapezoidal, pounds per kWp', 'lynx-pv-tool'), $settings, __('Leave empty. Used for pitched metal. An empty field falls back to the size bands.', 'lynx-pv-tool'));
-        self::text_row('roof_gbp_standing_seam', __('Pitched roof standing seam, pounds per kWp', 'lynx-pv-tool'), $settings, __('Leave empty. Used for pitched standing seam. An empty field falls back to the size bands.', 'lynx-pv-tool'));
-        self::text_row('roof_gbp_flat', __('Flat roof, pounds per kWp', 'lynx-pv-tool'), $settings, __('Leave empty. Used for every flat roof type. An empty field falls back to the size bands.', 'lynx-pv-tool'));
+        self::text_row('grid_connection_gbp', __('Grid connection cost (systems over the threshold), pounds', 'lynx-pv-tool'), $settings, __('Leave empty until Lynx sets an amount. When a system is over the threshold and this is filled, the amount is shown on its own line and included in payback and the net saving. It is not part of the installation range. An empty field is not zero.', 'lynx-pv-tool'));
+        self::text_row('roof_gbp_tile_slate', __('Pitched roof tile or slate, pounds per kWp', 'lynx-pv-tool'), $settings, __('Indicative cost. Starts at 800. Used for pitched tile and pitched slate. An empty field falls back to the size bands.', 'lynx-pv-tool'));
+        self::text_row('roof_gbp_trapezoidal', __('Pitched roof metal trapezoidal, pounds per kWp', 'lynx-pv-tool'), $settings, __('Indicative cost. Starts at 650. Used for pitched metal. An empty field falls back to the size bands.', 'lynx-pv-tool'));
+        self::text_row('roof_gbp_standing_seam', __('Pitched roof standing seam, pounds per kWp', 'lynx-pv-tool'), $settings, __('Indicative cost. Starts at 760. Used for pitched standing seam. An empty field falls back to the size bands.', 'lynx-pv-tool'));
+        self::text_row('roof_gbp_flat', __('Flat roof, pounds per kWp', 'lynx-pv-tool'), $settings, __('Indicative cost. Starts at 710. Used for every flat roof type. An empty field falls back to the size bands.', 'lynx-pv-tool'));
         self::text_row('roof_spread_percent', __('Roof price spread, percent either side', 'lynx-pv-tool'), $settings, __('Leave empty to show one figure. Type a percent, such as 10, to show a low and a high around the roof price. This is not a Lynx figure.', 'lynx-pv-tool'));
         self::text_row('self_percent', __('Self-consumption, percent', 'lynx-pv-tool'), $settings, __('Leave empty. Money uses the modelled share from the hours the visitor enters. This percentage is used only when that share is not available.', 'lynx-pv-tool'));
         self::text_row('inflation_percent', __('Annual price change, percent', 'lynx-pv-tool'), $settings, __('Leave empty. It is not assumed to be zero. Year-1 figures do not use it. The 25-year total stays hidden until this is set.', 'lynx-pv-tool'));
@@ -297,12 +297,33 @@ class Lynx_Pv_Tool_Settings {
             echo '<input class="small-text" type="text" id="lynx-pv-tool-capex-' . esc_attr($id) . '-low" name="lynx_pv_tool_settings[capex_' . esc_attr($id) . '_low]" value="' . esc_attr((string) ($settings['capex_' . $id . '_low'] ?? '')) . '" /> ';
             echo '<label for="lynx-pv-tool-capex-' . esc_attr($id) . '-high">' . esc_html__('High', 'lynx-pv-tool') . '</label> ';
             echo '<input class="small-text" type="text" id="lynx-pv-tool-capex-' . esc_attr($id) . '-high" name="lynx_pv_tool_settings[capex_' . esc_attr($id) . '_high]" value="' . esc_attr((string) ($settings['capex_' . $id . '_high'] ?? '')) . '" />';
-            echo '<p class="description">' . esc_html__('Leave both empty. This is not a Lynx price. The report shows a range only after a low or a high figure is saved.', 'lynx-pv-tool') . '</p>';
+            echo '<p class="description">' . esc_html__('Leave both empty to keep the roof rate. These bands are the fallback when a roof field is empty.', 'lynx-pv-tool') . '</p>';
             echo '</td></tr>';
         }
+        self::text_row('battery_export_percent', __('Battery offer, exported energy over this percent of generation', 'lynx-pv-tool'), $settings, __('Starts at 25. Above this, the results offer a battery. At or below it, the panel stays hidden and a small Add a battery link is shown.', 'lynx-pv-tool'));
+        self::text_row('battery_efficiency_percent', __('Battery round-trip efficiency, percent', 'lynx-pv-tool'), $settings, __('Starts at 90. Discharge in a day is at most the energy charged that day, multiplied by this figure. One charge and discharge a day.', 'lynx-pv-tool'));
+        self::text_row('battery_gbp_per_kwh', __('Battery cost, pounds per kWh of usable capacity', 'lynx-pv-tool'), $settings, __('Starts at 100. The unit and the figure are to be confirmed by Lynx. The page shows it as an indicative cost, added to the system cost and covered by the disclaimer. It excludes VAT.', 'lynx-pv-tool'));
+        self::text_row('battery_step_kwh', __('Battery size step, kWh', 'lynx-pv-tool'), $settings, __('Starts at 5. The suggested size is the average daily export, rounded to this step.', 'lynx-pv-tool'));
+        self::text_row('battery_min_kwh', __('Smallest suggested battery, kWh', 'lynx-pv-tool'), $settings, __('Starts at 5.', 'lynx-pv-tool'));
+        self::text_row('battery_cap_kwh', __('Largest suggested battery, kWh', 'lynx-pv-tool'), $settings, __('Starts at 200. The suggestion is not above this. A visitor can still type a size up to this cap.', 'lynx-pv-tool'));
+        self::textarea_row('figures_note_short', __('Short note beside cost and payback', 'lynx-pv-tool'), $settings, __('Shown next to the cost and payback figures. A blank save puts the shipped wording back.', 'lynx-pv-tool'));
+        self::textarea_row('figures_note', __('What these figures mean', 'lynx-pv-tool'), $settings, __('Shown in full beside the assumptions and in the PDF, on the cost page and in the footer. A blank save puts the shipped wording back.', 'lynx-pv-tool'));
         self::text_row('carbon_kg_per_kwh', __('Grid electricity factor, kg CO2e per kWh', 'lynx-pv-tool'), $settings, __('Shipped as 0.177, the DESNZ 2025 factor for UK electricity generated. It uses 2023 grid data. Edit it if a later publication replaces it. The report shows tonnes in year 1 and over the analysis period. No tree or car equivalent is shown.', 'lynx-pv-tool'));
         self::text_row('carbon_year', __('Factor publication year', 'lynx-pv-tool'), $settings, __('2025. Shown with the factor in the report.', 'lynx-pv-tool'));
         self::text_row('carbon_source', __('Factor source', 'lynx-pv-tool'), $settings, __('Shown in the report next to the tonnes. The shipped text names the DESNZ 2025 set.', 'lynx-pv-tool'));
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     */
+    private static function textarea_row($key, $label, $settings, $help) {
+        $id = 'lynx-pv-tool-' . $key;
+        echo '<tr><th scope="row"><label for="' . esc_attr($id) . '">' . esc_html($label) . '</label></th><td>';
+        echo '<textarea class="large-text" rows="5" id="' . esc_attr($id) . '" name="lynx_pv_tool_settings[' . esc_attr($key) . ']">' . esc_textarea((string) ($settings[$key] ?? '')) . '</textarea>';
+        if ($help !== '') {
+            echo '<p class="description">' . esc_html($help) . '</p>';
+        }
+        echo '</td></tr>';
     }
 
     /**

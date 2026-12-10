@@ -22,6 +22,7 @@ export interface PdfReport {
   siteLine: string;
   dateLine: string;
   indicative: string;
+  figuresNote: string;
   example: boolean;
   exampleBadge: string;
   demoBanner: string;
@@ -59,6 +60,7 @@ export interface PdfReport {
   disclaimer: string;
   followUp: string;
   footer: string;
+  batteryLines?: string[];
   fonts: { regular: ArrayBuffer; semibold: ArrayBuffer; bold: ArrayBuffer };
   logoOnDark?: ArrayBuffer;
   logoOnLight?: ArrayBuffer;
@@ -158,7 +160,12 @@ function drawEnergy(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFIma
 function drawCosts(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImage) {
   let top = pageHeading(page, input.costsTitle, fonts, logo, input.example, input.exampleBadge, input.demoBanner);
   page.drawText(input.indicative, { x: MARGIN, y: top, size: 10, font: fonts.semibold, color: DARK });
-  top -= 18;
+  top -= 16;
+  wrap(input.figuresNote || '', fonts.regular, 8, PAGE_WIDTH - MARGIN * 2).forEach((line) => {
+    page.drawText(line, { x: MARGIN, y: top, size: 8, font: fonts.regular, color: DARK });
+    top -= 10;
+  });
+  top -= 8;
   if (input.costs.length === 0) {
     roundRect(page, MARGIN, top, PAGE_WIDTH - MARGIN * 2, 78, 16, PALE);
     wrap(input.costsEmpty, fonts.regular, 13, PAGE_WIDTH - MARGIN * 2 - 28).forEach((line, index) => {
@@ -176,6 +183,12 @@ function drawCosts(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
     });
     top -= 2 * (cardH + gap) + 8;
   }
+  if (input.batteryLines && input.batteryLines.length) {
+    page.drawText('Solar and battery', { x: MARGIN, y: top, size: 12, font: fonts.semibold, color: DARK });
+    top -= 8;
+    top = drawTable(page, input.batteryLines.map(pair), top, fonts, 78);
+    top -= 8;
+  }
   if (input.costNotes.length) {
     top = drawTable(page, input.costNotes.map((note) => {
       const split = note.indexOf(':');
@@ -183,7 +196,7 @@ function drawCosts(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
     }), top, fonts, 80);
     top -= 12;
   }
-  if (input.cashflow && input.cashflow.length > 1) {
+  if (input.cashflow && input.cashflow.length > 1 && top > 280) {
     page.drawText(input.cashTitle, { x: MARGIN, y: top, size: 12, font: fonts.semibold, color: DARK });
     top -= 14;
     wrap(input.cashHelp, fonts.regular, 8, PAGE_WIDTH - MARGIN * 2).slice(0, 2).forEach((line) => {
@@ -488,11 +501,13 @@ function pair(sentence: string): { label: string; value: string } {
 }
 
 function stamp(page: PDFPage, footer: string, index: number, total: number, font: PDFFont) {
-  const lines = wrap(footer, font, 8, 420);
+  const lines = wrap(footer, font, 7, 440);
+  const lineHeight = 8;
+  const topLine = 14 + (lines.length - 1) * lineHeight;
   lines.forEach((line, lineIndex) => {
-    page.drawText(line, { x: MARGIN, y: 34 - lineIndex * 10, size: 8, font, color: MUTED });
+    page.drawText(line, { x: MARGIN, y: topLine - lineIndex * lineHeight, size: 7, font, color: MUTED });
   });
-  page.drawText(`Page ${index + 1} of ${total}`, { x: 500, y: 34, size: 8, font, color: MUTED });
+  page.drawText(`Page ${index + 1} of ${total}`, { x: 500, y: topLine, size: 7, font, color: MUTED });
 }
 
 function roundRect(page: PDFPage, x: number, top: number, width: number, height: number, radius: number, color: ReturnType<typeof rgb>) {

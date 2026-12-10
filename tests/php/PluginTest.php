@@ -191,6 +191,10 @@ class PluginTest extends TestCase {
         $this->assertEqualsWithDelta(9, $config['economics']['exportPence'], 0.001);
         $this->assertArrayNotHasKey('gridConnectionGbp', $config['economics']);
         $this->assertArrayNotHasKey('roofRates', $config['economics']);
+        $this->assertEqualsWithDelta(0.25, $config['economics']['batteryExportShare'], 0.0001);
+        $this->assertEqualsWithDelta(0.9, $config['economics']['batteryEfficiency'], 0.0001);
+        $this->assertEqualsWithDelta(100, $config['economics']['batteryGbpPerKwh'], 0.001);
+        $this->assertStringContainsString('formal Lynx proposal', $config['economics']['figuresNote']);
         $this->assertStringNotContainsString('1500', $encoded);
         $this->assertStringNotContainsString('800', $encoded);
         $this->assertNull($config['economics']['kwpPerM2']);
@@ -366,7 +370,13 @@ class PluginTest extends TestCase {
         $this->assertSame('0.2', $kept['carbon_kg_per_kwh']);
         $this->assertSame(0, $kept['show_carbon']);
         $this->assertSame('30', $kept['retention_days']);
-        $this->assertFalse(Lynx_Pv_Tool_Economics::costs_filled(Lynx_Pv_Tool_Options::defaults()));
+        $this->assertTrue(Lynx_Pv_Tool_Economics::costs_filled(Lynx_Pv_Tool_Options::defaults()));
+        $this->assertSame('800', Lynx_Pv_Tool_Options::defaults()['roof_gbp_tile_slate']);
+        $this->assertSame('650', Lynx_Pv_Tool_Options::defaults()['roof_gbp_trapezoidal']);
+        $this->assertSame('760', Lynx_Pv_Tool_Options::defaults()['roof_gbp_standing_seam']);
+        $this->assertSame('710', Lynx_Pv_Tool_Options::defaults()['roof_gbp_flat']);
+        $this->assertSame('100', Lynx_Pv_Tool_Options::defaults()['battery_gbp_per_kwh']);
+        $this->assertSame('25', Lynx_Pv_Tool_Options::defaults()['battery_export_percent']);
         $this->assertSame(0, Lynx_Pv_Tool_Options::defaults()['demo_mode']);
         $live = array('lat' => 51.5, 'lon' => -0.1, 'postcode' => 'SW1A 1AA');
         $kept = Lynx_Pv_Tool_Demo::after_lookup(true, $live, 'SW1A 1AA');

@@ -1,5 +1,5 @@
 {
-  "note": "Band edges only. Prices ship empty in the plugin settings. Example prices live in example-costs.json and are not loaded unless an administrator asks for them.",
+  "note": "Band edges only. Band prices stay empty unless an administrator saves them or loads the demonstration settings. An empty roof rate falls back to these bands.",
   "bands": [
     { "id": "under50", "min": null, "max": 50, "minInclusive": true, "maxInclusive": false },
     { "id": "to250", "min": 50, "max": 250, "minInclusive": true, "maxInclusive": true },

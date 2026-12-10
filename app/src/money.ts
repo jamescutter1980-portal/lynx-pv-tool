@@ -25,6 +25,14 @@ export interface Economics {
   profileStart?: number | null;
   profileEnd?: number | null;
   profileWeekend?: number | null;
+  batteryExportShare?: number | null;
+  batteryEfficiency?: number | null;
+  batteryGbpPerKwh?: number | null;
+  batteryStepKwh?: number | null;
+  batteryMinKwh?: number | null;
+  batteryCapKwh?: number | null;
+  figuresNoteShort?: string;
+  figuresNote?: string;
 }
 
 export function economicsFrom(config: PublicConfig): Economics {

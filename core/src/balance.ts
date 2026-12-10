@@ -164,7 +164,7 @@ function usableSpread(value: number | null | undefined): number {
   return value;
 }
 
-export function typicalDayBalance(input: {
+export interface DayBalanceInput {
   monthlyGenerationKwh: number[];
   annualGenerationKwh: number;
   annualLoadKwh: number;
@@ -172,7 +172,16 @@ export function typicalDayBalance(input: {
   pattern: OperatingPattern;
   baseLoadFraction: number | null;
   dayToDaySpread?: number | null;
-}): BalanceResult | null {
+}
+
+/** One weighted day from the same bright, dull, weekday and weekend split as the annual balance. */
+export interface WeightedDay {
+  generation: number[];
+  load: number[];
+  days: number;
+}
+
+export function typicalDayBalance(input: DayBalanceInput): BalanceResult | null {
   if (input.monthlyGenerationKwh.length !== MONTHS_PER_YEAR) {
     return null;
   }
@@ -189,7 +198,6 @@ export function typicalDayBalance(input: {
   }
   const dailyOperating = input.annualLoadKwh / (DAYS_IN_YEAR_NON_LEAP * weight);
   const spread = usableSpread(input.dayToDaySpread);
-  const dayFactors = spread > ZERO ? [ONE + spread, ONE - spread] : [ONE];
   let selfConsumed = ZERO;
   let exported = ZERO;
   let load = ZERO;
@@ -207,13 +215,6 @@ export function typicalDayBalance(input: {
     const reducedLoad = spreadDailyLoad(dailyOperating * reducedFactor, input.pattern.hourStart, input.pattern.hourEnd, input.baseLoadFraction);
     const operatingDays = days * operatingShare;
     const reducedDays = days * reducedShare;
-    for (const factor of dayFactors) {
-      const dayGeneration = generated.map((value) => value * factor);
-      const operatingStep = balanceSeries(dayGeneration, operatingLoad);
-      const reducedStep = balanceSeries(dayGeneration, reducedLoad);
-      selfConsumed += (operatingDays * operatingStep.selfConsumed + reducedDays * reducedStep.selfConsumed) / dayFactors.length;
-      exported += (operatingDays * operatingStep.exported + reducedDays * reducedStep.exported) / dayFactors.length;
-    }
     const operatingDailyLoad = operatingLoad.reduce((sum, value) => sum + value, ZERO);
     const reducedDailyLoad = reducedLoad.reduce((sum, value) => sum + value, ZERO);
     const monthLoad = operatingDays * operatingDailyLoad + reducedDays * reducedDailyLoad;
@@ -229,6 +230,13 @@ export function typicalDayBalance(input: {
     if (month === MONTH_INDEX_DECEMBER) {
       winterDay = snapshot;
     }
+  }
+
+  const samples = operatingSamples(input) ?? [];
+  for (const sample of samples) {
+    const step = balanceSeries(sample.generation, sample.load);
+    selfConsumed += sample.days * step.selfConsumed;
+    exported += sample.days * step.exported;
   }
 
   if (!summerDay || !winterDay) {
@@ -248,4 +256,44 @@ export function typicalDayBalance(input: {
     baseLoadApplied: input.baseLoadFraction !== null && input.baseLoadFraction > ZERO,
     dayToDaySpread: spread,
   };
+}
+
+/** The days behind the annual balance, so a battery can use the same profiles without changing that balance. */
+export function weightedOperatingDays(input: DayBalanceInput): WeightedDay[] | null {
+  return operatingSamples(input);
+}
+
+function operatingSamples(input: DayBalanceInput): WeightedDay[] | null {
+  if (input.monthlyGenerationKwh.length !== MONTHS_PER_YEAR) {
+    return null;
+  }
+  if (!Number.isFinite(input.latitudeDeg) || input.annualLoadKwh <= ZERO || input.annualGenerationKwh < ZERO) {
+    return null;
+  }
+  const monthly = scaleMonthlyToAnnual(input.monthlyGenerationKwh, input.annualGenerationKwh);
+  const operatingShare = input.pattern.daysPerWeek / DAYS_PER_WEEK;
+  const reducedShare = ONE - operatingShare;
+  const reducedFactor = input.pattern.daysPerWeek >= DAYS_PER_WEEK ? ZERO : input.pattern.weekendUsePercent / PERCENT;
+  const weight = operatingShare + reducedShare * reducedFactor;
+  if (weight <= ZERO) {
+    return null;
+  }
+  const dailyOperating = input.annualLoadKwh / (DAYS_IN_YEAR_NON_LEAP * weight);
+  const spread = usableSpread(input.dayToDaySpread);
+  const dayFactors = spread > ZERO ? [ONE + spread, ONE - spread] : [ONE];
+  const samples: WeightedDay[] = [];
+  for (let month = ZERO; month < MONTHS_PER_YEAR; month += ONE) {
+    const days = DAYS_IN_MONTH_NON_LEAP[month];
+    const generated = generationShape(input.latitudeDeg, representativeDay(month), monthly[month] / days);
+    const operatingLoad = spreadDailyLoad(dailyOperating, input.pattern.hourStart, input.pattern.hourEnd, input.baseLoadFraction);
+    const reducedLoad = spreadDailyLoad(dailyOperating * reducedFactor, input.pattern.hourStart, input.pattern.hourEnd, input.baseLoadFraction);
+    const operatingDays = days * operatingShare;
+    const reducedDays = days * reducedShare;
+    for (const factor of dayFactors) {
+      const dayGeneration = generated.map((value) => value * factor);
+      samples.push({ generation: dayGeneration, load: operatingLoad, days: operatingDays / dayFactors.length });
+      samples.push({ generation: dayGeneration, load: reducedLoad, days: reducedDays / dayFactors.length });
+    }
+  }
+  return samples;
 }

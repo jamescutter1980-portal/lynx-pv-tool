@@ -1,8 +1,8 @@
 <?php
 /**
- * Cost settings. Prices ship empty. Degradation and the analysis period
- * have labelled industry defaults. Example numbers are loaded only when
- * an administrator asks for them.
+ * Indicative cost settings. Roof-type rates ship as the figures Matt Shaw
+ * approved. Size bands stay empty and are the fallback. Degradation and the
+ * analysis period have labelled industry defaults.
  *
  * @package LynxPvTool
  */
@@ -15,6 +15,18 @@ class Lynx_Pv_Tool_Economics {
     const CARBON_FACTOR = '0.177';
     const CARBON_YEAR = '2025';
     const CARBON_SOURCE = 'DESNZ greenhouse gas reporting conversion factors 2025, UK electricity generated, 0.177 kg CO2e per kWh. The 2025 factors use 2023 grid data and were published on 10 June 2025.';
+    const ROOF_TILE = '800';
+    const ROOF_TRAPEZOIDAL = '650';
+    const ROOF_STANDING = '760';
+    const ROOF_FLAT = '710';
+    const BATTERY_EXPORT_PERCENT = '25';
+    const BATTERY_EFFICIENCY_PERCENT = '90';
+    const BATTERY_GBP_PER_KWH = '100';
+    const BATTERY_STEP_KWH = '5';
+    const BATTERY_MIN_KWH = '5';
+    const BATTERY_CAP_KWH = '200';
+    const FIGURES_SHORT = 'These figures are indicative and subject to a site survey, a structural assessment, half-hourly electricity data, grid connection (DNO) approval and, where applicable, landlord or freeholder consent. Final pricing is confirmed in a formal Lynx proposal.';
+    const FIGURES_FULL = 'These figures are an indicative, high-level estimate only. They are subject to a site survey, a structural assessment of the roof, analysis of your half-hourly electricity data, grid connection (DNO) approval and, where applicable, landlord or freeholder consent. Prices exclude VAT, scaffolding and grid connection costs unless shown. Your final price and savings will be confirmed in a formal Lynx proposal.';
 
     /**
      * @return array<string, mixed>
@@ -43,6 +55,11 @@ class Lynx_Pv_Tool_Economics {
      * @param array<string, mixed> $settings
      */
     public static function costs_filled($settings) {
+        foreach (array('roof_gbp_tile_slate', 'roof_gbp_trapezoidal', 'roof_gbp_standing_seam', 'roof_gbp_flat') as $key) {
+            if (trim((string) ($settings[$key] ?? '')) !== '') {
+                return true;
+            }
+        }
         foreach (self::band_edges() as $band) {
             foreach (array('low', 'high') as $side) {
                 if (trim((string) ($settings['capex_' . $band['id'] . '_' . $side] ?? '')) !== '') {
@@ -69,11 +86,20 @@ class Lynx_Pv_Tool_Economics {
             'profile_weekend' => '0',
             'grid_connection_gbp' => '',
             'grid_connection_threshold_kwp' => '50',
-            'roof_gbp_tile_slate' => '',
-            'roof_gbp_trapezoidal' => '',
-            'roof_gbp_standing_seam' => '',
-            'roof_gbp_flat' => '',
+            'roof_gbp_tile_slate' => self::ROOF_TILE,
+            'roof_gbp_trapezoidal' => self::ROOF_TRAPEZOIDAL,
+            'roof_gbp_standing_seam' => self::ROOF_STANDING,
+            'roof_gbp_flat' => self::ROOF_FLAT,
             'roof_spread_percent' => '',
+            'indicative_roof_rates' => '1',
+            'battery_export_percent' => self::BATTERY_EXPORT_PERCENT,
+            'battery_efficiency_percent' => self::BATTERY_EFFICIENCY_PERCENT,
+            'battery_gbp_per_kwh' => self::BATTERY_GBP_PER_KWH,
+            'battery_step_kwh' => self::BATTERY_STEP_KWH,
+            'battery_min_kwh' => self::BATTERY_MIN_KWH,
+            'battery_cap_kwh' => self::BATTERY_CAP_KWH,
+            'figures_note_short' => self::FIGURES_SHORT,
+            'figures_note' => self::FIGURES_FULL,
             'self_percent' => '',
             'inflation_percent' => '',
             'om_per_kwp' => '',
@@ -153,7 +179,23 @@ class Lynx_Pv_Tool_Economics {
             'profileStart' => self::number_or_null($settings['profile_start'] ?? '') ?? 8,
             'profileEnd' => self::number_or_null($settings['profile_end'] ?? '') ?? 18,
             'profileWeekend' => self::number_or_null($settings['profile_weekend'] ?? '') ?? 0,
+            'batteryExportShare' => (self::number_or_null($settings['battery_export_percent'] ?? '') ?? (float) self::BATTERY_EXPORT_PERCENT) / 100,
+            'batteryEfficiency' => (self::number_or_null($settings['battery_efficiency_percent'] ?? '') ?? (float) self::BATTERY_EFFICIENCY_PERCENT) / 100,
+            'batteryGbpPerKwh' => self::number_or_null($settings['battery_gbp_per_kwh'] ?? '') ?? (float) self::BATTERY_GBP_PER_KWH,
+            'batteryStepKwh' => self::number_or_null($settings['battery_step_kwh'] ?? '') ?? (float) self::BATTERY_STEP_KWH,
+            'batteryMinKwh' => self::number_or_null($settings['battery_min_kwh'] ?? '') ?? (float) self::BATTERY_MIN_KWH,
+            'batteryCapKwh' => self::number_or_null($settings['battery_cap_kwh'] ?? '') ?? (float) self::BATTERY_CAP_KWH,
+            'figuresNoteShort' => self::figures_text($settings['figures_note_short'] ?? '', self::FIGURES_SHORT),
+            'figuresNote' => self::figures_text($settings['figures_note'] ?? '', self::FIGURES_FULL),
         );
+    }
+
+    /**
+     * @param mixed $value
+     */
+    private static function figures_text($value, $fallback) {
+        $text = trim((string) $value);
+        return $text !== '' ? $text : $fallback;
     }
 
     /**
@@ -191,6 +233,22 @@ class Lynx_Pv_Tool_Economics {
             $clean[$roof_key] = $keep($roof_key) ?? self::decimal($input[$roof_key] ?? '', 0, 10000);
         }
         $clean['roof_spread_percent'] = $keep('roof_spread_percent') ?? self::decimal($input['roof_spread_percent'] ?? '', 0, 80);
+        $kept_marker = $keep('indicative_roof_rates');
+        $clean['indicative_roof_rates'] = $kept_marker !== null ? ($kept_marker === '1' ? '1' : '0') : '1';
+        $clean['battery_export_percent'] = $keep('battery_export_percent') ?? self::fallback_decimal($input['battery_export_percent'] ?? '', 0, 100, self::BATTERY_EXPORT_PERCENT);
+        $clean['battery_efficiency_percent'] = $keep('battery_efficiency_percent') ?? self::fallback_decimal($input['battery_efficiency_percent'] ?? '', 0, 100, self::BATTERY_EFFICIENCY_PERCENT);
+        $clean['battery_gbp_per_kwh'] = $keep('battery_gbp_per_kwh') ?? self::fallback_decimal($input['battery_gbp_per_kwh'] ?? '', 0, 10000, self::BATTERY_GBP_PER_KWH);
+        $clean['battery_step_kwh'] = $keep('battery_step_kwh') ?? self::fallback_decimal($input['battery_step_kwh'] ?? '', 1, 500, self::BATTERY_STEP_KWH);
+        $clean['battery_min_kwh'] = $keep('battery_min_kwh') ?? self::fallback_decimal($input['battery_min_kwh'] ?? '', 0, 500, self::BATTERY_MIN_KWH);
+        $clean['battery_cap_kwh'] = $keep('battery_cap_kwh') ?? self::fallback_decimal($input['battery_cap_kwh'] ?? '', 1, 5000, self::BATTERY_CAP_KWH);
+        $kept_short = $keep('figures_note_short');
+        $clean['figures_note_short'] = $kept_short !== null
+            ? self::figures_text($kept_short, self::FIGURES_SHORT)
+            : self::figures_text(sanitize_textarea_field($input['figures_note_short'] ?? ''), self::FIGURES_SHORT);
+        $kept_full = $keep('figures_note');
+        $clean['figures_note'] = $kept_full !== null
+            ? self::figures_text($kept_full, self::FIGURES_FULL)
+            : self::figures_text(sanitize_textarea_field($input['figures_note'] ?? ''), self::FIGURES_FULL);
         $clean['self_percent'] = $keep('self_percent') ?? self::decimal($input['self_percent'] ?? '', 0, 100);
         $clean['inflation_percent'] = $keep('inflation_percent') ?? self::decimal($input['inflation_percent'] ?? '', 0, 20);
         $clean['om_per_kwp'] = $keep('om_per_kwp') ?? self::decimal($input['om_per_kwp'] ?? '', 0, 500);

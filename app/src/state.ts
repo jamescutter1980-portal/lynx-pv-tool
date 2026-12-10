@@ -37,6 +37,10 @@ export interface ToolState {
   userKwp: string;
   userCapex: string;
   ppaNeeded: '' | 'yes' | 'no';
+  batteryOn: boolean;
+  batteryKwh: string;
+  batteryAsked: boolean;
+  batteryMode: 'pv' | 'battery';
   lead: {
     name: string;
     organisation: string;
@@ -126,6 +130,10 @@ export function initialState(): ToolState {
     userKwp: '',
     userCapex: '',
     ppaNeeded: '',
+    batteryOn: false,
+    batteryKwh: '',
+    batteryAsked: false,
+    batteryMode: 'pv',
     lead: {
       name: '',
       organisation: '',

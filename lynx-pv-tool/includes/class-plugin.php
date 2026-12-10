@@ -75,6 +75,20 @@ class Lynx_Pv_Tool_Plugin {
         if (trim((string) ($settings['retention_days'] ?? '')) === '') {
             $settings['retention_days'] = 'indefinite';
         }
+        if (($settings['indicative_roof_rates'] ?? '') !== '1') {
+            $rates = array(
+                'roof_gbp_tile_slate' => Lynx_Pv_Tool_Economics::ROOF_TILE,
+                'roof_gbp_trapezoidal' => Lynx_Pv_Tool_Economics::ROOF_TRAPEZOIDAL,
+                'roof_gbp_standing_seam' => Lynx_Pv_Tool_Economics::ROOF_STANDING,
+                'roof_gbp_flat' => Lynx_Pv_Tool_Economics::ROOF_FLAT,
+            );
+            foreach ($rates as $key => $value) {
+                if (trim((string) ($settings[$key] ?? '')) === '') {
+                    $settings[$key] = $value;
+                }
+            }
+            $settings['indicative_roof_rates'] = '1';
+        }
         return $settings;
     }
 

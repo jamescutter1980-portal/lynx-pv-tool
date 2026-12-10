@@ -1,6 +1,6 @@
 {
-  "status": "example values, not Lynx-approved",
-  "note": "Round placeholders so a local demo can draw a chart. They are not Lynx quotes, not a supplier tariff, and not a survey of installed prices.",
+  "status": "Indicative roof costs, with demonstration settings for a local demo",
+  "note": "The roof pounds per kWp are the indicative costs. The size bands, spread, grid connection amount and maintenance figure are demonstration settings so a local demo can draw a chart. They are not extra Lynx prices.",
   "kwpPerM2": 0.18,
   "kwpPerM2Note": "180 watts per square metre, a round demonstration density. Not a Lynx module layout.",
   "importPence": 28,

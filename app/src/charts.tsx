@@ -17,6 +17,7 @@ export const CHART_COLOURS = {
   grid: '#8D8D8E',
   label: '#3C3C3B',
   breakeven: '#3C3C3B',
+  battery: '#0F766E',
 };
 
 export const DONUT_EXPORT_OPACITY = 0.35;
@@ -335,7 +336,7 @@ function extrudedBar(x: number, baseline: number, width: number, height: number)
   return { front, side, cap };
 }
 
-function Segment({ label, options, value, onChange }: { label: string; options: Array<{ id: string; label: string }>; value: string; onChange: (id: string) => void }) {
+export function Segment({ label, options, value, onChange }: { label: string; options: Array<{ id: string; label: string }>; value: string; onChange: (id: string) => void }) {
   return (
     <div className="lss-pvf-segment" role="group" aria-label={label}>
       {options.map((option) => (
@@ -517,12 +518,14 @@ export function DayChart({
   summer,
   winter,
   copy,
+  battery = null,
 }: {
   title: string;
   summary: string;
   summer: ChartRow[];
   winter: ChartRow[];
   copy: CopyTree;
+  battery?: { summer: { charge: number[]; discharge: number[] }; winter: { charge: number[]; discharge: number[] } } | null;
 }) {
   const reveal = useReveal();
   const parallax = useParallax(reveal.reduced);
@@ -562,6 +565,10 @@ export function DayChart({
             { id: 'self', label: text(copy, 'results.selfSeries'), colour: CHART_COLOURS.self },
             { id: 'export', label: text(copy, 'results.exportSeries'), colour: CHART_COLOURS.generation, opacity: DONUT_EXPORT_OPACITY },
             { id: 'use', label: text(copy, 'results.loadSeries'), colour: CHART_COLOURS.demand },
+            ...(battery ? [
+              { id: 'charge', label: text(copy, 'costs.batteryCharge'), colour: CHART_COLOURS.battery },
+              { id: 'discharge', label: text(copy, 'costs.batteryDischarge'), colour: CHART_COLOURS.battery, opacity: 0.45 },
+            ] : []),
           ]}
           hidden={hidden}
           onToggle={(id) => setHidden((current) => ({ ...current, [id]: !current[id] }))}
@@ -594,6 +601,12 @@ export function DayChart({
               <g key={name} className="lss-pvf-draw" opacity={season === name ? 1 : 0} pointer-events={season === name ? 'auto' : 'none'}>
                 {!hidden.export ? <path d={shape((band) => band.generation)} fill={CHART_COLOURS.generation} fill-opacity={DONUT_EXPORT_OPACITY} /> : null}
                 {!hidden.self ? <path d={shape((band) => band.self)} fill={CHART_COLOURS.self} /> : null}
+                {battery && !hidden.charge ? (name === 'summer' ? battery.summer : battery.winter).charge.map((value, index) => (
+                  value > 0 ? <rect key={`c-${index}`} x={xFor(index)} y={yFor(set[index].generation)} width={plotW / 24} height={Math.max(0, yFor(set[index].generation - value) - yFor(set[index].generation))} fill={CHART_COLOURS.battery} opacity="0.85" /> : null
+                )) : null}
+                {battery && !hidden.discharge ? (name === 'summer' ? battery.summer : battery.winter).discharge.map((value, index) => (
+                  value > 0 ? <rect key={`d-${index}`} x={xFor(index)} y={yFor(Math.min(set[index].generation + value, set[index].use))} width={plotW / 24} height={Math.max(0, yFor(set[index].generation) - yFor(Math.min(set[index].generation + value, set[index].use)))} fill={CHART_COLOURS.battery} opacity="0.4" /> : null
+                )) : null}
                 {!hidden.use ? <path d={stroke((band) => band.use)} fill="none" stroke={CHART_COLOURS.demand} stroke-width="2.5" filter="url(#lss-line-shade)" /> : null}
               </g>
             );
@@ -651,6 +664,7 @@ export function SplitDonut({
   importGbp,
   exportGbp,
   copy,
+  batteryKwh = 0,
 }: {
   title: string;
   summary: string;
@@ -659,13 +673,17 @@ export function SplitDonut({
   importGbp: number | null;
   exportGbp: number | null;
   copy: CopyTree;
+  batteryKwh?: number;
 }) {
   const reveal = useReveal();
-  const share = splitShare(selfKwh, exportKwh);
-  const parts = importGbp !== null && exportGbp !== null ? year1Parts(selfKwh, exportKwh, importGbp, exportGbp) : null;
+  const stored = Math.max(0, batteryKwh);
+  const total = selfKwh + stored + exportKwh;
+  const share = splitShare(selfKwh + stored, exportKwh);
+  const parts = importGbp !== null && exportGbp !== null ? year1Parts(selfKwh + stored, exportKwh, importGbp, exportGbp) : null;
   const r = 72;
   const c = 2 * Math.PI * r;
-  const selfLen = (share.selfPct / 100) * c;
+  const selfLen = total > 0 ? (selfKwh / total) * c : 0;
+  const batteryLen = total > 0 ? (stored / total) * c : 0;
   return (
     <section ref={reveal.ref} className={`lss-pvf-chart ${reveal.className}`} aria-label={title}>
       <div className="lss-pvf-chart-head">
@@ -675,6 +693,7 @@ export function SplitDonut({
       <p className="lss-pvf-intro">{text(copy, 'results.chartSplitIntro')}</p>
       <div className="lss-pvf-legend" role="group" aria-label={title}>
         <span><span className="lss-pvf-swatch" style={{ background: CHART_COLOURS.self }} />{text(copy, 'results.selfSeries')}</span>
+        {stored > 0 ? <span><span className="lss-pvf-swatch" style={{ background: CHART_COLOURS.battery }} />{text(copy, 'costs.batteryVia')}</span> : null}
         <span><span className="lss-pvf-swatch" style={{ background: CHART_COLOURS.generation, opacity: DONUT_EXPORT_OPACITY }} />{text(copy, 'results.exportSeries')}</span>
       </div>
       <div className="lss-pvf-donut">
@@ -693,6 +712,21 @@ export function SplitDonut({
           <g filter="url(#lss-ring-shadow)">
             <circle cx="100" cy="100" r={r} fill="none" stroke={CHART_COLOURS.generation} stroke-opacity={DONUT_EXPORT_OPACITY} stroke-width="24" />
             <circle cx="100" cy="100" r={r - 5} fill="none" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="3" />
+            {stored > 0 ? (
+              <circle
+                className="lss-pvf-ring"
+                cx="100"
+                cy="100"
+                r={r}
+                fill="none"
+                stroke={CHART_COLOURS.battery}
+                stroke-width="24"
+                stroke-linecap="butt"
+                transform="rotate(-90 100 100)"
+                stroke-dashoffset={-selfLen}
+                style={{ '--self-len': String(batteryLen), '--rest-len': String(Math.max(c - batteryLen, 0)) }}
+              />
+            ) : null}
             <circle
               className="lss-pvf-ring"
               cx="100"
@@ -703,15 +737,16 @@ export function SplitDonut({
               stroke-width="24"
               stroke-linecap="butt"
               transform="rotate(-90 100 100)"
-              style={{ '--self-len': String(selfLen), '--rest-len': String(c - selfLen) }}
+              style={{ '--self-len': String(selfLen), '--rest-len': String(Math.max(c - selfLen, 0)) }}
             />
           </g>
           <text x="100" y="96" text-anchor="middle" fill={CHART_COLOURS.label} font-size="28" font-weight="700">{formatNumber(share.selfPct, 0)}%</text>
           <text x="100" y="118" text-anchor="middle" fill={CHART_COLOURS.axis}>{text(copy, 'results.usedOnSite')}</text>
         </svg>
         <ul>
-          <li>{text(copy, 'results.selfSeries')}: {formatNumber(selfKwh, 0)} kWh{parts ? `, ${formatGbp(parts.selfRounded)}` : ''}</li>
-          <li>{text(copy, 'results.exportSeries')}: {formatNumber(exportKwh, 0)} kWh{parts ? `, ${formatGbp(parts.exportRounded)}` : ''}</li>
+          <li>{text(copy, 'results.selfSeries')}: {formatNumber(selfKwh, 0)} kWh{importGbp !== null ? `, ${formatGbp(selfKwh * importGbp)}` : ''}</li>
+          {stored > 0 ? <li>{text(copy, 'costs.batteryVia')}: {formatNumber(stored, 0)} kWh{importGbp !== null ? `, ${formatGbp(stored * importGbp)}` : ''}</li> : null}
+          <li>{text(copy, 'results.exportSeries')}: {formatNumber(exportKwh, 0)} kWh{exportGbp !== null ? `, ${formatGbp(exportKwh * exportGbp)}` : ''}</li>
         </ul>
       </div>
       <p className="lss-pvf-note">{summary}</p>
@@ -720,8 +755,9 @@ export function SplitDonut({
         <table>
           <caption>{title}</caption>
           <tbody>
-            <tr><th scope="row">{text(copy, 'results.selfSeries')}</th><td>{formatNumber(selfKwh, 0)} kWh{parts ? `, ${formatGbp(parts.selfRounded)}` : ''}</td></tr>
-            <tr><th scope="row">{text(copy, 'results.exportSeries')}</th><td>{formatNumber(exportKwh, 0)} kWh{parts ? `, ${formatGbp(parts.exportRounded)}` : ''}</td></tr>
+            <tr><th scope="row">{text(copy, 'results.selfSeries')}</th><td>{formatNumber(selfKwh, 0)} kWh{importGbp !== null ? `, ${formatGbp(selfKwh * importGbp)}` : ''}</td></tr>
+            {stored > 0 ? <tr><th scope="row">{text(copy, 'costs.batteryVia')}</th><td>{formatNumber(stored, 0)} kWh{importGbp !== null ? `, ${formatGbp(stored * importGbp)}` : ''}</td></tr> : null}
+            <tr><th scope="row">{text(copy, 'results.exportSeries')}</th><td>{formatNumber(exportKwh, 0)} kWh{exportGbp !== null ? `, ${formatGbp(exportKwh * exportGbp)}` : ''}</td></tr>
           </tbody>
         </table>
       </details>
@@ -729,7 +765,7 @@ export function SplitDonut({
   );
 }
 
-export function CashflowChart({ points, breakeven, breakevenLabel }: { points: Array<{ year: number; cumulative: number }>; breakeven: number | null; breakevenLabel: string }) {
+export function CashflowChart({ points, breakeven, breakevenLabel, compare = null, compareLabel = '' }: { points: Array<{ year: number; cumulative: number }>; breakeven: number | null; breakevenLabel: string; compare?: Array<{ year: number; cumulative: number }> | null; compareLabel?: string }) {
   const reveal = useReveal();
   const narrow = useNarrow();
   const [readout, setReadout] = useState('');
@@ -739,7 +775,7 @@ export function CashflowChart({ points, breakeven, breakevenLabel }: { points: A
   const plotW = width - left - 16;
   const plotTop = 36;
   const plotH = 190;
-  const values = points.map((point) => point.cumulative);
+  const values = [...points.map((point) => point.cumulative), ...(compare ?? []).map((point) => point.cumulative)];
   const min = Math.min(...values, 0);
   const max = Math.max(...values, 0);
   const ticks = moneyTicks(min, max);
@@ -774,11 +810,23 @@ export function CashflowChart({ points, breakeven, breakevenLabel }: { points: A
         {positive ? <path className="lss-pvf-area" d={positive} fill="url(#lss-cash)" /> : null}
         {negative ? <path className="lss-pvf-area" d={negative} fill={CHART_COLOURS.grid} fill-opacity="0.15" /> : null}
         <path className="lss-pvf-line" d={line} pathLength="1" fill="none" stroke={CHART_COLOURS.generationDeep} stroke-width="2.5" stroke-dasharray="1" />
+        {compare && compare.length > 1 ? (
+          <path
+            className="lss-pvf-line"
+            d={compare.map((point, index) => `${index === 0 ? 'M' : 'L'} ${xFor(point.year)} ${yFor(point.cumulative)}`).join(' ')}
+            pathLength="1"
+            fill="none"
+            stroke={CHART_COLOURS.battery}
+            stroke-width="2.5"
+            stroke-dasharray="1"
+          />
+        ) : null}
         {points.filter((point) => point.year % 5 === 0).map((point) => (
           <text key={point.year} x={xFor(point.year)} y={plotTop + plotH + 18} text-anchor="middle" fill={CHART_COLOURS.axis}>{point.year}</text>
         ))}
         <text x={left + plotW} y={plotTop + plotH + 36} text-anchor="end" fill={CHART_COLOURS.axis}>Years</text>
         {end ? <text x={Math.max(xFor(end.year) - 8, left + 80)} y={yFor(end.cumulative) - 10} text-anchor="end" fill={CHART_COLOURS.label}>{compactGbp(end.cumulative)} at year {end.year}</text> : null}
+        {compare && compare.length > 1 ? <text x={left + 8} y={plotTop + 14} fill={CHART_COLOURS.battery}>{compareLabel}</text> : null}
         {breakeven !== null ? (
           <g className="lss-pvf-mark">
             <line x1={xFor(breakeven)} y1={plotTop} x2={xFor(breakeven)} y2={plotTop + plotH} stroke={CHART_COLOURS.breakeven} stroke-width="1.5" stroke-dasharray="5 4" />

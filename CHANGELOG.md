@@ -2,6 +2,12 @@
 
 Dates are UK time.
 
+## 0.7.0 — 10 December 2026
+
+* Indicative roof costs are the starting figures: tile or slate £800 per kWp, trapezoidal metal £650, standing seam £760, and flat £710. They stay editable, and an empty roof field still falls back to the size bands.
+* Cost and payback figures carry a short indicative note. A fuller note sits with the assumptions, and the same note is on the PDF cost page and in the footer. The wording can be edited in the settings.
+* When more than a quarter of generation is exported, the results can show a battery option beside the solar-only figures. The solar-only calculation is unchanged. The battery is off until the visitor turns it on.
+
 ## 0.6.2 — 9 December 2026
 
 * Each chart waits until about half of its plot is on screen, so scrolling down the results plays them one by one. Opening the results starts at the results heading. Each chart has a replay control, which is hidden when reduced motion is on.
