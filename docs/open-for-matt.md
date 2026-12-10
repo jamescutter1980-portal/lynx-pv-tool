@@ -59,6 +59,18 @@ The confidence labels use thresholds stored in `assumptions.json` with status "t
 * **Retention.** Keep indefinitely. No automatic deletion. Manual delete and export remain.
 * **Spam check.** Cloudflare Turnstile, with the keys entered in the settings. Until the keys are saved, the honeypot and the timing check are used.
 
+## Map, December 2026
+
+These three are not decided.
+
+* **Privacy wording.** The server sends the tile coordinates of the area being viewed to Ordnance Survey and, when aerial imagery is switched on, to Esri. The visitor's IP address is not sent to either of them. Owner: LSS Legal, then Matt.
+* **Attribution wording.** The map shows "Contains OS data © Crown copyright and database right {year}" and, on aerial imagery, "Esri, Maxar, Earthstar Geographics, and the GIS User Community" plus a "Powered by Esri" link. Esri's current developer guidance also asks for that "Powered by Esri" text when the map is not drawn by an ArcGIS SDK. Their newer imagery credit list names more suppliers than the line above. Owner: Matt.
+* **Esri on a public page.** Confirm that Esri's ArcGIS Location Platform terms, and the monthly allowance on the key, cover a public lead-generation page. A signed tile link can be reused by anyone for one hour. Owner: Matt.
+
+Copy for the claims check, in `copy/en-GB.json` under `site`:
+
+* "Aerial imagery is not available. Trace the roof on the street map."
+
 ## Still open, for Nick / engineering
 
 Not answered. Left as they are.

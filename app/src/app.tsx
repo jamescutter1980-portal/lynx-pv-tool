@@ -9,6 +9,7 @@ import { costLines, economicsFrom } from './money';
 import { list, text, type CopyTree } from './i18n';
 import type { MapHandle } from './map/createMap';
 import { annualLoad, buildAssessment, panelDensity, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
+import type { TileConfig } from './map/tiles';
 import { emptyPlane, defaultedFields, focusTargetForError, initialState, loadDraft, planePitchDefault, saveDraft, siteCanContinue, withRateDefaults, withUsageDefaults, type PlaneDraft, type ToolState } from './state';
 
 const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
@@ -210,6 +211,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   const [submitting, setSubmitting] = useState(false);
   const [lookupFailed, setLookupFailed] = useState(false);
   const [mapFailed, setMapFailed] = useState(false);
+  const [aerial, setAerial] = useState(false);
   const mapRef = useRef<MapHandle | null>(null);
   useEffect(() => {
     if (state.step !== 5) return;
@@ -321,21 +323,43 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
     const lat = state.lat;
     const lon = state.lon;
     const vertices = state.planes[0]?.vertices ?? [];
+    const closed = state.planes[0]?.outlineClosed === true;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setState((current) => {
+        const plane = current.planes[0];
+        if (!plane || plane.outlineClosed) return current;
+        const planes = current.planes.map((item, index) => index === 0 ? { ...item, vertices: [], outlineClosed: false } : item);
+        return { ...current, planes };
+      });
+    };
+    window.addEventListener('keydown', onKey);
     import('./map/createMap').then(({ mountMap }) => {
       if (gone) return;
       return mountMap(node, {
         lat,
         lon,
-        styleUrl: config.mapStyleUrl || '',
+        styleUrl: config.tiles?.basemap?.available ? '' : (config.mapStyleUrl || ''),
+        tiles: config.tiles,
         vertices,
-        onClick: (clickLon, clickLat) => {
+        closed,
+        onAdd: (clickLon, clickLat) => {
           setState((current) => {
             const planes = current.planes.map((plane, index) => {
-              if (index !== 0 || plane.mode !== 'draw') return plane;
-              return { ...plane, vertices: [...plane.vertices, [clickLon, clickLat] as [number, number]] };
+              if (index !== 0 || plane.outlineClosed) return plane;
+              return { ...plane, mode: 'draw' as const, outlineClosed: false, vertices: [...plane.vertices, [clickLon, clickLat] as [number, number]] };
             });
             return { ...current, planes };
           });
+        },
+        onClose: () => {
+          setState((current) => ({
+            ...current,
+            planes: current.planes.map((plane, index) => index === 0 && plane.vertices.length >= 3 ? { ...plane, mode: 'draw' as const, outlineClosed: true } : plane),
+          }));
+        },
+        onTilesForbidden: () => {
+          void refreshTiles(config, (tiles) => mapRef.current?.setTiles(tiles));
         },
       }).then((handle) => {
         if (!handle) {
@@ -354,17 +378,21 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
     });
     return () => {
       gone = true;
+      window.removeEventListener('keydown', onKey);
       mapRef.current?.remove();
       mapRef.current = null;
     };
-  }, [state.step, state.postcode, config.mapStyleUrl]);
+  }, [state.step, state.postcode, config.mapStyleUrl, config.tiles?.expiresAt]);
 
   useEffect(() => {
-    mapRef.current?.setVertices(state.planes[0]?.vertices ?? []);
+    mapRef.current?.setVertices(state.planes[0]?.vertices ?? [], state.planes[0]?.outlineClosed === true);
+  }, [state.planes]);
+
+  useEffect(() => {
     if (state.lat !== null && state.lon !== null) {
       mapRef.current?.setPin(state.lat, state.lon);
     }
-  }, [state.planes, state.lat, state.lon]);
+  }, [state.lat, state.lon]);
 
   const view = useMemo(
     () => buildAssessment(state, assumptions, yieldRows, config.flags, density.kwpPerM2, {
@@ -824,7 +852,21 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               {mapFailed ? <p>{text(copy, 'demo.mapFailed')}</p> : null}
               {state.lat !== null ? (
                 <>
-                  <p>{text(copy, 'site.mapNote')}</p>
+                  {config.tiles?.basemap?.available ? (
+                    config.tiles.imagery?.available ? null : <p>{text(copy, 'site.imageryUnavailable')}</p>
+                  ) : <p>{text(copy, 'site.mapNote')}</p>}
+                  {config.tiles?.imagery?.available ? (
+                    <button
+                      type="button"
+                      className="lss-pvf-btn lss-pvf-btn-secondary"
+                      onClick={() => {
+                        const next = !aerial;
+                        setAerial(next);
+                        mapRef.current?.showImagery(next);
+                      }}
+                    >{aerial ? text(copy, 'site.street') : text(copy, 'site.aerial')}</button>
+                  ) : null}
+                  {aerial ? <p><a href="https://www.esri.com/">{text(copy, 'site.poweredByEsri')}</a></p> : null}
                   <div className="lss-pvf-map" ref={mapNode} role="application" aria-label={text(copy, 'site.mapTitle')} />
                   <div className="lss-pvf-inline" aria-label={text(copy, 'site.mapPan')}>
                     <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => mapRef.current?.pan(0, -80)}>{text(copy, 'site.north')}</button>
@@ -833,6 +875,26 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                     <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => mapRef.current?.pan(80, 0)}>{text(copy, 'site.east')}</button>
                     <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => mapRef.current?.zoom(1)}>{text(copy, 'site.zoomIn')}</button>
                     <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => mapRef.current?.zoom(-1)}>{text(copy, 'site.zoomOut')}</button>
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => {
+                      const centre = mapRef.current?.center();
+                      if (!centre) return;
+                      setState((current) => ({
+                        ...current,
+                        planes: current.planes.map((plane, index) => index === 0 && !plane.outlineClosed ? { ...plane, mode: 'draw', vertices: [...plane.vertices, [centre.lon, centre.lat] as [number, number]] } : plane),
+                      }));
+                    }}>{text(copy, 'site.addPoint')}</button>
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => setState((current) => ({
+                      ...current,
+                      planes: current.planes.map((plane, index) => index === 0 ? { ...plane, outlineClosed: false, vertices: plane.vertices.slice(0, -1) } : plane),
+                    }))}>{text(copy, 'site.undo')}</button>
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => setState((current) => ({
+                      ...current,
+                      planes: current.planes.map((plane, index) => index === 0 && plane.vertices.length >= 3 ? { ...plane, mode: 'draw', outlineClosed: true } : plane),
+                    }))}>{text(copy, 'site.finish')}</button>
+                    <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => setState((current) => ({
+                      ...current,
+                      planes: current.planes.map((plane, index) => index === 0 ? { ...plane, outlineClosed: false, vertices: [] } : plane),
+                    }))}>{text(copy, 'site.clear')}</button>
                   </div>
                   <fieldset>
                     <legend>{text(copy, 'site.nudgeLegend')}</legend>
@@ -1251,7 +1313,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
         {config.logos?.mark ? <img className="lss-pvf-logo lss-pvf-logo-mark" src={config.logos.mark} alt="" /> : null}
         <p>{text(copy, 'footer.pvgis', { years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '', database: view.radiationDb || 'PVGIS' })}</p>
         <p>{text(copy, 'footer.postcodes')}</p>
-        <p>{text(copy, 'footer.imagery')}</p>
+        {config.tiles?.imagery?.available ? null : <p>{text(copy, 'footer.imagery')}</p>}
         <p><a href={config.privacyNoticeUrl}>{text(copy, 'footer.privacy')}</a></p>
         {config.contact.email ? <p><a href={`mailto:${config.contact.email}`}>{config.contact.email}</a></p> : null}
         {config.contact.phone ? <p>{config.contact.phone}</p> : null}
@@ -1595,6 +1657,16 @@ export function assumptionSentences(file: AssumptionsFile, copy: CopyTree): stri
     }
     return text(copy, `results.assumptionLines.${line.id}`);
   }).filter((line) => line !== '' && !/[a-z]+\.[a-zA-Z]/.test(line));
+}
+
+async function refreshTiles(config: PublicConfig, apply: (tiles: TileConfig) => void) {
+  const response = await apiFetch(config, 'config');
+  if (!response.ok) return;
+  const body = await response.json() as { tiles?: TileConfig };
+  if (body.tiles) {
+    config.tiles = body.tiles;
+    apply(body.tiles);
+  }
 }
 
 function capitalise(value: string): string {

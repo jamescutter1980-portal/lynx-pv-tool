@@ -34,6 +34,7 @@ require_once LYNX_PV_TOOL_DIR . 'includes/class-demo.php';
 require_once LYNX_PV_TOOL_DIR . 'includes/class-quote.php';
 require_once LYNX_PV_TOOL_DIR . 'includes/class-schema.php';
 require_once LYNX_PV_TOOL_DIR . 'includes/class-rate-limiter.php';
+require_once LYNX_PV_TOOL_DIR . 'includes/class-tiles.php';
 require_once LYNX_PV_TOOL_DIR . 'includes/class-cache.php';
 require_once LYNX_PV_TOOL_DIR . 'includes/class-assets.php';
 require_once LYNX_PV_TOOL_DIR . 'includes/class-shortcode.php';

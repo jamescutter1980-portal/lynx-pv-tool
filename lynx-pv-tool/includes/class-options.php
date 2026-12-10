@@ -50,6 +50,8 @@ class Lynx_Pv_Tool_Options {
             'crm_mode' => 'email',
             'webhook_url' => '',
             'map_style_url' => '',
+            'tile_warn_basemap' => '',
+            'tile_warn_imagery' => '',
             'logo_descriptor' => 'title-case',
             'trust_proxy_header' => '',
         ) + Lynx_Pv_Tool_Economics::setting_defaults();
@@ -142,6 +144,13 @@ class Lynx_Pv_Tool_Options {
         }
         if ($posted('map_style_url')) {
             $clean['map_style_url'] = esc_url_raw($input['map_style_url']);
+        }
+        foreach (array('tile_warn_basemap', 'tile_warn_imagery') as $warn_key) {
+            if ($posted($warn_key)) {
+                $clean[$warn_key] = Lynx_Pv_Tool_Tiles::warn_level($input[$warn_key]) > 0
+                    ? (string) Lynx_Pv_Tool_Tiles::warn_level($input[$warn_key])
+                    : '';
+            }
         }
         if ($posted('logo_descriptor')) {
             $descriptor = sanitize_key($input['logo_descriptor']);

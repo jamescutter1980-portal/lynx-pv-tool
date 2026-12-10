@@ -8,13 +8,11 @@ A host-level policy, only after it has been tried on staging with Divi and Site 
 Content-Security-Policy: frame-ancestors 'self'
 ```
 
-A fuller policy, still to be tested, would allow the site's own scripts and styles, the map style host once one is chosen, and tile hosts once one is chosen. Until then the tool does not contact a tile host.
+`connect-src` for the tool itself only needs `'self'` (the WordPress REST routes). No extra host is required for the map. Ordnance Survey and Esri tiles are fetched by PHP and served from `/wp-json/lynx-pv-tool/v1/tiles/`. The visitor's browser does not contact those providers. PVGIS and postcodes.io are also called by PHP, not by the browser.
 
-`connect-src` for the tool itself only needs `'self'` (the WordPress REST routes). PVGIS and postcodes.io are called by PHP on the server, not by the browser.
+Successful tile responses may be cached by the browser. Other REST responses under `/wp-json/lynx-pv-tool/` stay `Cache-Control: no-store`.
 
 Do not put API keys, the lead encryption key, or the webhook secret in the policy, the page, or the zip.
-
-REST responses under `/wp-json/lynx-pv-tool/` send `Cache-Control: no-store`.
 
 Leads are encrypted with libsodium `secretbox`. If `LYNX_PV_TOOL_LEAD_KEY` is missing or not 32 bytes, the form is refused and nothing is written in plaintext.
 

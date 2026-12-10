@@ -59,6 +59,13 @@ class Lynx_Pv_Tool_Public_Config {
             'routes' => is_array($context['routes'] ?? null) ? $context['routes'] : array(),
             'turnstileSiteKey' => trim((string) ($settings['turnstile_site_key'] ?? '')),
             'demoMode' => !empty($settings['demo_mode']),
+            'tiles' => Lynx_Pv_Tool_Tiles::public_config(
+                Lynx_Pv_Tool_Tiles::os_key(),
+                Lynx_Pv_Tool_Tiles::esri_key(),
+                time(),
+                rtrim((string) ($context['restUrl'] ?? ''), '/') . '/tiles',
+                Lynx_Pv_Tool_Tiles::secret()
+            ),
         );
     }
 

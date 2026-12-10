@@ -518,6 +518,85 @@ class PluginTest extends TestCase {
         $this->assertEqualsWithDelta(500 * 0.3 + 500 * 0.1, $overridden['year1Saving'], 0.01);
     }
 
+    public function test_map_tiles_are_signed_and_do_not_leak_keys(): void {
+        $secret = 'tile-secret-not-a-map-key';
+        $os = 'OS-KEY-SHOULD-NOT-LEAK';
+        $esri = 'ESRI-KEY-SHOULD-NOT-LEAK';
+        $now = 1700000000;
+        $tiles = Lynx_Pv_Tool_Tiles::public_config($os, $esri, $now, 'https://example.test/wp-json/lynx-pv-tool/v1/tiles', $secret);
+        $this->assertTrue($tiles['basemap']['available']);
+        $this->assertTrue($tiles['imagery']['available']);
+        $this->assertSame(7, $tiles['basemap']['minZoom']);
+        $this->assertSame(16, $tiles['basemap']['maxZoom']);
+        $this->assertSame(19, $tiles['imagery']['maxZoom']);
+        $this->assertStringContainsString('{z}/{x}/{y}', $tiles['basemap']['url']);
+        $this->assertStringContainsString('exp=' . ($now + 3600), $tiles['basemap']['url']);
+        $encoded = (string) json_encode($tiles);
+        $this->assertStringNotContainsString($os, $encoded);
+        $this->assertStringNotContainsString($esri, $encoded);
+        $this->assertStringNotContainsString($secret, $encoded);
+        $sig = Lynx_Pv_Tool_Tiles::signature($now + 3600, $secret);
+        $this->assertTrue(Lynx_Pv_Tool_Tiles::signature_ok($now + 3600, $sig, $now, $secret));
+        $this->assertFalse(Lynx_Pv_Tool_Tiles::signature_ok($now + 3600, $sig . 'aa', $now, $secret));
+        $this->assertFalse(Lynx_Pv_Tool_Tiles::signature_ok($now - 1, Lynx_Pv_Tool_Tiles::signature($now - 1, $secret), $now, $secret));
+        $this->assertFalse(Lynx_Pv_Tool_Tiles::signature_ok($now + 3600, '', $now, $secret));
+        $empty = Lynx_Pv_Tool_Tiles::public_config('', '', $now, 'https://example.test/wp-json/lynx-pv-tool/v1/tiles', $secret);
+        $this->assertFalse($empty['basemap']['available']);
+        $this->assertSame('', $empty['basemap']['url']);
+        $this->assertFalse($empty['imagery']['available']);
+        $this->assertSame('layer', Lynx_Pv_Tool_Tiles::reject_reason('roads', '10', '1', '1'));
+        $this->assertSame('zoom', Lynx_Pv_Tool_Tiles::reject_reason('basemap', '17', '1', '1'));
+        $this->assertSame('zoom', Lynx_Pv_Tool_Tiles::reject_reason('imagery', '23', '1', '1'));
+        $this->assertSame('tile', Lynx_Pv_Tool_Tiles::reject_reason('imagery', '2', '8', '1'));
+        $this->assertSame('', Lynx_Pv_Tool_Tiles::reject_reason('basemap', '16', '1', '1'));
+        $this->assertSame(502, Lynx_Pv_Tool_Tiles::upstream_failure(401)['status']);
+        $this->assertSame(502, Lynx_Pv_Tool_Tiles::upstream_failure(403)['status']);
+        $this->assertSame(503, Lynx_Pv_Tool_Tiles::upstream_failure(429)['status']);
+        $this->assertSame(502, Lynx_Pv_Tool_Tiles::upstream_failure(500)['status']);
+        $this->assertSame('private, max-age=0', Lynx_Pv_Tool_Tiles::imagery_cache_control(''));
+        $this->assertSame('private, max-age=0', Lynx_Pv_Tool_Tiles::imagery_cache_control('no-store'));
+        $this->assertSame('private, max-age=3600', Lynx_Pv_Tool_Tiles::imagery_cache_control('public, max-age=3600'));
+        $this->assertSame('private, max-age=86400', Lynx_Pv_Tool_Tiles::imagery_cache_control('public, max-age=999999'));
+        $this->assertTrue(Lynx_Pv_Tool_Tiles::cache_is_fresh($now - 10, $now));
+        $this->assertFalse(Lynx_Pv_Tool_Tiles::cache_is_fresh($now - 2592001, $now));
+        $dir = sys_get_temp_dir() . '/lynx-tiles-' . getmypid();
+        $count = $dir . '/count.json';
+        for ($i = 0; $i < 49; $i++) {
+            Lynx_Pv_Tool_Tiles::record_count($count, $now);
+        }
+        $pending = Lynx_Pv_Tool_Tiles::read_count($count, $now);
+        $this->assertSame(49, $pending['shown']);
+        $this->assertSame(0, $pending['total']);
+        Lynx_Pv_Tool_Tiles::record_count($count, $now);
+        $flushed = Lynx_Pv_Tool_Tiles::read_count($count, $now);
+        $this->assertSame(50, $flushed['total']);
+        $this->assertSame(0, $flushed['pending']);
+        $rate = $dir . '/rate.json';
+        $this->assertTrue(Lynx_Pv_Tool_Tiles::file_allow($rate, $now, 2, 60)['allowed']);
+        $this->assertTrue(Lynx_Pv_Tool_Tiles::file_allow($rate, $now, 2, 60)['allowed']);
+        $this->assertFalse(Lynx_Pv_Tool_Tiles::file_allow($rate, $now, 2, 60)['allowed']);
+        $built = Lynx_Pv_Tool_Public_Config::build(
+            Lynx_Pv_Tool_Options::defaults(),
+            array('version' => '0'),
+            array('toolName' => 'Tool'),
+            array(
+                'restUrl' => 'https://example.test/wp-json/lynx-pv-tool/v1/',
+                'nonce' => 'n',
+                'markTbc' => false,
+                'mapStyleUrl' => '',
+                'wordingHashes' => array(),
+                'fonts' => array(),
+            )
+        );
+        $public = (string) json_encode($built);
+        $this->assertFalse($built['tiles']['basemap']['available']);
+        $this->assertFalse($built['tiles']['imagery']['available']);
+        $this->assertStringNotContainsString('OS-KEY-SHOULD-NOT-LEAK', $public);
+        $this->assertStringNotContainsString('ESRI-KEY-SHOULD-NOT-LEAK', $public);
+        $this->assertSame(0, Lynx_Pv_Tool_Tiles::warn_level(''));
+        $this->assertSame(600, Lynx_Pv_Tool_Tiles::warn_level('600'));
+    }
+
     /**
      * @param array<string, string> $hashes
      * @return array<string, mixed>

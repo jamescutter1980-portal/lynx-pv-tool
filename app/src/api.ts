@@ -30,6 +30,7 @@ export interface PublicConfig {
   };
   contact: { email?: string; phone?: string };
   mapStyleUrl: string;
+  tiles?: import('./map/tiles').TileConfig;
   turnstileSiteKey?: string;
   demoMode?: boolean;
   wordingHashes: { privacy: string; marketing: string; nzc: string };

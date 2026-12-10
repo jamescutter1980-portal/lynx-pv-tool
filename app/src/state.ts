@@ -7,6 +7,7 @@ export interface PlaneDraft {
   orientation: string;
   shading: 'not_assessed' | 'little' | 'some' | 'significant';
   vertices: Array<[number, number]>;
+  outlineClosed: boolean;
 }
 
 export interface ToolState {
@@ -89,6 +90,7 @@ export function emptyPlane(id: string): PlaneDraft {
     orientation: DEFAULT_ORIENTATION,
     shading: 'not_assessed',
     vertices: [],
+    outlineClosed: false,
   };
 }
 

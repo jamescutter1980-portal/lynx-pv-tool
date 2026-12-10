@@ -16,7 +16,16 @@ The plugin is version 0.7.0. Demo mode is off. Turn it on only for a Playground 
    define('LYNX_PV_TOOL_LEAD_KEY', 'base64-of-32-random-bytes');
    ```
 
-   Generate that value on staging. Do not copy a placeholder from this repository. If a map style URL is required later, add `LYNX_PV_TOOL_MAP_STYLE` there too. Do not put a secret map key in the database or the browser.
+   Generate that value on staging. Do not copy a placeholder from this repository. Do not put a secret map key in the database or the browser.
+
+   The map, when you want street and aerial tiles, also needs two constants in `wp-config.php`. Leave them out and the map stays the plain canvas.
+
+   ```php
+   define('LYNX_PV_TOOL_OS_KEY', 'key-from-os-data-hub');
+   define('LYNX_PV_TOOL_ESRI_KEY', 'key-from-arcgis-location-platform');
+   ```
+
+   The Ordnance Survey key is an OS Maps API key from an OS Data Hub project on the free OS OpenData plan: [osdatahub.os.uk](https://osdatahub.os.uk/). The aerial key is an ArcGIS Location Platform access token from [location.arcgis.com](https://location.arcgis.com/). The browser never sees either key. Tiles are fetched by PHP, so the map only works on a staging site that can reach the internet. WordPress Playground cannot fetch tiles, and with these constants absent it keeps the plain canvas.
 6. Open **Lynx PV Tool**. Leave public contact fields empty unless Matt Shaw has confirmed them. Set the test notification inbox. Leave the price bands empty until they are confirmed. Carbon shows the DESNZ 2025 factor. Retention is keep indefinitely. The cost-settings notice and the Turnstile notice are expected until those are filled. Confirm the privacy notice URL.
 7. Exclude `lynx-pv-tool`, the files under `wp-content/plugins/lynx-pv-tool/assets/dist/`, and `/wp-json/lynx-pv-tool/` from minify, combine and object or page cache. The nonce route `GET /wp-json/lynx-pv-tool/v1/nonce` sends `Cache-Control: no-store`. Confirm with two logged-out browsers that each request still works. If it does not, exclude the tool page from full-page cache. Turn off rocket-loader and "defer all JavaScript" on that page.
 8. Create or edit a staging page in Divi. Keep the site header and footer. Add a Shortcode or Code module with `[lynx_pv_tool]`. Optional intro copy can sit in a Divi text module above it. It is not final until Matt approves it. The page should not add a second H1 if the shortcode is showing the tool title. `hero="true"` draws the dark band inside the tool: `[lynx_pv_tool hero="true"]`.

@@ -24,6 +24,7 @@ $files = array(
     'includes/class-quote.php',
     'includes/class-schema.php',
     'includes/class-rate-limiter.php',
+    'includes/class-tiles.php',
     'includes/class-cache.php',
     'includes/leads/class-encryption.php',
     'includes/rest/class-public-config.php',

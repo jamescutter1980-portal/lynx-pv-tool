@@ -109,6 +109,13 @@ class Lynx_Pv_Tool_Settings {
         if (!Lynx_Pv_Tool_Turnstile::required($settings['turnstile_site_key'] ?? '', $turnstile_secret)) {
             $items[] = array('info', __('Cloudflare Turnstile is not set. The consultation form is checked with the honeypot and the timing check only.', 'lynx-pv-tool'));
         }
+        $tile_counts = Lynx_Pv_Tool_Tiles::month_counts();
+        foreach (array('basemap' => __('street map', 'lynx-pv-tool'), 'imagery' => __('aerial imagery', 'lynx-pv-tool')) as $layer => $label) {
+            $limit = Lynx_Pv_Tool_Tiles::warn_level($settings['tile_warn_' . $layer] ?? '');
+            if ($limit > 0 && (int) $tile_counts[$layer] >= $limit) {
+                $items[] = array('warning', sprintf(__('Map tiles for the %1$s have passed the monthly warning of %2$s. This month: %3$s.', 'lynx-pv-tool'), $label, (string) $limit, (string) $tile_counts[$layer]));
+            }
+        }
         if ((string) $settings['privacy_notice_version'] === '') {
             $items[] = array('info', __('The privacy notice version is empty. Set it when the notice that covers this tool is approved.', 'lynx-pv-tool'));
         }
@@ -235,7 +242,14 @@ class Lynx_Pv_Tool_Settings {
                 : __('No secret is stored.', 'lynx-pv-tool');
             echo '<p class="description">' . esc_html($turnstile_note) . '</p>';
             echo '</td></tr>';
-            self::text_row('map_style_url', __('Public map style URL', 'lynx-pv-tool'), $settings, __('Leave empty until an imagery provider is confirmed. Do not paste a secret key. A public style URL is sent to the browser. Prefer LYNX_PV_TOOL_MAP_STYLE in wp-config.php when you have one.', 'lynx-pv-tool'));
+            self::text_row('map_style_url', __('Public map style URL', 'lynx-pv-tool'), $settings, __('Used only when no Ordnance Survey key is set. Leave empty for the plain canvas. Do not paste a secret key. A public style URL is sent to the browser.', 'lynx-pv-tool'));
+            $tile_counts = Lynx_Pv_Tool_Tiles::month_counts();
+            echo '<tr><th scope="row">' . esc_html__('Map tiles this month', 'lynx-pv-tool') . '</th><td>';
+            echo '<p>' . esc_html(sprintf(__('Street map: %1$s. Aerial imagery: %2$s.', 'lynx-pv-tool'), number_format_i18n((int) $tile_counts['basemap']), number_format_i18n((int) $tile_counts['imagery']))) . '</p>';
+            echo '<p class="description">' . esc_html__('Keys belong in wp-config.php as LYNX_PV_TOOL_OS_KEY and LYNX_PV_TOOL_ESRI_KEY. They are not stored here and are not sent to the browser. A signed map link can be reused by anyone until it expires, which is one hour, so these counts are the check on that. The count is flushed every 50 tiles or every few minutes, so it can be slightly behind.', 'lynx-pv-tool') . '</p>';
+            echo '</td></tr>';
+            self::text_row('tile_warn_basemap', __('Street map monthly warning', 'lynx-pv-tool'), $settings, __('Leave empty. When the street-map count reaches this number, this screen shows a warning. This is not a free-allowance figure.', 'lynx-pv-tool'));
+            self::text_row('tile_warn_imagery', __('Aerial imagery monthly warning', 'lynx-pv-tool'), $settings, __('Leave empty. When the aerial count reaches this number, this screen shows a warning. This is not a free-allowance figure.', 'lynx-pv-tool'));
             echo '<tr><th scope="row">' . esc_html__('PVGIS cache', 'lynx-pv-tool') . '</th><td>';
             $purge = wp_nonce_url(admin_url('admin-post.php?action=lynx_pv_tool_purge_cache'), 'lynx_pv_tool_purge_cache');
             echo '<a class="button" href="' . esc_url($purge) . '">' . esc_html__('Purge PVGIS cache', 'lynx-pv-tool') . '</a>';
