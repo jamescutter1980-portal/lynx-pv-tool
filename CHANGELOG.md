@@ -2,6 +2,12 @@
 
 Dates are UK time.
 
+## 0.7.1 — 11 December 2026
+
+* The source mark beside each result is a small superscript, and the results step has one enquiry button, in the row with Back.
+* The used-on-site and export figures, and the year-1 saving, use the same quote figures in the cards, the summary row and the dark panel. The indicative cost line shows the cost range, and it is hidden when there is no cost.
+* The Playground blueprint installs `lynx-pv-tool-0.7.1.zip?v=0.7.1`.
+
 ## 0.7.0 — 10 December 2026
 
 * Indicative roof costs are the starting figures: tile or slate £800 per kWp, trapezoidal metal £650, standing seam £760, and flat £710. They stay editable, and an empty roof field still falls back to the size bands.

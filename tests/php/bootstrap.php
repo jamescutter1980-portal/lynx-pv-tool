@@ -20,7 +20,7 @@ if (!function_exists('sanitize_textarea_field')) {
 }
 
 define('ABSPATH', __DIR__ . '/');
-define('LYNX_PV_TOOL_VERSION', '0.7.0');
+define('LYNX_PV_TOOL_VERSION', '0.7.1');
 
 if (!function_exists('rest_url')) {
     function rest_url($path = '') {

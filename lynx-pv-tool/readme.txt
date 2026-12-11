@@ -1,6 +1,6 @@
 === Lynx PV Feasibility Tool ===
 Contributors: lynxsustainablesolutions
-Stable tag: 0.7.0
+Stable tag: 0.7.1
 Requires at least: 6.6
 Tested up to: 7.1.5
 Requires PHP: 8.1
@@ -10,7 +10,7 @@ Indicative solar PV feasibility and design tool for commercial buildings, for th
 
 == Description ==
 
-Draft plugin, version 0.7.0. It is not approved for the live site. Matt Shaw is the only person who can approve the copy, the figures, the privacy wording and a go-live.
+Draft plugin, version 0.7.1. It is not approved for the live site. Matt Shaw is the only person who can approve the copy, the figures, the privacy wording and a go-live.
 
 Place `[lynx_pv_tool]` in a Divi Shortcode or Code module. The optional block `lynx-pv-tool/tool` saves the same shortcode.
 
@@ -41,6 +41,10 @@ The tool page can be cached as HTML only if the nonce is not a stale copy shared
 Turn off rocket-loader and "defer all JavaScript" on the tool page.
 
 == Changelog ==
+
+= 0.7.1 - 11 December 2026 =
+
+* The source mark is a small superscript. The results step has one enquiry button. The cards and the dark panel share the quote figures, and the indicative cost line shows the range.
 
 = 0.7.0 - 10 December 2026 =
 

@@ -3,9 +3,10 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { assumptionLines, blankProject, numberFrom, kwpForDemand, type AssumptionsFile, type AssumptionLine, type ProjectResult } from '../../core/src/index';
 import { ApiError, apiFetch, readError, type PublicConfig } from './api';
 import { batteryOffer, batterySettings, buildBatteryScenario, chosenCapacity, dayBalanceInput, type BatteryScenario, type BatterySettings } from './batteryView';
-import { CashflowChart, CountUp, DayChart, MonthlyChart, Segment, SplitDonut, monthlyMoney, prefersReducedMotion, splitShare, year1Parts, type ChartRow } from './charts';
+import { CashflowChart, CountUp, DayChart, MonthlyChart, Segment, SplitDonut, monthlyMoney, prefersReducedMotion, splitShare, type ChartRow } from './charts';
 import { formatGbp, formatNumber, reportFileName, ukLongDate } from './format';
 import { costLines, economicsFrom } from './money';
+import { indicativeCostText, shownSplit, shownYear1 } from './resultFigures';
 import { list, text, type CopyTree } from './i18n';
 import type { MapHandle } from './map/createMap';
 import { annualLoad, buildAssessment, panelDensity, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
@@ -202,10 +203,11 @@ function Source({ label, detail }: { label: string; detail: string }) {
   const id = useMemo(() => `src-${label.replace(/\s+/g, '-').toLowerCase()}`, [label]);
   return (
     <span className="lss-pvf-source">
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        i<span className="lss-pvf-sr">{label}</span>
+      <button type="button" className="lss-pvf-info" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <span className="lss-pvf-info-mark">i</span>
+        <span className="lss-pvf-sr">{label}</span>
       </button>
-      {open ? <span id={id} role="note">{detail}</span> : null}
+      {open ? <span className="lss-pvf-info-note" id={id} role="note">{detail}</span> : null}
     </span>
   );
 }
@@ -532,6 +534,21 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
     Object.fromEntries(JOURNEY_IDS.map((id) => [id, { title: text(copy, `journey.steps.${id}.title`), sentence: text(copy, `journey.steps.${id}.sentence`) }])),
     economics.journey,
   ));
+  const batteryView = state.batteryOn && state.batteryMode === 'battery' && battery?.scenario ? battery.scenario : null;
+  const split = shownSplit({
+    balanceSelf: view.balance?.selfConsumedKwh ?? null,
+    balanceExport: view.balance?.exportedKwh ?? null,
+    quoteSelf: money.selfKwh,
+    quoteExport: money.exportKwh,
+    batteryOn: batteryView !== null,
+    batterySelf: batteryView?.year.onSiteKwh ?? null,
+    batteryExport: batteryView?.year.exportKwh ?? null,
+  });
+  const year1Text = shownYear1(lines.year1, batteryView !== null, batteryView ? formatGbp(batteryView.withBattery) : null);
+  const costLine = indicativeCostText(text(copy, 'costs.indicative'), lines.capex);
+  const splitLine = split.selfKwh !== null && split.exportKwh !== null
+    ? text(copy, 'results.selfLine', { self: formatNumber(split.selfKwh), exported: formatNumber(split.exportKwh) })
+    : null;
 
   function currentEnquiry(): EnquiryDraft {
     const plane = state.planes[0];
@@ -1148,7 +1165,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 </p>
               ) : null}
               {blocked ? <p>{text(copy, 'results.shade')}</p> : null}
-              {lines.showMoney ? <p className="lss-pvf-badge">{text(copy, 'costs.exampleBadge')}</p> : null}
+              {costLine ? <p className="lss-pvf-badge">{costLine}</p> : null}
               <DefaultsUsed
                 copy={copy}
                 state={state}
@@ -1175,20 +1192,19 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               <div className="lss-pvf-kpis">
                 <Kpi icon="sun" label={text(copy, 'results.size')} value={view.kwp === null ? null : `${formatNumber(view.kwp, 1)} kWp`} hint={text(copy, 'tbc.consultation')} />
                 <Kpi icon="bolt" label={text(copy, 'results.generation')} value={view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} kWh`} hint={text(copy, 'results.generationUnknown')} />
-                <Kpi icon="leaf" label={text(copy, 'results.split')} value={view.balance ? text(copy, 'results.selfLine', { self: formatNumber(view.balance.selfConsumedKwh), exported: formatNumber(view.balance.exportedKwh) }) : null} hint={text(copy, 'results.generationUnknown')} />
-                {lines.showMoney ? <Kpi icon="pound" label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.notYet')} /> : null}
+                <Kpi icon="leaf" label={text(copy, 'results.split')} value={splitLine} hint={text(copy, 'results.generationUnknown')} />
+                {lines.showMoney ? <Kpi icon="pound" label={text(copy, 'costs.year1')} value={year1Text} hint={text(copy, 'costs.notYet')} /> : null}
                 {lines.showMoney ? <Kpi icon="leaf" label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.notYet')} /> : null}
               </div>
               {density.workingDefault && state.userKwp.trim() === '' && view.kwp !== null ? <p>{text(copy, 'design.workingDensity', { density: formatNumber(density.kwpPerM2 ?? 0, 2) })}</p> : null}
-              <p>{text(copy, 'costs.indicative')}</p>
+              {costLine ? <p className="lss-pvf-cost-line">{costLine}</p> : null}
               <SummaryStrip
                 copy={copy}
                 view={view}
                 lines={lines}
-                selfKwh={money.selfKwh}
-                exportKwh={money.exportKwh}
-                importGbp={rateInPounds(state.importRate, state.usePence)}
-                exportGbp={rateInPounds(state.exportRate, state.usePence)}
+                selfKwh={split.selfKwh}
+                exportKwh={split.exportKwh}
+                year1Text={year1Text}
                 battery={state.batteryOn && battery?.scenario ? {
                   mode: state.batteryMode,
                   onMode: (mode) => patch({ batteryMode: mode }),
@@ -1227,7 +1243,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               {lines.showMoney ? (
                 <div className="lss-pvf-kpis">
                   <Kpi icon="pound" label={text(copy, 'costs.capex')} value={lines.capex} hint={text(copy, 'costs.notYet')} />
-                  <Kpi icon="bolt" label={text(copy, 'costs.year1')} value={lines.year1} hint={text(copy, 'costs.notYet')} />
+                  <Kpi icon="bolt" label={text(copy, 'costs.year1')} value={year1Text} hint={text(copy, 'costs.notYet')} />
                   <Kpi icon="sun" label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.notYet')} />
                   {lines.cumulative && lines.cumulativeBasis === 'net' ? <Kpi icon="leaf" label={lines.cumulativeLabel} value={lines.cumulative} hint={text(copy, 'costs.notYet')} /> : null}
                 </div>
@@ -1315,9 +1331,6 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                   </li>
                 ))}
               </ol>
-              <div className="lss-pvf-enquiry-cta">
-                <button type="button" className="lss-pvf-btn lss-pvf-btn-primary" onClick={() => go(6)}>{text(copy, 'enquiry.cta')}</button>
-              </div>
             </section>
           ) : null}
           {state.step === 6 ? (
@@ -1440,9 +1453,9 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
           yieldError={yieldError}
           blocked={blocked}
           onRetry={() => setRetry((value) => value + 1)}
-          selfKwh={state.batteryOn && state.batteryMode === 'battery' && battery?.scenario ? battery.scenario.year.onSiteKwh : money.selfKwh}
-          exportKwh={state.batteryOn && state.batteryMode === 'battery' && battery?.scenario ? battery.scenario.year.exportKwh : money.exportKwh}
-          year1Value={state.batteryOn && state.batteryMode === 'battery' && battery?.scenario ? formatGbp(battery.scenario.withBattery) : null}
+          selfKwh={split.selfKwh}
+          exportKwh={split.exportKwh}
+          year1Value={year1Text}
           paybackValue={state.batteryOn && state.batteryMode === 'battery' && battery?.scenario ? paybackRange(battery.scenario.paybackLow, battery.scenario.paybackHigh) : null}
           figuresNote={figuresShort}
         />
@@ -1450,7 +1463,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       <div className="lss-pvf-summary" aria-hidden="false">
         <p>{view.annualKwh !== null ? text(copy, 'results.generation') : text(copy, 'results.waiting')}</p>
         {view.annualKwh !== null ? <strong><CountUp value={view.annualKwh} format={(n) => `${formatNumber(n, 0)} kWh`} /></strong> : null}
-        {lines.year1 ? <p>{text(copy, 'costs.year1')}: {lines.year1}</p> : view.year1Benefit !== null ? <p>{text(copy, 'costs.year1')}: {formatGbp(view.year1Benefit)}</p> : null}
+        {year1Text ? <p>{text(copy, 'costs.year1')}: {year1Text}</p> : null}
       </div>
       <footer className="lss-pvf-footer">
         {config.logos?.mark ? <img className="lss-pvf-logo lss-pvf-logo-mark" src={config.logos.mark} alt="" /> : null}
@@ -1666,8 +1679,7 @@ function SummaryStrip({
   lines,
   selfKwh,
   exportKwh,
-  importGbp,
-  exportGbp,
+  year1Text,
   battery = null,
 }: {
   copy: CopyTree;
@@ -1675,16 +1687,14 @@ function SummaryStrip({
   lines: ReturnType<typeof costLines>;
   selfKwh: number | null;
   exportKwh: number | null;
-  importGbp: number | null;
-  exportGbp: number | null;
+  year1Text: string | null;
   battery?: { mode: 'pv' | 'battery'; onMode: (mode: 'pv' | 'battery') => void; year1: number; payback: string | null; onSitePct: number } | null;
 }) {
   const showingBattery = battery?.mode === 'battery';
   const self = selfKwh ?? view.balance?.selfConsumedKwh ?? null;
   const exported = exportKwh ?? view.balance?.exportedKwh ?? null;
-  const parts = self !== null && exported !== null && importGbp !== null && exportGbp !== null ? year1Parts(self, exported, importGbp, exportGbp) : null;
   const share = self !== null && exported !== null ? splitShare(self, exported).selfPct : null;
-  if (view.annualKwh === null && !parts && !lines.payback) return null;
+  if (view.annualKwh === null && !year1Text && !lines.payback) return null;
   return (
     <div className="lss-pvf-strip" aria-label={text(copy, 'results.title')}>
       {battery ? (
@@ -1696,7 +1706,7 @@ function SummaryStrip({
         />
       ) : null}
       <p><span>{text(copy, 'results.generation')}</span><strong>{view.annualKwh === null ? '—' : <CountUp value={view.annualKwh} format={(n) => `${formatNumber(n, 0)} kWh`} />}</strong></p>
-      <p><span>{text(copy, 'costs.year1')}</span><strong>{showingBattery ? formatGbp(battery.year1) : parts ? <CountUp value={parts.total} format={(n) => formatGbp(n)} /> : lines.year1 ?? '—'}</strong></p>
+      <p><span>{text(copy, 'costs.year1')}</span><strong>{year1Text ?? '—'}</strong></p>
       <p><span>{text(copy, 'costs.payback')}</span><strong>{showingBattery ? battery.payback ?? '—' : lines.payback ?? '—'}</strong></p>
       <p><span>{text(copy, 'results.usedOnSite')}</span><strong>{showingBattery ? `${formatNumber(battery.onSitePct, 0)}%` : share === null ? '—' : <CountUp value={share} format={(n) => `${formatNumber(n, 0)}%`} />}</strong></p>
     </div>

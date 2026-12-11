@@ -17,7 +17,7 @@ function config(): PublicConfig {
     restUrl: '/wp-json/lynx-pv-tool/v1/',
     nonce: 'test',
     nonceHeader: 'X-WP-Nonce',
-    pluginVersion: '0.7.0',
+    pluginVersion: '0.7.1',
     assumptionsVersion: assumptions.version,
     copyVersion: copy.version,
     privacyNoticeUrl: 'https://lynxsustainablesolutions.co.uk/privacy/',
@@ -102,6 +102,33 @@ describe('tool shell', () => {
     expect((root.querySelector('#pitch-0') as HTMLInputElement).value).toBe('35');
     expect((root.querySelector('#orientation-0') as HTMLInputElement).value).toBe('180');
     expect(root.textContent).toContain('These are starting values');
+  });
+
+  it('shows one enquiry button beside Back on the results step', () => {
+    sessionStorage.setItem('lss-pvf-draft-v1', JSON.stringify({
+      ...initialState(),
+      step: 5,
+      postcode: 'WA1 1RW',
+      lat: 53.39,
+      lon: -2.59,
+      country: 'England',
+      adminDistrict: 'Warrington',
+      siteType: 'warehouse',
+      pinConfirmed: true,
+      planes: [{ ...emptyPlane('plane-1'), typedArea: '100', mount: 'pitched_tile' }],
+      ppaNeeded: 'no',
+    }));
+    const root = document.createElement('div');
+    document.body.append(root);
+    render(h(App, { config: config(), hero: false, title: '' }), root);
+    const quotes = [...root.querySelectorAll('button')].filter((button) => button.textContent?.includes('Get my free quote'));
+    expect(quotes).toHaveLength(1);
+    expect(quotes[0].closest('.lss-pvf-actions')).not.toBeNull();
+    expect(root.querySelector('.lss-pvf-enquiry-cta')).toBeNull();
+    const info = root.querySelector('.lss-pvf-results .lss-pvf-source button');
+    expect(info?.textContent).toContain('i');
+    expect(info?.textContent).toContain('System size');
+    expect(info?.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('scrolls the first invalid field into view and focuses it when Next is blocked', async () => {
