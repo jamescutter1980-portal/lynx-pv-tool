@@ -42,6 +42,11 @@ class Lynx_Pv_Tool_Quote {
                 'bands' => $economics['bands'],
                 'userCapex' => self::bounded($body['userCapex'] ?? null, 0, 1000000000),
                 'carbonKgPerKwh' => $economics['carbonKgPerKwh'],
+                'roofPlanes' => is_array($body['roofPlanes'] ?? null) ? $body['roofPlanes'] : array(),
+                'roofRates' => $economics['roofRates'],
+                'roofSpreadPercent' => $economics['roofSpreadPercent'],
+                'gridConnectionGbp' => $economics['gridConnectionGbp'],
+                'gridThresholdKwp' => $economics['gridThresholdKwp'],
             )
         );
     }
@@ -60,7 +65,27 @@ class Lynx_Pv_Tool_Quote {
         if ($kwp !== null && $per_kwp) {
             $empty['capexLow'] = $per_kwp['low'] * $kwp;
             $empty['capexHigh'] = $per_kwp['high'] * $kwp;
+            $empty['pricingBasis'] = 'band';
         }
+        if ($kwp !== null) {
+            $from_roof = self::roof_installation(
+                $kwp,
+                is_array($input['roofPlanes'] ?? null) ? $input['roofPlanes'] : array(),
+                is_array($input['roofRates'] ?? null) ? $input['roofRates'] : array(),
+                self::number_or_null($input['roofSpreadPercent'] ?? null)
+            );
+            if ($from_roof !== null) {
+                $empty['capexLow'] = $from_roof['low'];
+                $empty['capexHigh'] = $from_roof['high'];
+                $empty['pricingBasis'] = 'roof';
+            }
+        }
+        $threshold = self::number_or_null($input['gridThresholdKwp'] ?? null);
+        $quoted_grid = self::number_or_null($input['gridConnectionGbp'] ?? null);
+        $applies = $kwp !== null && $threshold !== null && $kwp > $threshold;
+        $empty['gridApplies'] = $applies;
+        $empty['gridGbp'] = $applies && $quoted_grid !== null && $quoted_grid >= 0 ? $quoted_grid : null;
+        $grid_extra = $empty['gridGbp'] === null ? 0.0 : (float) $empty['gridGbp'];
 
         $self = null;
         $export_kwh = null;
@@ -91,13 +116,13 @@ class Lynx_Pv_Tool_Quote {
         $user_capex = self::positive($input['userCapex'] ?? null);
         if ($empty['year1Saving'] !== null && $empty['year1Saving'] > 0) {
             if ($empty['capexLow'] !== null) {
-                $empty['paybackLow'] = self::simple_payback($empty['capexLow'], $empty['year1Saving']);
+                $empty['paybackLow'] = self::simple_payback($empty['capexLow'] + $grid_extra, $empty['year1Saving']);
             }
             if ($empty['capexHigh'] !== null) {
-                $empty['paybackHigh'] = self::simple_payback($empty['capexHigh'], $empty['year1Saving']);
+                $empty['paybackHigh'] = self::simple_payback($empty['capexHigh'] + $grid_extra, $empty['year1Saving']);
             }
             if ($user_capex !== null) {
-                $empty['userPayback'] = self::simple_payback($user_capex, $empty['year1Saving']);
+                $empty['userPayback'] = self::simple_payback($user_capex + $grid_extra, $empty['year1Saving']);
             }
         }
 
@@ -107,6 +132,16 @@ class Lynx_Pv_Tool_Quote {
         }
 
         $years_in = self::number_or_null($input['years'] ?? null);
+        $degradation_for_carbon = self::number_or_null($input['degradationPercent'] ?? null);
+        $years_for_carbon = $years_in !== null && $years_in >= 1 ? (int) floor($years_in) : null;
+        if ($annual !== null && $carbon !== null && $carbon >= 0 && $years_for_carbon !== null && $degradation_for_carbon !== null && $degradation_for_carbon < 100) {
+            $lifetime = 0.0;
+            for ($year = 1; $year <= $years_for_carbon; $year++) {
+                $lifetime += $annual * pow(1 - $degradation_for_carbon / 100, $year - 1);
+            }
+            $empty['carbonLifetimeKg'] = $lifetime * $carbon;
+        }
+
         $years = $years_in !== null && $years_in >= 1 ? (int) floor($years_in) : null;
         $inflation = self::number_or_null($input['inflationPercent'] ?? null);
         $degradation = self::number_or_null($input['degradationPercent'] ?? null);
@@ -129,11 +164,9 @@ class Lynx_Pv_Tool_Quote {
         $export_rate = $export_kwh === 0.0 ? 0.0 : (float) $export_rate_in;
         $year_net = array();
         $gross_total = 0.0;
-        $lifetime = 0.0;
         for ($year = 1; $year <= $years; $year++) {
             $gen_scale = pow(1 - $degradation / 100, $year - 1);
             $price_scale = pow(1 + $inflation / 100, $year - 1);
-            $lifetime += $annual * $gen_scale;
             $gross = ($self * $import + $export_kwh * $export_rate) * $gen_scale * $price_scale;
             $net = $gross - ($om * $kwp * $price_scale);
             $year_net[] = $net;
@@ -141,13 +174,13 @@ class Lynx_Pv_Tool_Quote {
         }
         $empty['cumulativeGross'] = $gross_total;
         if ($user_capex !== null) {
-            $empty['cumulativeNetLow'] = $gross_total - $user_capex;
-            $empty['cumulativeNetHigh'] = $gross_total - $user_capex;
-            $empty['cumulativeNet'] = $gross_total - $user_capex;
+            $empty['cumulativeNetLow'] = $gross_total - $user_capex - $grid_extra;
+            $empty['cumulativeNetHigh'] = $gross_total - $user_capex - $grid_extra;
+            $empty['cumulativeNet'] = $gross_total - $user_capex - $grid_extra;
             $empty['savingBasis'] = 'net';
         } elseif ($empty['capexLow'] !== null && $empty['capexHigh'] !== null) {
-            $net_of_high = $gross_total - $empty['capexHigh'];
-            $net_of_low = $gross_total - $empty['capexLow'];
+            $net_of_high = $gross_total - $empty['capexHigh'] - $grid_extra;
+            $net_of_low = $gross_total - $empty['capexLow'] - $grid_extra;
             $empty['cumulativeNetLow'] = min($net_of_high, $net_of_low);
             $empty['cumulativeNetHigh'] = max($net_of_high, $net_of_low);
             $empty['cumulativeNet'] = null;
@@ -156,16 +189,14 @@ class Lynx_Pv_Tool_Quote {
             $empty['savingBasis'] = 'gross';
             $empty['cumulativeNet'] = null;
         }
-        if ($carbon !== null && $carbon >= 0) {
-            $empty['carbonLifetimeKg'] = $lifetime * $carbon;
-        }
 
         if ($empty['capexLow'] === null || $empty['capexHigh'] === null) {
             return $empty;
         }
         $capex_mid = ($empty['capexLow'] + $empty['capexHigh']) / 2;
-        $cashflow = array(array('year' => 0, 'cumulative' => -$capex_mid));
-        $running = -$capex_mid;
+        $opening = $capex_mid + $grid_extra;
+        $cashflow = array(array('year' => 0, 'cumulative' => -$opening));
+        $running = -$opening;
         $breakeven = null;
         foreach ($year_net as $index => $net) {
             $running += $net;
@@ -203,6 +234,9 @@ class Lynx_Pv_Tool_Quote {
             'cumulativeNetLow' => null,
             'cumulativeNetHigh' => null,
             'savingBasis' => 'none',
+            'gridApplies' => false,
+            'gridGbp' => null,
+            'pricingBasis' => 'none',
         );
     }
 
@@ -210,6 +244,82 @@ class Lynx_Pv_Tool_Quote {
      * @param array<int, array<string, mixed>> $bands
      * @return array<string, mixed>|null
      */
+    public static function roof_group($mount) {
+        $mount = (string) $mount;
+        if ($mount === 'pitched_tile' || $mount === 'pitched_slate') {
+            return 'tileSlate';
+        }
+        if ($mount === 'pitched_metal') {
+            return 'trapezoidal';
+        }
+        if ($mount === 'pitched_standing_seam') {
+            return 'standingSeam';
+        }
+        if ($mount === 'flat_membrane' || $mount === 'flat_concrete' || $mount === 'flat_other') {
+            return 'flat';
+        }
+        return null;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $planes
+     * @param array<string, mixed> $rates
+     * @return array{low: float, high: float}|null
+     */
+    public static function roof_installation($total_kwp, $planes, $rates, $spread_percent) {
+        $labelled = array();
+        foreach ($planes as $plane) {
+            if (!is_array($plane) || self::roof_group($plane['mount'] ?? '') === null) {
+                continue;
+            }
+            $labelled[] = $plane;
+        }
+        if ($labelled === array()) {
+            return null;
+        }
+        $weighted = array();
+        foreach ($labelled as $plane) {
+            $plane_kwp = self::number_or_null($plane['kwp'] ?? null);
+            if ($plane_kwp !== null && $plane_kwp > 0) {
+                $weighted[] = $plane;
+            }
+        }
+        $source = $weighted !== array() ? $weighted : $labelled;
+        $groups = array();
+        foreach ($source as $plane) {
+            $group = self::roof_group($plane['mount'] ?? '');
+            $rate = $group !== null && isset($rates[$group]) ? self::number_or_null($rates[$group]) : null;
+            if ($rate === null || $rate < 0) {
+                return null;
+            }
+            $groups[$group] = $rate;
+        }
+        if (count($groups) === 1) {
+            $base = $total_kwp * (float) reset($groups);
+        } else {
+            $sum_kwp = 0.0;
+            $sum_cost = 0.0;
+            foreach ($source as $plane) {
+                $plane_kwp = self::number_or_null($plane['kwp'] ?? null);
+                $group = self::roof_group($plane['mount'] ?? '');
+                $rate = $group !== null ? (float) $groups[$group] : 0.0;
+                if ($plane_kwp === null) {
+                    return null;
+                }
+                $sum_kwp += $plane_kwp;
+                $sum_cost += $plane_kwp * $rate;
+            }
+            if ($sum_kwp <= 0) {
+                return null;
+            }
+            $base = $sum_cost * ($total_kwp / $sum_kwp);
+        }
+        $spread = $spread_percent !== null && $spread_percent > 0 ? $spread_percent / 100 : 0.0;
+        $low = $base * (1 - $spread);
+        $high = $base * (1 + $spread);
+        return $low <= $high ? array('low' => $low, 'high' => $high) : array('low' => $high, 'high' => $low);
+    }
+
     public static function band_for_size($kwp, $bands) {
         foreach ($bands as $band) {
             if (!is_array($band)) {

@@ -2,6 +2,80 @@
 
 Dates are UK time.
 
+## 0.7.1 — 11 December 2026
+
+* The source mark beside each result is a small superscript, and the results step has one enquiry button, in the row with Back.
+* The used-on-site and export figures, and the year-1 saving, use the same quote figures in the cards, the summary row and the dark panel. The indicative cost line shows the cost range, and it is hidden when there is no cost.
+* The Playground blueprint installs `lynx-pv-tool-0.7.1.zip?v=0.7.1`.
+
+## 0.7.0 — 10 December 2026
+
+* Indicative roof costs are the starting figures: tile or slate £800 per kWp, trapezoidal metal £650, standing seam £760, and flat £710. They stay editable, and an empty roof field still falls back to the size bands.
+* Cost and payback figures carry a short indicative note. A fuller note sits with the assumptions, and the same note is on the PDF cost page and in the footer. The wording can be edited in the settings.
+* When more than a quarter of generation is exported, the results can show a battery option beside the solar-only figures. The solar-only calculation is unchanged. The battery is off until the visitor turns it on.
+
+## 0.6.2 — 9 December 2026
+
+* Each chart waits until about half of its plot is on screen, so scrolling down the results plays them one by one. Opening the results starts at the results heading. Each chart has a replay control, which is hidden when reduced motion is on.
+
+## 0.6.1 — 9 December 2026
+
+* Chart entrance waits until the start state has been painted, then plays, including when the chart is already on screen. Only an explicit reduced-motion setting skips it.
+* The Playground blueprint loads `lynx-pv-tool-0.6.1.zip?v=0.6.1`. The page marks the plugin version in the HTML, and the settings screen shows it.
+
+## 0.6.0 — 9 December 2026
+
+* On-screen charts grow into view once: monthly bars rise in turn, a typical day draws across, the ring sweeps to its split, and the saving line draws with the payback marker last. The summary numbers count up. Motion is skipped when the visitor asks for reduced motion, and the figures stay in the table.
+* Monthly bars have a light top and a darker side, the ring has a soft bevel, and the chart cards lift slightly on hover. The PDF charts stay flat.
+
+## 0.5.1 — 9 December 2026
+
+* Amber is used only for electricity use. The payback marker is a dark dashed line. The saving chart is green above zero and grey below zero, on screen and in the PDF.
+* Chart axes use rounded steps and units. A typical day shows the hour and the kilowatt value. The used-on-site ring uses the same green as its key, and its pounds are the year-1 saving split into used-on-site and export.
+* Starting values are written with their units, including import and export price, facing and roof pitch, in a two-column list on screen and in the PDF.
+
+## 0.5.0 — 9 December 2026
+
+* The results charts use the Lynx green for generation, a deeper green for energy used on site, a light green for export, and amber for electricity use. Grey is used only for labels, axes and gridlines.
+* Monthly generation is a gradient bar chart with an electricity-use line and a switch between kWh and pounds when a rate is entered. A typical day is an area chart with a June and December switch. Used-on-site and exported energy is a ring with the share in the centre and the kWh and pound value of each.
+* Cumulative saving is a line over the analysis period, starting from the installed cost and marking the year it crosses zero. It is shown only when a cost is configured or example values are loaded.
+* Each chart has a hover and tap value, a legend that hides a series, keyboard focus on the points, and a table of the same numbers. Motion is skipped when the visitor asks for reduced motion. The PDF draws the monthly bars and the cumulative chart in the same colours.
+
+## 0.4.0 — 9 December 2026
+
+* Headline figures are calculated as soon as a site, a roof area and a roof type exist. Unknown near shading applies no adjustment instead of hiding generation. A blank annual electricity use is treated as equal to annual generation, using the same used-on-site method, and the visitor can change it on the results. Tilt, direction, rates and operating hours keep their starting values.
+* The results and the PDF list those starting values, each with a way back to its field on screen. The firmness rating stays, and starting values keep it indicative instead of removing the figures.
+* The line about a member of the team confirming a figure stays for installation cost only when no price is configured.
+
+## 0.3.3 — 9 December 2026
+
+* A system over the grid-connection threshold, 50 kWp unless that setting is changed, shows its own grid-connection line. When an amount is saved it is added to the cost used for payback and the net saving. When the amount is empty, the page says the cost will be confirmed. The amount is not a plugin default.
+* Installation cost can be a price per kWp for tile or slate, trapezoidal metal, standing seam, and flat roofs. Size-band prices are used when that roof group has no price. A spread percent, if set, shows a low and a high. The installation line says it excludes VAT, scaffolding and grid connection costs.
+* The import rate starts at 28 pence per kWh and the export rate at 9 pence per kWh. Both are filled in on the energy step, can be changed there, and can be changed in the settings. The results and the PDF state the rates used. Exported electricity uses the export rate.
+
+## 0.3.2 — 9 December 2026
+
+* Each roof starts at 35 degrees of tilt and 180 degrees (south). Both can be changed. Flat-roof racking tilt is still unset, so 35 is used until the visitor changes it. The page says these are starting values.
+* When Next cannot continue, the first incomplete field is scrolled into view and focused. A prominent summary lists every problem as a link to its field.
+
+## 0.3.1 — 9 December 2026
+
+* Playground networking is switched on in the blueprint. Demo mode is off on a real install and on in that blueprint. When a postcode or solar lookup does not answer, demo mode uses a bundled Warrington (WA1) point and a bundled PVGIS 5.3 month for that point, scaled in the usual way. The page and the PDF say "Demo mode: sample location and solar data". A sample roof outline is shown so the roof step can be completed by typing the area.
+* Outside demo mode, a failed postcode lookup or a map that does not load shows the error, a retry, and a way to continue by typing the roof area. A failed solar request can be tried again, and the visitor can go on without a generation figure.
+* The Playground blueprint loads the example cost file, still labelled "Example values, not Lynx prices".
+
+## 0.3.0 — 9 December 2026
+
+* Carbon is shown. The shipped factor is the DESNZ 2025 value, 0.177 kg CO2e per kWh for UK electricity generated (2023 grid data), with the source named in the assumptions and the report. It can be edited in the settings. Year 1 and the analysis period are shown in tonnes. No tree or car equivalent is shown.
+* The report downloads after the consultation form is submitted. The page and the PDF say "A member of our team will be in touch." No response time is promised.
+* When cost settings are filled, the indicative costs are shown. When they are not, the page says "Your indicative costs will be confirmed by a member of our team." The admin screen keeps a notice until the cost settings are filled. The 25-year headline is the net saving after installation cost. A gross figure, when there is no installation cost, is secondary. The cost disclaimer is unchanged. No Lynx price is shipped.
+* Enquiries are kept indefinitely unless a number of days is saved later. The retention notice is removed. Manual delete and the CSV export remain.
+* Cloudflare Turnstile can be turned on with a site key and secret in the settings. The secret is not in the repository or the page. The form is still accepted on the honeypot and the timing check when the keys are empty, and the admin screen says so.
+* The primary green is #52D11E. Secondary text and borders use #3C3C3B, #575756 and #8D8D8E. Small text on the green is #3C3C3B.
+* The PDF cover uses one value size on every summary tile. The import-price row names the rate that was entered. Each assumption row has a label and a value. The report date is in UK form, for example 9 December 2026.
+
+Not approved for https://lynxsustainablesolutions.co.uk/.
+
 ## 0.2.0 — 6 December 2026
 
 * Where an installed cost is known, the 25-year figure takes that cost off and is labelled a net saving. Where no installed cost is known, the same total is labelled "25-year gross saving (before installation cost)".

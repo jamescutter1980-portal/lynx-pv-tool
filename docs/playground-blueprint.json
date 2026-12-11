@@ -5,6 +5,9 @@
     "php": "8.3",
     "wp": "latest"
   },
+  "features": {
+    "networking": true
+  },
   "steps": [
     {
       "step": "defineWpConfigConsts",
@@ -17,12 +20,12 @@
       "step": "installPlugin",
       "pluginZipFile": {
         "resource": "url",
-        "url": "https://raw.githubusercontent.com/jamescutter1980-portal/lynx-pv-tool/grok/plugin-fixes-2/dist/lynx-pv-tool-0.2.0.zip"
+        "url": "https://raw.githubusercontent.com/jamescutter1980-portal/lynx-pv-tool/grok/plugin-fixes-3/dist/lynx-pv-tool-0.7.1.zip?v=0.7.1"
       }
     },
     {
       "step": "runPHP",
-      "code": "<?php require_once '/wordpress/wp-load.php'; $id = wp_insert_post(array('post_title' => 'Solar PV feasibility', 'post_name' => 'solar-pv-feasibility', 'post_status' => 'publish', 'post_type' => 'page', 'post_content' => '[lynx_pv_tool hero=\"true\"]')); update_option('show_on_front', 'page'); update_option('page_on_front', $id); $settings = get_option('lynx_pv_tool_settings', array()); if (!is_array($settings)) { $settings = array(); } $settings['pdf_requires_lead'] = 0; update_option('lynx_pv_tool_settings', $settings);"
+      "code": "<?php require_once '/wordpress/wp-load.php'; $id = wp_insert_post(array('post_title' => 'Solar PV feasibility', 'post_name' => 'solar-pv-feasibility', 'post_status' => 'publish', 'post_type' => 'page', 'post_content' => '[lynx_pv_tool hero=\"true\"]')); update_option('show_on_front', 'page'); update_option('page_on_front', $id); $settings = Lynx_Pv_Tool_Economics::apply_example(Lynx_Pv_Tool_Options::get()); $settings['demo_mode'] = 1; $settings['show_payback'] = 1; update_option('lynx_pv_tool_settings', $settings);"
     }
   ]
 }

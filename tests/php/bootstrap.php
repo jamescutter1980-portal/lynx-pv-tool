@@ -1,7 +1,26 @@
 <?php
 
+if (!function_exists('get_option')) {
+    function get_option($key, $default = false) {
+        if (isset($GLOBALS['lynx_test_options']) && is_array($GLOBALS['lynx_test_options']) && array_key_exists($key, $GLOBALS['lynx_test_options'])) {
+            return $GLOBALS['lynx_test_options'][$key];
+        }
+        return $default;
+    }
+}
+if (!function_exists('sanitize_text_field')) {
+    function sanitize_text_field($value) {
+        return trim(strip_tags((string) $value));
+    }
+}
+if (!function_exists('sanitize_textarea_field')) {
+    function sanitize_textarea_field($value) {
+        return trim(strip_tags((string) $value));
+    }
+}
+
 define('ABSPATH', __DIR__ . '/');
-define('LYNX_PV_TOOL_VERSION', '0.2.0');
+define('LYNX_PV_TOOL_VERSION', '0.7.1');
 
 if (!function_exists('rest_url')) {
     function rest_url($path = '') {
@@ -19,9 +38,12 @@ $files = array(
     'includes/class-content.php',
     'includes/class-options.php',
     'includes/class-economics.php',
+    'includes/class-turnstile.php',
+    'includes/class-demo.php',
     'includes/class-quote.php',
     'includes/class-schema.php',
     'includes/class-rate-limiter.php',
+    'includes/class-tiles.php',
     'includes/class-cache.php',
     'includes/leads/class-encryption.php',
     'includes/rest/class-public-config.php',

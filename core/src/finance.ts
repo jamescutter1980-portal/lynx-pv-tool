@@ -63,6 +63,20 @@ export interface CostBand {
   highPerKwp: number | null;
 }
 
+export type RoofGroup = 'tileSlate' | 'trapezoidal' | 'standingSeam' | 'flat';
+
+export interface RoofRates {
+  tileSlate: number | null;
+  trapezoidal: number | null;
+  standingSeam: number | null;
+  flat: number | null;
+}
+
+export interface RoofPlaneInput {
+  kwp: number | null;
+  mount: string;
+}
+
 export interface ProjectInput {
   annualKwh: number | null;
   kwp: number | null;
@@ -78,6 +92,23 @@ export interface ProjectInput {
   bands: CostBand[];
   userCapex: number | null;
   carbonKgPerKwh: number | null;
+  /** £/kWp by roof group. Missing groups fall back to the size bands. */
+  roofRates?: RoofRates | null;
+  roofPlanes?: RoofPlaneInput[] | null;
+  /** Percent either side of a roof-type price. Empty means one figure. */
+  roofSpreadPercent?: number | null;
+  /** Extra £ for a system over the threshold. Empty means no figure. */
+  gridConnectionGbp?: number | null;
+  gridThresholdKwp?: number | null;
+}
+
+/** The tool's roof types, grouped for one price each. */
+export function roofGroup(mount: string): RoofGroup | null {
+  if (mount === 'pitched_tile' || mount === 'pitched_slate') return 'tileSlate';
+  if (mount === 'pitched_metal') return 'trapezoidal';
+  if (mount === 'pitched_standing_seam') return 'standingSeam';
+  if (mount === 'flat_membrane' || mount === 'flat_concrete' || mount === 'flat_other') return 'flat';
+  return null;
 }
 
 export interface CashPoint {
@@ -107,6 +138,12 @@ export interface ProjectResult {
   cumulativeNetHigh: number | null;
   /** net: installation cost taken off. gross: no installation cost was known. */
   savingBasis: 'net' | 'gross' | 'none';
+  /** True when the system is over the grid-connection threshold. */
+  gridApplies: boolean;
+  /** The extra £, when the system is over the threshold and an amount is set. */
+  gridGbp: number | null;
+  /** roof: a roof-type rate. band: the size-band fallback. */
+  pricingBasis: 'roof' | 'band' | 'none';
 }
 
 export function blankProject(): ProjectResult {
@@ -129,7 +166,52 @@ export function blankProject(): ProjectResult {
     cumulativeNetLow: null,
     cumulativeNetHigh: null,
     savingBasis: 'none',
+    gridApplies: false,
+    gridGbp: null,
+    pricingBasis: 'none',
   };
+}
+
+function roofRate(rates: RoofRates | null | undefined, group: RoofGroup | null): number | null {
+  if (!rates || !group) return null;
+  const value = rates[group];
+  return value !== null && value >= ZERO ? value : null;
+}
+
+/** One installation cost from roof-type rates, or null when the size bands should be used. */
+export function roofInstallation(
+  totalKwp: number,
+  planes: RoofPlaneInput[],
+  rates: RoofRates | null | undefined,
+  spreadPercent: number | null | undefined,
+): { low: number; high: number } | null {
+  const labelled = planes.filter((plane) => roofGroup(plane.mount) !== null);
+  if (labelled.length === ZERO || !rates) return null;
+  const weighted = labelled.filter((plane) => plane.kwp !== null && plane.kwp > ZERO);
+  const source = weighted.length > ZERO ? weighted : labelled;
+  const groups = source.map((plane) => roofGroup(plane.mount));
+  if (groups.some((group) => roofRate(rates, group) === null)) return null;
+  let base = ZERO;
+  if (new Set(groups).size === ONE) {
+    const rate = roofRate(rates, groups[ZERO] ?? null);
+    if (rate === null) return null;
+    base = totalKwp * rate;
+  } else {
+    let sumKwp = ZERO;
+    let sumCost = ZERO;
+    for (const plane of source) {
+      const rate = roofRate(rates, roofGroup(plane.mount));
+      if (rate === null || plane.kwp === null) return null;
+      sumKwp += plane.kwp;
+      sumCost += plane.kwp * rate;
+    }
+    if (sumKwp <= ZERO) return null;
+    base = sumCost * (totalKwp / sumKwp);
+  }
+  const spread = spreadPercent !== null && spreadPercent !== undefined && spreadPercent > ZERO ? spreadPercent / PERCENT : ZERO;
+  const low = base * (ONE - spread);
+  const high = base * (ONE + spread);
+  return low <= high ? { low, high } : { low: high, high: low };
 }
 
 export function bandForSize(kwp: number, bands: CostBand[]): CostBand | null {
@@ -182,6 +264,9 @@ export function projectCosts(input: ProjectInput): ProjectResult {
     cumulativeNetLow: null,
     cumulativeNetHigh: null,
     savingBasis: 'none',
+    gridApplies: false,
+    gridGbp: null,
+    pricingBasis: 'none',
   };
   const kwp = input.kwp !== null && input.kwp > ZERO ? input.kwp : null;
   const annual = input.annualKwh !== null && input.annualKwh > ZERO ? input.annualKwh : null;
@@ -190,7 +275,22 @@ export function projectCosts(input: ProjectInput): ProjectResult {
   if (kwp !== null && perKwp) {
     empty.capexLow = perKwp.low * kwp;
     empty.capexHigh = perKwp.high * kwp;
+    empty.pricingBasis = 'band';
   }
+  if (kwp !== null) {
+    const fromRoof = roofInstallation(kwp, input.roofPlanes ?? [], input.roofRates, input.roofSpreadPercent);
+    if (fromRoof) {
+      empty.capexLow = fromRoof.low;
+      empty.capexHigh = fromRoof.high;
+      empty.pricingBasis = 'roof';
+    }
+  }
+  const threshold = input.gridThresholdKwp ?? null;
+  const applies = kwp !== null && threshold !== null && kwp > threshold;
+  const quotedGrid = input.gridConnectionGbp ?? null;
+  empty.gridApplies = applies;
+  empty.gridGbp = applies && quotedGrid !== null && quotedGrid >= ZERO ? quotedGrid : null;
+  const gridExtra = empty.gridGbp ?? ZERO;
 
   let selfKwh: number | null = null;
   let exportKwh: number | null = null;
@@ -216,13 +316,13 @@ export function projectCosts(input: ProjectInput): ProjectResult {
 
   if (empty.year1Saving !== null && empty.year1Saving > ZERO) {
     if (empty.capexLow !== null) {
-      empty.paybackLow = simplePayback(empty.capexLow, empty.year1Saving);
+      empty.paybackLow = simplePayback(empty.capexLow + gridExtra, empty.year1Saving);
     }
     if (empty.capexHigh !== null) {
-      empty.paybackHigh = simplePayback(empty.capexHigh, empty.year1Saving);
+      empty.paybackHigh = simplePayback(empty.capexHigh + gridExtra, empty.year1Saving);
     }
     if (input.userCapex !== null && input.userCapex > ZERO) {
-      empty.userPayback = simplePayback(input.userCapex, empty.year1Saving);
+      empty.userPayback = simplePayback(input.userCapex + gridExtra, empty.year1Saving);
     }
   }
 
@@ -231,6 +331,21 @@ export function projectCosts(input: ProjectInput): ProjectResult {
   }
 
   const years = input.years !== null && input.years >= ONE ? Math.floor(input.years) : null;
+  if (
+    annual !== null &&
+    input.carbonKgPerKwh !== null &&
+    input.carbonKgPerKwh >= ZERO &&
+    years !== null &&
+    input.degradationPercent !== null &&
+    input.degradationPercent < PERCENT
+  ) {
+    let lifetimeKwh = ZERO;
+    for (let year = ONE; year <= years; year += ONE) {
+      lifetimeKwh += annual * (ONE - input.degradationPercent / PERCENT) ** (year - ONE);
+    }
+    empty.carbonLifetimeKg = lifetimeKwh * input.carbonKgPerKwh;
+  }
+
   const canProject =
     years !== null &&
     annual !== null &&
@@ -251,12 +366,9 @@ export function projectCosts(input: ProjectInput): ProjectResult {
   const exportRate = exportKwh === ZERO ? ZERO : (input.exportGbp as number);
   const yearNet: number[] = [];
   let grossTotal = ZERO;
-  let lifetimeKwh = ZERO;
   for (let year = ONE; year <= years; year += ONE) {
     const genScale = (ONE - input.degradationPercent / PERCENT) ** (year - ONE);
     const priceScale = (ONE + input.inflationPercent / PERCENT) ** (year - ONE);
-    const generated = annual * genScale;
-    lifetimeKwh += generated;
     const gross = (selfKwh * input.importGbp + exportKwh * exportRate) * genScale * priceScale;
     const om = input.omPerKwp * kwp * priceScale;
     const net = gross - om;
@@ -265,13 +377,13 @@ export function projectCosts(input: ProjectInput): ProjectResult {
   }
   empty.cumulativeGross = grossTotal;
   if (input.userCapex !== null && input.userCapex > ZERO) {
-    empty.cumulativeNetLow = grossTotal - input.userCapex;
-    empty.cumulativeNetHigh = grossTotal - input.userCapex;
-    empty.cumulativeNet = grossTotal - input.userCapex;
+    empty.cumulativeNetLow = grossTotal - input.userCapex - gridExtra;
+    empty.cumulativeNetHigh = grossTotal - input.userCapex - gridExtra;
+    empty.cumulativeNet = grossTotal - input.userCapex - gridExtra;
     empty.savingBasis = 'net';
   } else if (empty.capexLow !== null && empty.capexHigh !== null) {
-    const netOfHigh = grossTotal - empty.capexHigh;
-    const netOfLow = grossTotal - empty.capexLow;
+    const netOfHigh = grossTotal - empty.capexHigh - gridExtra;
+    const netOfLow = grossTotal - empty.capexLow - gridExtra;
     empty.cumulativeNetLow = netOfHigh <= netOfLow ? netOfHigh : netOfLow;
     empty.cumulativeNetHigh = netOfHigh <= netOfLow ? netOfLow : netOfHigh;
     empty.cumulativeNet = null;
@@ -280,16 +392,14 @@ export function projectCosts(input: ProjectInput): ProjectResult {
     empty.savingBasis = 'gross';
     empty.cumulativeNet = null;
   }
-  if (input.carbonKgPerKwh !== null && input.carbonKgPerKwh >= ZERO) {
-    empty.carbonLifetimeKg = lifetimeKwh * input.carbonKgPerKwh;
-  }
 
   const capexMid = empty.capexLow !== null && empty.capexHigh !== null ? (empty.capexLow + empty.capexHigh) / TWO : null;
   if (capexMid === null) {
     return empty;
   }
-  const cashflow: CashPoint[] = [{ year: ZERO, cumulative: -capexMid }];
-  let running = -capexMid;
+  const opening = capexMid + gridExtra;
+  const cashflow: CashPoint[] = [{ year: ZERO, cumulative: -opening }];
+  let running = -opening;
   let breakeven: number | null = null;
   yearNet.forEach((net, index) => {
     running += net;

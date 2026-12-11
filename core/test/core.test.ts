@@ -111,15 +111,15 @@ describe('PVGIS fixture', () => {
     expect(parsed?.sdY).toBeCloseTo(27.94, 2);
   });
 
-  it('hides the yield when a near-shading factor is still unset', () => {
+  it('does not hide the yield when a near-shading factor is still unset', () => {
     const shaded = applyNearShade(937.49, 'little', {
       not_assessed: 1,
       little: null,
       some: null,
       significant: null,
     });
-    expect(shaded.blocked).toBe(true);
-    expect(shaded.kwh).toBeNull();
+    expect(shaded.blocked).toBe(false);
+    expect(shaded.kwh).toBeCloseTo(937.49, 2);
   });
 
   it('rejects a body that is not a PVGIS success', () => {
@@ -532,9 +532,9 @@ describe('assessment gating', () => {
       showPayback: false,
       showCarbon: false,
     });
-    expect(view.shadeBlocked).toBe(true);
-    expect(view.annualKwh).toBeNull();
-    expect(view.importSaving).toBeNull();
+    expect(view.shadeBlocked).toBe(false);
+    expect(view.annualKwh).toBeCloseTo(937.49, 2);
+    expect(view.importSaving).not.toBeNull();
   });
 });
 

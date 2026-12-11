@@ -38,6 +38,8 @@ export interface Assessment {
   yearMin: number | null;
   yearMax: number | null;
   balance: BalanceResult | null;
+  /** Annual use was not entered, so the used-on-site split assumes use equals generation. */
+  loadAssumed: boolean;
   importSaving: number | null;
   exportIncome: number | null;
   year1Benefit: number | null;
@@ -179,8 +181,10 @@ export function assess(input: {
   const specificFromSystem = annualKwh !== null && kwp > ZERO ? specificYield(annualKwh, kwp) : null;
   const specificFromReference = referenceCount > ZERO && !shadeBlocked ? referenceSpecific / referenceCount : null;
   const specific = specificFromSystem ?? specificFromReference;
+  const loadKwh = input.annualLoadKwh ?? annualKwh;
+  const loadAssumed = input.annualLoadKwh === null && loadKwh !== null;
   const patternReady =
-    input.annualLoadKwh !== null &&
+    loadKwh !== null &&
     input.daysPerWeek !== null &&
     input.hourStart !== null &&
     input.hourEnd !== null &&
@@ -193,7 +197,7 @@ export function assess(input: {
     ? typicalDayBalance({
         monthlyGenerationKwh: monthly,
         annualGenerationKwh: annualKwh as number,
-        annualLoadKwh: input.annualLoadKwh as number,
+        annualLoadKwh: loadKwh as number,
         latitudeDeg: input.latitude as number,
         pattern: {
           daysPerWeek: input.daysPerWeek as number,
@@ -243,6 +247,7 @@ export function assess(input: {
     yearMin,
     yearMax,
     balance,
+    loadAssumed,
     importSaving: money ? money.importSaving : null,
     exportIncome: money ? money.exportIncome : null,
     year1Benefit: money ? money.benefit : null,

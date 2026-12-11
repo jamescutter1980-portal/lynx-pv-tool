@@ -21,6 +21,7 @@ class Lynx_Pv_Tool_Options {
         'pdf_requires_lead',
         'output_jsonld',
         'include_agricultural',
+        'demo_mode',
     );
 
     /**
@@ -37,16 +38,20 @@ class Lynx_Pv_Tool_Options {
             'public_phone' => '',
             'from_name' => 'Lynx Sustainable Solutions',
             'contact_path' => '/contact/',
-            'retention_days' => '',
+            'retention_days' => 'indefinite',
+            'turnstile_site_key' => '',
             'delete_data_on_uninstall' => 0,
             'show_payback' => 0,
-            'show_carbon' => 0,
+            'show_carbon' => 1,
             'pdf_requires_lead' => 1,
             'output_jsonld' => 0,
             'include_agricultural' => 1,
+            'demo_mode' => 0,
             'crm_mode' => 'email',
             'webhook_url' => '',
             'map_style_url' => '',
+            'tile_warn_basemap' => '',
+            'tile_warn_imagery' => '',
             'logo_descriptor' => 'title-case',
             'trust_proxy_header' => '',
         ) + Lynx_Pv_Tool_Economics::setting_defaults();
@@ -140,13 +145,24 @@ class Lynx_Pv_Tool_Options {
         if ($posted('map_style_url')) {
             $clean['map_style_url'] = esc_url_raw($input['map_style_url']);
         }
+        foreach (array('tile_warn_basemap', 'tile_warn_imagery') as $warn_key) {
+            if ($posted($warn_key)) {
+                $clean[$warn_key] = Lynx_Pv_Tool_Tiles::warn_level($input[$warn_key]) > 0
+                    ? (string) Lynx_Pv_Tool_Tiles::warn_level($input[$warn_key])
+                    : '';
+            }
+        }
         if ($posted('logo_descriptor')) {
             $descriptor = sanitize_key($input['logo_descriptor']);
             $clean['logo_descriptor'] = $descriptor === 'lowercase' ? 'lowercase' : 'title-case';
         }
+        if ($posted('turnstile_site_key')) {
+            $clean['turnstile_site_key'] = sanitize_text_field($input['turnstile_site_key']);
+        }
         $clean = array_merge($clean, Lynx_Pv_Tool_Economics::sanitize($input));
 
         self::maybe_store_webhook_secret();
+        self::maybe_store_turnstile_secret();
         return $clean;
     }
 
@@ -203,8 +219,8 @@ class Lynx_Pv_Tool_Options {
      */
     public static function retention($value) {
         $text = trim((string) $value);
-        if ($text === '') {
-            return '';
+        if ($text === '' || strtolower($text) === 'indefinite') {
+            return 'indefinite';
         }
         if (!preg_match('/^\d+$/', $text)) {
             return '';
@@ -223,6 +239,21 @@ class Lynx_Pv_Tool_Options {
         $secret = sanitize_text_field(wp_unslash($_POST['lynx_pv_tool_webhook_secret_new']));
         if ($secret !== '') {
             update_option('lynx_pv_tool_webhook_secret', $secret, false);
+        }
+    }
+
+    public static function turnstile_secret_is_set() {
+        $secret = get_option('lynx_pv_tool_turnstile_secret', '');
+        return is_string($secret) && $secret !== '';
+    }
+
+    private static function maybe_store_turnstile_secret() {
+        if (!isset($_POST['lynx_pv_tool_turnstile_secret_new'])) {
+            return;
+        }
+        $secret = sanitize_text_field(wp_unslash($_POST['lynx_pv_tool_turnstile_secret_new']));
+        if ($secret !== '') {
+            update_option('lynx_pv_tool_turnstile_secret', $secret, false);
         }
     }
 }

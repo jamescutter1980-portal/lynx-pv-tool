@@ -51,10 +51,67 @@ James Cutter confirmed on 2 December 2026 that this tool is commercial only. The
 
 The confidence labels use thresholds stored in `assumptions.json` with status "to be confirmed". Clearing those two values hides the rating.
 
-## Added in 0.2.0, still for Matt Shaw
+## Confirmed by Matt Shaw, 9 December 2026
 
-These were not chosen for Lynx. Each one is waiting on Matt.
+* **Carbon.** Show it. The shipped factor is DESNZ 2025, 0.177 kg CO2e per kWh, 2023 grid data, labelled and editable. Tonnes in year 1 and over the analysis period. No tree or car equivalent.
+* **Report.** Available after the consultation form. The page and the PDF say "A member of our team will be in touch." No response time.
+* **Wording.** "Choose a roof type" stays. Costs show when the settings are filled. The unset line is "Your indicative costs will be confirmed by a member of our team." The 25-year headline is the net saving after installation cost. The cost disclaimer is unchanged. Price bands and tariffs are still empty until Lynx confirms the figures.
+* **Retention.** Keep indefinitely. No automatic deletion. Manual delete and export remain.
+* **Spam check.** Cloudflare Turnstile, with the keys entered in the settings. Until the keys are saved, the honeypot and the timing check are used.
 
-* **Working panel density.** `layout.workingKwpPerM2` is 0.18 kWp per square metre (180 watts per square metre), the same round figure as the example cost file. It is there so a roof area can show generation before a density is typed into the settings. It is not a Lynx module layout. Status: to be confirmed.
-* **Retention period.** Still empty. Stored enquiries are not deleted until Lynx chooses a period. The admin notice stays up until then.
-* **Visitor lines added so the page can be read with empty cost settings.** "Costs are not yet available." "Choose a roof type." "25-year gross saving (before installation cost)." The cost disclaimer text is unchanged.
+## Map, December 2026
+
+These three are not decided.
+
+* **Privacy wording.** The server sends the tile coordinates of the area being viewed to Ordnance Survey and, when aerial imagery is switched on, to Esri. The visitor's IP address is not sent to either of them. Owner: LSS Legal, then Matt.
+* **Attribution wording.** The map shows "Contains OS data © Crown copyright and database right {year}" and, on aerial imagery, "Esri, Maxar, Earthstar Geographics, and the GIS User Community" plus a "Powered by Esri" link. Esri's current developer guidance also asks for that "Powered by Esri" text when the map is not drawn by an ArcGIS SDK. Their newer imagery credit list names more suppliers than the line above. Owner: Matt.
+* **Esri on a public page.** Confirm that Esri's ArcGIS Location Platform terms, and the monthly allowance on the key, cover a public lead-generation page. A signed tile link can be reused by anyone for one hour. Owner: Matt.
+
+Copy for the claims check, in `copy/en-GB.json` under `site`:
+
+* "Aerial imagery is not available. Trace the roof on the street map."
+
+Copy for the claims check, added with the results-first enquiry:
+
+* "Get my free quote"
+* "Figures sent with this enquiry"
+* "These figures are sent with your enquiry. You can edit them before you submit."
+* "No battery"
+* "What happens next"
+* "Site survey"
+* "A visit to record the roof, access and the surroundings."
+* "Structural assessment"
+* "A check of whether the roof structure can carry the array."
+* "Half-hourly data analysis"
+* "A review of half-hourly electricity data for how the site uses power."
+* "Proposal"
+* "A written proposal for this site, covering the design and the price."
+* "Grid (DNO) application"
+* "An application to the distribution network operator for a grid connection."
+* "Installation and commissioning"
+* "The array is fitted and commissioned after the earlier steps."
+* "Add your actual annual use for a more accurate result"
+* "Kilowatt-hours a year. Leave this blank and the result assumes your annual use matches annual generation. You can change it on the results."
+* "Sources"
+* "Source"
+* "Last checked {date}"
+* "Indicative cost per kWp by roof type"
+* "Lynx Sustainable Solutions indicative pricing"
+* "Import and export rates"
+* "Default rates"
+* "Entered for this result"
+* "Grid carbon factor"
+* "PVGIS yield"
+* "PVGIS © European Union, {database}"
+* "Battery price"
+
+The enquiry button is the visitor string that uses the word "free". PVF-Q30 recorded that the word was not used. The button is the exception, for this claims check.
+
+## Still open, for Nick / engineering
+
+Not answered. Left as they are.
+
+* Working panel density `layout.workingKwpPerM2` 0.18 kWp per square metre.
+* Module watt-peak, size and layout allowances.
+* Operating profile, including `profile.dayToDaySpread` 0.6.
+* Scope and grid connection.

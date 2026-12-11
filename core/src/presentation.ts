@@ -1,6 +1,6 @@
 import { numberFrom, usableString, type AssumptionsFile } from './assumptions';
 
-export type AssumptionLineId = 'losses' | 'technology' | 'horizon' | 'pitched' | 'flat' | 'escalation' | 'unset';
+export type AssumptionLineId = 'losses' | 'technology' | 'horizon' | 'pitched' | 'flat' | 'escalation' | 'carbon' | 'unset';
 
 export interface AssumptionLine {
   id: AssumptionLineId;
@@ -28,7 +28,11 @@ export function assumptionLines(file: AssumptionsFile): AssumptionLine[] {
   if (escalation !== null) {
     lines.push({ id: 'escalation', value: escalation });
   }
-  const unset = ['module.wattPeak', 'module.widthMm', 'layout.edgeSetbackM', 'capex.bands', 'carbon.factor', 'shading.little'];
+  const carbon = numberFrom(file, 'carbon.factor');
+  if (carbon !== null) {
+    lines.push({ id: 'carbon', value: carbon });
+  }
+  const unset = ['module.wattPeak', 'module.widthMm', 'layout.edgeSetbackM', 'capex.bands', 'shading.little'];
   if (unset.some((key) => numberFrom(file, key) === null)) {
     lines.push({ id: 'unset', value: null });
   }

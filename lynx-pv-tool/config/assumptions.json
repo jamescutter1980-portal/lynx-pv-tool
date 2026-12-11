@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.7.0",
   "assumptions": {
     "pvgis.lossPercent": {
       "value": 14,
@@ -218,13 +218,13 @@
       "approvedBy": null
     },
     "carbon.factor": {
-      "value": null,
+      "value": 0.177,
       "unit": "kgCO2e/kWh",
-      "source": "DESNZ GHG conversion factors (year to be confirmed)",
-      "sourceUrl": null,
-      "retrieved": null,
-      "status": "tbc",
-      "approvedBy": null
+      "source": "DESNZ greenhouse gas reporting conversion factors 2025. UK electricity generated, 0.177 kg CO2e per kWh. The 2025 factors use 2023 grid data and were published on 10 June 2025. Matt Shaw confirmed this figure is shown. It can be edited in the plugin settings.",
+      "sourceUrl": "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2025",
+      "retrieved": "2026-12-09",
+      "status": "confirmed",
+      "approvedBy": "Matt Shaw"
     },
     "tariff.escalation": {
       "value": 0,
@@ -430,6 +430,42 @@
       "source": "Lynx method awaiting approval. At or above this score the label is Strong.",
       "sourceUrl": null,
       "retrieved": null,
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.defaultDaysPerWeek": {
+      "value": 5,
+      "unit": "days",
+      "source": "Starting operating week used when the visitor has not entered one. Weekdays, 08:00 to 18:00. It can be changed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-09",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.defaultHourStart": {
+      "value": 8,
+      "unit": "hour",
+      "source": "Starting operating day. It can be changed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-09",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.defaultHourEnd": {
+      "value": 18,
+      "unit": "hour",
+      "source": "Starting operating day. It can be changed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-09",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.defaultWeekendPercent": {
+      "value": 0,
+      "unit": "%",
+      "source": "Starting weekend use when the visitor has not entered one. Closed days. It can be changed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-09",
       "status": "tbc",
       "approvedBy": null
     },
