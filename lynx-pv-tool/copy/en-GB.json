@@ -1,5 +1,5 @@
 {
-  "version": "0.7.2",
+  "version": "0.7.3",
   "locale": "en-GB",
   "toolName": "Solar PV feasibility and design tool",
   "brandName": "Lynx Sustainable Solutions",
@@ -332,7 +332,7 @@
     "yourKwh": "The annual electricity use you entered.",
     "yourCapex": "The cost figure you entered.",
     "yourArea": "The area or outline you entered.",
-    "pvgisSource": "PVGIS 5.3, {database}, {years}.",
+    "pvgisSource": "Data and calculations based on PVGIS – © European Union, Joint Research Centre. {database}, {years}.",
     "methodMatch": "Lynx method for matching generation to annual electricity use."
   },
   "costs": {
@@ -409,7 +409,7 @@
     "energyTitle": "Energy",
     "environmentTitle": "Environmental",
     "specific": "Specific yield",
-    "footer": "Indicative estimate based on PVGIS 5.3 data (European Commission JRC). Subject to site survey.",
+    "footer": "Data and calculations based on PVGIS – © European Union, Joint Research Centre. Subject to site survey.",
     "months": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
   },
   "report": {
@@ -470,7 +470,7 @@
     "language": "en-GB"
   },
   "footer": {
-    "pvgis": "Solar data: PVGIS © European Union, {years} ({database}).",
+    "pvgis": "Data and calculations based on PVGIS – © European Union, Joint Research Centre",
     "postcodes": "Postcode lookup uses postcodes.io. The exact licence attribution is still to be confirmed.",
     "imagery": "Aerial imagery is not loaded. A provider has not been confirmed.",
     "privacy": "Privacy notice",
@@ -534,7 +534,7 @@
     "ratesEntered": "Entered for this result",
     "carbon": "Grid carbon factor",
     "pvgis": "PVGIS yield",
-    "pvgisSource": "PVGIS © European Union, {database}",
+    "pvgisSource": "Data and calculations based on PVGIS – © European Union, Joint Research Centre. {database}",
     "battery": "Battery price",
     "batterySource": "Lynx Sustainable Solutions indicative pricing"
   },

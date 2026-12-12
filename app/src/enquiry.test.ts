@@ -143,7 +143,7 @@ describe('timeline and assumption dates', () => {
       { id: 'cost', label: 'Indicative cost per kWp by roof type', source: 'Lynx Sustainable Solutions indicative pricing', checked: '  ' },
       { id: 'rates', label: 'Import and export rates', source: 'Default rates', checked: '' },
       { id: 'carbon', label: 'Grid carbon factor', source: 'DESNZ 2025', checked: ' 10 June 2025 ' },
-      { id: 'pvgis', label: 'PVGIS yield', source: 'PVGIS © European Union, PVGIS-SARAH3', checked: '' },
+      { id: 'pvgis', label: 'PVGIS yield', source: 'Data and calculations based on PVGIS – © European Union, Joint Research Centre. PVGIS-SARAH3', checked: '' },
       { id: 'empty', label: 'Battery price', source: '   ', checked: '10 June 2025' },
     ]);
     expect(rows.map((row) => row.id)).toEqual(['cost', 'rates', 'carbon', 'pvgis']);

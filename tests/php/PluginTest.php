@@ -529,6 +529,7 @@ class PluginTest extends TestCase {
         $this->assertSame(7, $tiles['basemap']['minZoom']);
         $this->assertSame(16, $tiles['basemap']['maxZoom']);
         $this->assertSame(19, $tiles['imagery']['maxZoom']);
+        $this->assertSame('Esri, Vantor, Earthstar Geographics, and the GIS User Community', $tiles['imagery']['attribution']);
         $this->assertStringContainsString('{z}/{x}/{y}', $tiles['basemap']['url']);
         $this->assertStringContainsString('exp=' . ($now + 3600), $tiles['basemap']['url']);
         $encoded = (string) json_encode($tiles);

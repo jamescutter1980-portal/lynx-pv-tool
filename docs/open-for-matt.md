@@ -37,7 +37,7 @@ James Cutter confirmed on 2 December 2026 that this tool is commercial only. The
 | PVF-Q19 | Comfortaa only. No second typeface. |
 | PVF-Q20 | Street map is Ordnance Survey OpenData (Light). Aerial imagery is Esri World Imagery. Both are fetched by the plugin. The PDF still has no map snapshot. |
 | PVF-Q21 | No G98/G99 notice and no DC/AC ratio. The approved disclaimer still says those assessments are not included. |
-| PVF-Q22 | PVGIS is credited as PVGIS © European Union plus the database name returned for that call. postcodes.io and imagery attributions say the exact wording is still to be confirmed. |
+| PVF-Q22 | PVGIS is credited as "Data and calculations based on PVGIS – © European Union, Joint Research Centre", with the database name and year span when that call returns them. postcodes.io attribution says the exact wording is still to be confirmed. |
 | PVF-Q23 | No anti-spam challenge. Honeypot and a three-second timing check only. |
 | PVF-Q24 | Privacy wording is the draft in the brief. Retention is empty, so there is no automatic purge. The plugin does not edit the privacy page. The privacy notice version setting starts empty. |
 | PVF-Q25 | No photos. |
@@ -70,7 +70,7 @@ Matt has chosen the map: Ordnance Survey OpenData (Light) for the street map and
 The map product is chosen. These three are not.
 
 * **Privacy wording.** The server sends the tile coordinates of the area being viewed to Ordnance Survey and, when aerial imagery is switched on, to Esri. The visitor's IP address is not sent to either of them. Owner: LSS Legal, then Matt.
-* **Attribution wording.** The map shows "Contains OS data © Crown copyright and database right {year}" and, on aerial imagery, "Esri, Maxar, Earthstar Geographics, and the GIS User Community" plus a "Powered by Esri" link. Esri's current developer guidance also asks for that "Powered by Esri" text when the map is not drawn by an ArcGIS SDK. Their newer imagery credit list names more suppliers than the line above. Owner: Matt.
+* **Attribution wording.** The map shows "Contains OS data © Crown copyright and database right {year}" and, on aerial imagery, "Esri, Vantor, Earthstar Geographics, and the GIS User Community" plus a "Powered by Esri" link. The imagery credit is a fixed string sent with the proxied tiles. The visitor's browser does not call Esri for tiles or for attribution. Esri also documents a dynamic attribution service that can change the credit as the map moves. This build does not call that service. If Esri requires it, the call would still have to be made by this site, not by the visitor's browser. Owner: Matt, as part of the Esri confirmation below.
 * **Esri on a public page.** Confirm that Esri's ArcGIS Location Platform terms, and the monthly allowance on the key, cover a public lead-generation page. A signed tile link can be reused by anyone for one hour. Owner: Matt.
 
 Copy for the claims check, in `copy/en-GB.json` under `site`:
@@ -108,7 +108,9 @@ Copy for the claims check, added with the results-first enquiry:
 * "Entered for this result"
 * "Grid carbon factor"
 * "PVGIS yield"
-* "PVGIS © European Union, {database}"
+* "Data and calculations based on PVGIS – © European Union, Joint Research Centre"
+* "Esri, Vantor, Earthstar Geographics, and the GIS User Community"
+* "Powered by Esri"
 * "Battery price"
 * "Terms of use"
 
@@ -119,6 +121,14 @@ The enquiry button is the visitor string that uses the word "free". PVF-Q30 reco
 * **Terms of Use.** LSS Legal is drafting the public-page wording. Matt approves it. Paste the published URL into Terms of Use URL. Until that field has a URL, the link is hidden.
 * **Privacy notice.** Confirm the published privacy page is the URL in the settings.
 * **Map keys.** `LYNX_PV_TOOL_OS_KEY` and `LYNX_PV_TOOL_ESRI_KEY` in `wp-config.php` on staging, then on the live site only after go-live. The attribution lines above are still for Matt.
+
+## LSS Legal, December 2026
+
+Notes from LSS Legal's draft at `/workspace/lss/legal/solar-pv-feasibility-tool-terms-and-privacy-draft.md`.
+
+* **Esri production.** Before the public page, Esri's production checklist needs pay-as-you-go billing with a card on file, and written confirmation from Esri that a server-side pass-through proxy is allowed. Aerial imagery is not cached on this server. Owner: Matt.
+* **Northern Ireland.** Commercial use of `BT` postcodes needs a Land and Property Services licence. Matt to confirm whether the tool is Great Britain only or UK-wide.
+* **Live site housekeeping.** LSS Legal noted the live site still needs the company name and number, and the privacy notice needs its address and retention brought up to date. Owner: LSS Legal, then Matt.
 
 ## Still open, for Nick / engineering
 

@@ -2,6 +2,12 @@
 
 Dates are UK time.
 
+## 0.7.3 — 12 December 2026
+
+* Aerial imagery is credited as "Esri, Vantor, Earthstar Geographics, and the GIS User Community". The Powered by Esri link stays. Tiles and that credit are served by this site.
+* Solar data is credited as "Data and calculations based on PVGIS – © European Union, Joint Research Centre", on the page, in What these figures mean, and in the PDF, with the database and years when they are known.
+* The Playground blueprint installs `lynx-pv-tool-0.7.3.zip?v=0.7.3`.
+
 ## 0.7.2 — 12 December 2026
 
 * The settings have a Terms of Use URL. The footer and the enquiry show "Terms of use" beside the privacy notice only when that URL is saved.

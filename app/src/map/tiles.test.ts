@@ -12,7 +12,7 @@ const tiles: TileConfig = {
   imagery: {
     available: true,
     url: 'https://example.test/wp-json/lynx-pv-tool/v1/tiles/imagery/{z}/{x}/{y}?exp=1&sig=abc',
-    attribution: 'Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+    attribution: 'Esri, Vantor, Earthstar Geographics, and the GIS User Community',
     maxZoom: 19,
   },
   expiresAt: 1,

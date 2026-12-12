@@ -6,6 +6,7 @@ import { batteryOffer, batterySettings, buildBatteryScenario, chosenCapacity, da
 import { CashflowChart, CountUp, DayChart, MonthlyChart, Segment, SplitDonut, monthlyMoney, prefersReducedMotion, splitShare, type ChartRow } from './charts';
 import { formatGbp, formatNumber, reportFileName, ukLongDate } from './format';
 import { costLines, economicsFrom } from './money';
+import { pvgisAttribution } from './pvgisCredit';
 import { indicativeCostText, shownSplit, shownYear1 } from './resultFigures';
 import { termsHref } from './terms';
 import { list, text, type CopyTree } from './i18n';
@@ -526,7 +527,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       checked: checked.rates ?? '',
     },
     { id: 'carbon', label: text(copy, 'sources.carbon'), source: economics.carbonSource || '', checked: checked.carbon ?? '' },
-    { id: 'pvgis', label: text(copy, 'sources.pvgis'), source: text(copy, 'sources.pvgisSource', { database: view.radiationDb || 'PVGIS' }), checked: checked.pvgis ?? '' },
+    { id: 'pvgis', label: text(copy, 'sources.pvgis'), source: pvgisAttribution(text(copy, 'footer.pvgis'), view.radiationDb || 'PVGIS', view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : ''), checked: checked.pvgis ?? '' },
   ];
   if (batteryShown) {
     sourceItems.push({ id: 'battery', label: text(copy, 'sources.battery'), source: text(copy, 'sources.batterySource'), checked: checked.battery ?? '' });
@@ -837,7 +838,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       contactLines: contactLines.length ? contactLines : [text(copy, 'costs.contactEmpty')],
       disclaimer: text(copy, 'disclaimer.full'),
       followUp: text(copy, 'report.success'),
-      footer: figuresFull,
+      footer: `${figuresFull} ${pvgisAttribution(text(copy, 'footer.pvgis'), view.radiationDb || 'PVGIS', view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '')}`,
       batteryLines: state.batteryOn && battery?.scenario ? [
         `${text(copy, 'costs.batterySize')}: ${formatNumber(battery.scenario.capacityKwh, 0)} kWh`,
         `${text(copy, 'costs.batteryExtra')}: ${formatNumber(battery.scenario.year.dischargeKwh, 0)} kWh`,
@@ -1472,7 +1473,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       </div>
       <footer className="lss-pvf-footer">
         {config.logos?.mark ? <img className="lss-pvf-logo lss-pvf-logo-mark" src={config.logos.mark} alt="" /> : null}
-        <p>{text(copy, 'footer.pvgis', { years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '', database: view.radiationDb || 'PVGIS' })}</p>
+        <p>{pvgisAttribution(text(copy, 'footer.pvgis'), view.radiationDb || 'PVGIS', view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '')}</p>
         <p>{text(copy, 'footer.postcodes')}</p>
         {config.tiles?.imagery?.available ? null : <p>{text(copy, 'footer.imagery')}</p>}
         <p>
@@ -1545,7 +1546,7 @@ function Results({
       <Figure label={text(copy, 'results.size')} detail={view.moduleCount === null ? text(copy, 'plane.module') : text(copy, 'results.yourArea')} value={view.kwp === null ? null : `${formatNumber(view.kwp, 1)} ${text(copy, 'units.kwp')}`} placeholder={text(copy, 'tbc.consultation')} />
       <Figure label={text(copy, 'results.generation')} detail={text(copy, 'results.generationNote')} value={view.annualKwh === null ? null : `${formatNumber(view.annualKwh)} ${text(copy, 'units.kwh')}`} placeholder={blocked ? text(copy, 'results.shade') : yieldStatus === 'error' ? yieldError || text(copy, 'errors.pvgis') : text(copy, 'results.generationUnknown')} note={view.annualLow !== null && view.annualHigh !== null ? text(copy, 'results.range', { low: formatNumber(view.annualLow), high: formatNumber(view.annualHigh) }) : undefined} />
       {yieldStatus === 'error' ? <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={onRetry}>{text(copy, 'actions.retry')}</button> : null}
-      <Figure label={text(copy, 'results.yield')} detail={view.annualKwh === null && view.specificYield !== null ? text(copy, 'results.yieldWhenSizeUnknown') : text(copy, 'results.pvgisSource', { database: view.radiationDb, years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '' })} value={view.specificYield === null ? null : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}`} placeholder={text(copy, 'results.waiting')} />
+      <Figure label={text(copy, 'results.yield')} detail={view.annualKwh === null && view.specificYield !== null ? text(copy, 'results.yieldWhenSizeUnknown') : pvgisAttribution(text(copy, 'footer.pvgis'), view.radiationDb || 'PVGIS', view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '')} value={view.specificYield === null ? null : `${formatNumber(view.specificYield)} ${text(copy, 'results.yieldUnit')}`} placeholder={text(copy, 'results.waiting')} />
       <Figure label={text(copy, 'results.split')} detail={text(copy, 'results.profileSource')} value={splitText} placeholder={text(copy, 'results.generationUnknown')} />
       {lines.showMoney ? <Figure label={text(copy, 'costs.year1')} detail={text(copy, 'costs.indicative')} value={year1Value ?? lines.year1} placeholder={text(copy, 'costs.notYet')} /> : <p>{text(copy, 'costs.notYet')}</p>}
       {lines.showMoney ? <Figure label={text(copy, 'costs.payback')} detail={text(copy, 'costs.indicative')} value={paybackValue ?? lines.payback} placeholder={text(copy, 'costs.notYet')} /> : null}

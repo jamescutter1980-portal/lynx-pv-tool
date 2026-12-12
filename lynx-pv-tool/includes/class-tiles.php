@@ -277,7 +277,7 @@ class Lynx_Pv_Tool_Tiles {
             'imagery' => array(
                 'available' => $esri,
                 'url' => $esri ? self::template($rest_root, 'imagery', $exp, $sig) : '',
-                'attribution' => 'Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+                'attribution' => 'Esri, Vantor, Earthstar Geographics, and the GIS User Community',
                 'maxZoom' => 19,
             ),
             'expiresAt' => $exp,
