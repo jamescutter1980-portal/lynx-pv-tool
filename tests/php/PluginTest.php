@@ -597,6 +597,46 @@ class PluginTest extends TestCase {
         $this->assertSame(600, Lynx_Pv_Tool_Tiles::warn_level('600'));
     }
 
+    public function test_terms_of_use_url_is_hidden_until_it_is_set(): void {
+        $defaults = Lynx_Pv_Tool_Options::defaults();
+        $this->assertSame('', $defaults['terms_of_use_url']);
+        $this->assertSame('', Lynx_Pv_Tool_Options::external_url(''));
+        $this->assertSame('', Lynx_Pv_Tool_Options::external_url('   '));
+        $this->assertSame('', Lynx_Pv_Tool_Options::external_url('javascript:alert(1)'));
+        $this->assertSame(
+            'https://lynxsustainablesolutions.co.uk/terms/',
+            Lynx_Pv_Tool_Options::external_url(' https://lynxsustainablesolutions.co.uk/terms/ ')
+        );
+
+        $context = array(
+            'restUrl' => 'https://example.test/wp-json/lynx-pv-tool/v1/',
+            'nonce' => 'nonce',
+            'markTbc' => false,
+            'mapStyleUrl' => '',
+            'wordingHashes' => array(),
+            'fonts' => array(),
+        );
+        $assumptions = Lynx_Pv_Tool_Content::assumptions();
+        $copy = Lynx_Pv_Tool_Content::copy();
+        $empty = Lynx_Pv_Tool_Public_Config::build($defaults, $assumptions, $copy, $context);
+        $this->assertSame('', $empty['termsOfUseUrl']);
+        $this->assertArrayHasKey('privacyNoticeUrl', $empty);
+
+        $set = $defaults;
+        $set['terms_of_use_url'] = 'https://lynxsustainablesolutions.co.uk/terms/';
+        $filled = Lynx_Pv_Tool_Public_Config::build($set, $assumptions, $copy, $context);
+        $this->assertSame('https://lynxsustainablesolutions.co.uk/terms/', $filled['termsOfUseUrl']);
+        $this->assertStringNotContainsString('LYNX_PV_TOOL_OS_KEY', (string) json_encode($filled));
+
+        $GLOBALS['lynx_test_options'] = array('lynx_pv_tool_settings' => array());
+        $saved = Lynx_Pv_Tool_Options::sanitize(array(
+            'terms_of_use_url' => ' https://lynxsustainablesolutions.co.uk/terms/ ',
+        ));
+        $this->assertSame('https://lynxsustainablesolutions.co.uk/terms/', $saved['terms_of_use_url']);
+        $cleared = Lynx_Pv_Tool_Options::sanitize(array('terms_of_use_url' => '   '));
+        $this->assertSame('', $cleared['terms_of_use_url']);
+    }
+
     public function test_enquiry_figures_and_assumption_dates(): void {
         $defaults = Lynx_Pv_Tool_Economics::setting_defaults();
         foreach (array('checked_cost', 'checked_rates', 'checked_carbon', 'checked_pvgis', 'checked_battery') as $key) {

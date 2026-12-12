@@ -2,6 +2,11 @@
 
 Dates are UK time.
 
+## 0.7.2 — 12 December 2026
+
+* The settings have a Terms of Use URL. The footer and the enquiry show "Terms of use" beside the privacy notice only when that URL is saved.
+* The Playground blueprint installs `lynx-pv-tool-0.7.2.zip?v=0.7.2`.
+
 ## 0.7.1 — 11 December 2026
 
 * The source mark beside each result is a small superscript, and the results step has one enquiry button, in the row with Back.

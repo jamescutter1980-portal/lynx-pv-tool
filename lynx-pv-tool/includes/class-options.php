@@ -33,6 +33,7 @@ class Lynx_Pv_Tool_Options {
             'consultation_url' => '',
             'privacy_notice_url' => 'https://lynxsustainablesolutions.co.uk/privacy/',
             'privacy_notice_version' => '',
+            'terms_of_use_url' => '',
             'notify_emails' => '',
             'public_email' => '',
             'public_phone' => '',
@@ -94,6 +95,9 @@ class Lynx_Pv_Tool_Options {
         if ($posted('privacy_notice_url')) {
             $privacy = esc_url_raw($input['privacy_notice_url']);
             $clean['privacy_notice_url'] = $privacy !== '' ? $privacy : $defaults['privacy_notice_url'];
+        }
+        if ($posted('terms_of_use_url')) {
+            $clean['terms_of_use_url'] = self::external_url($input['terms_of_use_url']);
         }
         if ($posted('privacy_notice_version')) {
             // Stored with every lead in a 64-character column: a longer value would fail each insert.
@@ -175,6 +179,26 @@ class Lynx_Pv_Tool_Options {
             return mb_substr($text, 0, $max);
         }
         return substr($text, 0, $max);
+    }
+
+    /**
+     * A public https URL, or blank. An empty field stays empty so the link can be hidden.
+     *
+     * @param mixed $value
+     */
+    public static function external_url($value) {
+        $text = trim((string) $value);
+        if ($text === '') {
+            return '';
+        }
+        if (function_exists('esc_url_raw')) {
+            $url = esc_url_raw($text);
+            return is_string($url) ? $url : '';
+        }
+        if (!preg_match('#^https://#i', $text)) {
+            return '';
+        }
+        return $text;
     }
 
     public static function webhook_secret_is_set() {

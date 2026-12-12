@@ -7,6 +7,7 @@ import { CashflowChart, CountUp, DayChart, MonthlyChart, Segment, SplitDonut, mo
 import { formatGbp, formatNumber, reportFileName, ukLongDate } from './format';
 import { costLines, economicsFrom } from './money';
 import { indicativeCostText, shownSplit, shownYear1 } from './resultFigures';
+import { termsHref } from './terms';
 import { list, text, type CopyTree } from './i18n';
 import type { MapHandle } from './map/createMap';
 import { annualLoad, buildAssessment, panelDensity, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
@@ -236,6 +237,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   }, [state.step]);
   const mapNode = useRef<HTMLDivElement>(null);
   const heading = title || config.toolTitle || text(copy, 'toolName');
+  const termsUrl = termsHref(config.termsOfUseUrl);
 
   useEffect(() => {
     saveDraft(state);
@@ -1415,7 +1417,10 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               <Field id="message" label={text(copy, 'form.message')}>
                 <textarea id="message" maxLength={2000} value={state.lead.message} onInput={(event) => patchLead(setState, { message: event.currentTarget.value })} />
               </Field>
-              <p>{text(copy, 'privacy.sentence')} <a href={config.privacyNoticeUrl}>{text(copy, 'privacy.link')}</a></p>
+              <p>
+                {text(copy, 'privacy.sentence')} <a href={config.privacyNoticeUrl}>{text(copy, 'privacy.link')}</a>
+                {termsUrl ? <> <a href={termsUrl}>{text(copy, 'footer.terms')}</a></> : null}
+              </p>
               <p>{text(copy, 'privacy.session')}</p>
               <label><input type="checkbox" checked={state.lead.marketing} onChange={(event) => patchLead(setState, { marketing: event.currentTarget.checked })} /> {text(copy, 'marketing.label')}</label>
               {state.ppaNeeded === 'yes' ? (
@@ -1470,7 +1475,10 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
         <p>{text(copy, 'footer.pvgis', { years: view.yearMin && view.yearMax ? `${view.yearMin}–${view.yearMax}` : '', database: view.radiationDb || 'PVGIS' })}</p>
         <p>{text(copy, 'footer.postcodes')}</p>
         {config.tiles?.imagery?.available ? null : <p>{text(copy, 'footer.imagery')}</p>}
-        <p><a href={config.privacyNoticeUrl}>{text(copy, 'footer.privacy')}</a></p>
+        <p>
+          <a href={config.privacyNoticeUrl}>{text(copy, 'footer.privacy')}</a>
+          {termsUrl ? <> <a href={termsUrl}>{text(copy, 'footer.terms')}</a></> : null}
+        </p>
         {config.contact.email ? <p><a href={`mailto:${config.contact.email}`}>{config.contact.email}</a></p> : null}
         {config.contact.phone ? <p>{config.contact.phone}</p> : null}
       </footer>

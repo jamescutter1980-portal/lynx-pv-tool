@@ -23,19 +23,19 @@ James Cutter confirmed on 2 December 2026 that this tool is commercial only. The
 | PVF-Q5 | Inbox, public email and public phone are empty. Blank lines are hidden. |
 | PVF-Q6 | No response-time promise. |
 | PVF-Q7 | PDF requires the consultation form. The setting can turn that off. No visitor confirmation email. |
-| PVF-Q8 | Payback settings exist and ship empty. Nothing is shown as a Lynx price until the fields are filled. |
-| PVF-Q9 | Capex bands exist for four size ranges and ship empty. |
+| PVF-Q8 | Indicative roof rates ship as tile or slate £800, trapezoidal £650, standing seam £760, and flat £710 per kWp. Nick confirmed these. They stay editable. |
+| PVF-Q9 | Size-band prices still ship empty. They are only the fallback when a roof rate is empty. |
 | PVF-Q10 | O&M per kWp ships empty. The long-term total stays hidden until it is set. |
 | PVF-Q11 | Annual price change ships empty and is not treated as zero. No tariff is prefilled. |
 | PVF-Q12 | No default operating profile. The visitor enters days and hours. The shape is flat across those hours and labelled as a Lynx method. |
 | PVF-Q13 | Module watt-peak, size and degradation are empty. No panel count is invented. |
 | PVF-Q14 | System losses start at 14, from the PVGIS example, status to be confirmed, and the visitor can edit them between 5 and 30. |
 | PVF-Q15 | Setbacks, flat-roof tilts, row spacing, gaps and near-shading factors are empty. Only "Not assessed" (factor 1, labelled) produces a yield adjustment. |
-| PVF-Q16 | No battery. |
+| PVF-Q16 | Optional battery. It stays off until the visitor turns it on. The indicative price is £100 per kWh of usable capacity. Nick confirmed that figure. It stays editable. |
 | PVF-Q17 | No lifetime. |
 | PVF-Q18 | James Cutter supplied the title-case lockup on 4 December 2026. This draft uses that transparent PNG on light backgrounds and the white lockup on dark backgrounds. The lowercase descriptor is not the default. Matt still signs the tool off before it goes live. |
 | PVF-Q19 | Comfortaa only. No second typeface. |
-| PVF-Q20 | No aerial imagery and no map snapshot in the PDF. A public style URL can be added later. |
+| PVF-Q20 | Street map is Ordnance Survey OpenData (Light). Aerial imagery is Esri World Imagery. Both are fetched by the plugin. The PDF still has no map snapshot. |
 | PVF-Q21 | No G98/G99 notice and no DC/AC ratio. The approved disclaimer still says those assessments are not included. |
 | PVF-Q22 | PVGIS is credited as PVGIS © European Union plus the database name returned for that call. postcodes.io and imagery attributions say the exact wording is still to be confirmed. |
 | PVF-Q23 | No anti-spam challenge. Honeypot and a three-second timing check only. |
@@ -59,9 +59,15 @@ The confidence labels use thresholds stored in `assumptions.json` with status "t
 * **Retention.** Keep indefinitely. No automatic deletion. Manual delete and export remain.
 * **Spam check.** Cloudflare Turnstile, with the keys entered in the settings. Until the keys are saved, the honeypot and the timing check are used.
 
-## Map, December 2026
+## Confirmed costs and map
 
-These three are not decided.
+Nick has confirmed the indicative costs: roof rates of £800, £650, £760 and £710 per kWp, and the battery price of £100 per kWh of usable capacity. They stay editable in the settings.
+
+Matt has chosen the map: Ordnance Survey OpenData (Light) for the street map and Esri World Imagery for aerial photos. The plugin fetches both, and the keys stay in `wp-config.php`.
+
+## Map wording still open
+
+The map product is chosen. These three are not.
 
 * **Privacy wording.** The server sends the tile coordinates of the area being viewed to Ordnance Survey and, when aerial imagery is switched on, to Esri. The visitor's IP address is not sent to either of them. Owner: LSS Legal, then Matt.
 * **Attribution wording.** The map shows "Contains OS data © Crown copyright and database right {year}" and, on aerial imagery, "Esri, Maxar, Earthstar Geographics, and the GIS User Community" plus a "Powered by Esri" link. Esri's current developer guidance also asks for that "Powered by Esri" text when the map is not drawn by an ArcGIS SDK. Their newer imagery credit list names more suppliers than the line above. Owner: Matt.
@@ -104,8 +110,15 @@ Copy for the claims check, added with the results-first enquiry:
 * "PVGIS yield"
 * "PVGIS © European Union, {database}"
 * "Battery price"
+* "Terms of use"
 
 The enquiry button is the visitor string that uses the word "free". PVF-Q30 recorded that the word was not used. The button is the exception, for this claims check.
+
+## Go-live checklist
+
+* **Terms of Use.** LSS Legal is drafting the public-page wording. Matt approves it. Paste the published URL into Terms of Use URL. Until that field has a URL, the link is hidden.
+* **Privacy notice.** Confirm the published privacy page is the URL in the settings.
+* **Map keys.** `LYNX_PV_TOOL_OS_KEY` and `LYNX_PV_TOOL_ESRI_KEY` in `wp-config.php` on staging, then on the live site only after go-live. The attribution lines above are still for Matt.
 
 ## Still open, for Nick / engineering
 

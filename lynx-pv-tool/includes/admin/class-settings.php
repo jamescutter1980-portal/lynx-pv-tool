@@ -185,6 +185,7 @@ class Lynx_Pv_Tool_Settings {
             self::text_row('tool_title', __('Public tool title', 'lynx-pv-tool'), $settings, __('Leave blank to use the working name from the copy file.', 'lynx-pv-tool'));
             self::text_row('consultation_url', __('Consultation page URL', 'lynx-pv-tool'), $settings, __('Optional. If empty, the tool confirms the request on the page and does not promise a response time.', 'lynx-pv-tool'));
             self::text_row('privacy_notice_url', __('Privacy notice URL', 'lynx-pv-tool'), $settings, '');
+            self::text_row('terms_of_use_url', __('Terms of Use URL', 'lynx-pv-tool'), $settings, __('Leave empty until the public page is published. The footer link is hidden while this is empty.', 'lynx-pv-tool'));
             self::text_row('privacy_notice_version', __('Privacy notice version', 'lynx-pv-tool'), $settings, __('Stored with each consent record. Leave empty until the notice is approved.', 'lynx-pv-tool'));
             self::text_row('contact_path', __('Contact page path', 'lynx-pv-tool'), $settings, __('Relative path used when no public email is set.', 'lynx-pv-tool'));
             echo '<tr><th scope="row"><label for="lynx-logo-descriptor">' . esc_html__('Logo descriptor', 'lynx-pv-tool') . '</label></th><td>';

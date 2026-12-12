@@ -1,5 +1,5 @@
 {
-  "version": "0.7.1",
+  "version": "0.7.2",
   "locale": "en-GB",
   "toolName": "Solar PV feasibility and design tool",
   "brandName": "Lynx Sustainable Solutions",
@@ -473,7 +473,8 @@
     "pvgis": "Solar data: PVGIS © European Union, {years} ({database}).",
     "postcodes": "Postcode lookup uses postcodes.io. The exact licence attribution is still to be confirmed.",
     "imagery": "Aerial imagery is not loaded. A provider has not been confirmed.",
-    "privacy": "Privacy notice"
+    "privacy": "Privacy notice",
+    "terms": "Terms of use"
   },
   "live": {
     "updated": "Indicative results updated."

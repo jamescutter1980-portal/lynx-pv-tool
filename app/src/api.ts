@@ -18,6 +18,7 @@ export interface PublicConfig {
   copyVersion: string;
   privacyNoticeUrl: string;
   privacyNoticeVersion: string;
+  termsOfUseUrl?: string;
   consultationUrl: string;
   contactPath: string;
   toolTitle: string;
