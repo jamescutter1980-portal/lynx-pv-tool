@@ -79,7 +79,13 @@ Copy for the claims check, in `copy/en-GB.json` under `site`:
 
 Copy for the claims check, added with the results-first enquiry:
 
-* "Get my free quote"
+* "Request a design consultation"
+* "We've started with illustrative UK commercial rates ({import}p import, {export}p export) that you can change to match your bills."
+* "Enter your import electricity rate in pence per kWh."
+* "Exported energy is 25% or less. You can still add a battery as an option."
+* "Final pricing and a site-specific savings estimate will be confirmed in a formal Lynx proposal."
+* "PPAs and tenant billing are handled by NZC Solar (a separate company, trading name of NZC Portal Ltd). Lynx Sustainable Solutions covers design, installation and O&M."
+* "A formal engineering design and performance estimate."
 * "Figures sent with this enquiry"
 * "These figures are sent with your enquiry. You can edit them before you submit."
 * "No battery"
@@ -104,7 +110,7 @@ Copy for the claims check, added with the results-first enquiry:
 * "Indicative cost per kWp by roof type"
 * "Lynx Sustainable Solutions indicative pricing"
 * "Import and export rates"
-* "Default rates"
+* "Illustrative UK commercial rates (editable; replace with your actual tariff)"
 * "Entered for this result"
 * "Grid carbon factor"
 * "PVGIS yield"
@@ -114,7 +120,7 @@ Copy for the claims check, added with the results-first enquiry:
 * "Battery price"
 * "Terms of use"
 
-The enquiry button is the visitor string that uses the word "free". PVF-Q30 recorded that the word was not used. The button is the exception, for this claims check.
+The enquiry button is "Request a design consultation". The word "free" is not used on a visitor-facing control.
 
 ## Go-live checklist
 

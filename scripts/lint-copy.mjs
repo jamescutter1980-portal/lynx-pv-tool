@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 
 const copy = JSON.parse(readFileSync(new URL('../lynx-pv-tool/copy/en-GB.json', import.meta.url), 'utf8'));
 const shortDisclaimer = 'This is an indicative estimate to help you decide whether to explore solar further. It is not a quote, a design or a guarantee of performance or savings.';
-const fullDisclaimer = 'This report gives an indicative, desk-based estimate prepared automatically from the information you entered, open map and postcode data, and solar radiation data from PVGIS (European Commission Joint Research Centre). It does not include a site survey, structural or roof-condition assessment, fire and access review, detailed shading survey, Distribution Network Operator (G98/G99) assessment, planning review, MCS-compliant design or performance estimate, or a price. Actual generation and savings will vary with weather, equipment, design, installation, energy use and tariffs. Financial figures use the tariffs you entered at today\'s prices and are not financial advice. Lynx Sustainable Solutions accepts no liability for decisions made using this estimate alone. A Lynx design consultation is needed before any investment decision.';
-const nzc = 'PPAs and tenant billing are handled by our group company NZC Solar. Lynx Sustainable Solutions covers design, installation and O&M.';
+const fullDisclaimer = 'This report gives an indicative, desk-based estimate prepared automatically from the information you entered, open map and postcode data, and solar radiation data from PVGIS (European Commission Joint Research Centre). It does not include a site survey, structural or roof-condition assessment, fire and access review, detailed shading survey, Distribution Network Operator (G98/G99) assessment, planning review, formal engineering design or performance estimate, or a price. Actual generation and savings will vary with weather, equipment, design, installation, energy use and tariffs. Financial figures use the tariffs you entered at today\'s prices and are not financial advice. Lynx Sustainable Solutions accepts no liability for decisions made using this estimate alone. A Lynx design consultation is needed before any investment decision.';
+const nzc = 'PPAs and tenant billing are handled by NZC Solar (a separate company, trading name of NZC Portal Ltd). Lynx Sustainable Solutions covers design, installation and O&M.';
 
 const failures = [];
 if (copy.toolName !== 'Solar PV feasibility and design tool') failures.push('tool name');
@@ -26,7 +26,6 @@ function walk(node) {
 walk(copy);
 
 const allowedGuarantee = new Set([shortDisclaimer]);
-const allowedFree = new Set(['Get my free quote']);
 const banned = [
   [/cheap/i, 'cheap'],
   [/bargain/i, 'bargain'],
@@ -50,7 +49,6 @@ for (const value of strings) {
   if (/\bguarantee\b/i.test(scan)) failures.push('guarantee: ' + value);
   for (const [pattern, label] of banned) {
     if (label === 'exclamation' || label === 'guarantee') continue;
-    if (label === 'free' && allowedFree.has(value)) continue;
     if (pattern.test(value)) failures.push(label + ': ' + value);
   }
   const nzcHits = value.match(/\bNZC\b/g) || [];

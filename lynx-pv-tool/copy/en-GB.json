@@ -1,5 +1,5 @@
 {
-  "version": "0.7.3",
+  "version": "0.7.4",
   "locale": "en-GB",
   "toolName": "Solar PV feasibility and design tool",
   "brandName": "Lynx Sustainable Solutions",
@@ -17,7 +17,7 @@
   "metaTitle": "Solar PV feasibility and design tool | Lynx Sustainable Solutions",
   "disclaimer": {
     "short": "This is an indicative estimate to help you decide whether to explore solar further. It is not a quote, a design or a guarantee of performance or savings.",
-    "full": "This report gives an indicative, desk-based estimate prepared automatically from the information you entered, open map and postcode data, and solar radiation data from PVGIS (European Commission Joint Research Centre). It does not include a site survey, structural or roof-condition assessment, fire and access review, detailed shading survey, Distribution Network Operator (G98/G99) assessment, planning review, MCS-compliant design or performance estimate, or a price. Actual generation and savings will vary with weather, equipment, design, installation, energy use and tariffs. Financial figures use the tariffs you entered at today's prices and are not financial advice. Lynx Sustainable Solutions accepts no liability for decisions made using this estimate alone. A Lynx design consultation is needed before any investment decision."
+    "full": "This report gives an indicative, desk-based estimate prepared automatically from the information you entered, open map and postcode data, and solar radiation data from PVGIS (European Commission Joint Research Centre). It does not include a site survey, structural or roof-condition assessment, fire and access review, detailed shading survey, Distribution Network Operator (G98/G99) assessment, planning review, formal engineering design or performance estimate, or a price. Actual generation and savings will vary with weather, equipment, design, installation, energy use and tariffs. Financial figures use the tariffs you entered at today's prices and are not financial advice. Lynx Sustainable Solutions accepts no liability for decisions made using this estimate alone. A Lynx design consultation is needed before any investment decision."
   },
   "privacy": {
     "sentence": "We'll use your details to respond to your request and prepare for a design consultation. See our privacy notice for how we handle your data and your rights.",
@@ -28,7 +28,7 @@
     "label": "I'd like to receive occasional emails from Lynx Sustainable Solutions about solar design, installation and O&M. I can unsubscribe at any time."
   },
   "nzc": {
-    "sentence": "PPAs and tenant billing are handled by our group company NZC Solar. Lynx Sustainable Solutions covers design, installation and O&M.",
+    "sentence": "PPAs and tenant billing are handled by NZC Solar (a separate company, trading name of NZC Portal Ltd). Lynx Sustainable Solutions covers design, installation and O&M.",
     "checkbox": "Share my details and this assessment with NZC Solar so they can contact me about PPAs or tenant billing.",
     "link": "NZC Solar",
     "notSent": "Nothing is shared with NZC Solar unless you tick this box. The send channel is still to be confirmed, so a tick is recorded and is not sent on.",
@@ -89,7 +89,7 @@
     "mount": "Choose a roof type.",
     "kwh": "Enter annual electricity use, or a spend and a unit rate.",
     "kwhRange": "Annual electricity use must sit inside the allowed range.",
-    "import": "Enter the import unit rate from your bill. It is not filled in for you.",
+    "import": "Enter your import electricity rate in pence per kWh.",
     "importRange": "Enter an import unit rate above 0 and within the allowed limit.",
     "exportRange": "Enter an export rate of 0 or more, within the allowed limit, or leave it blank.",
     "days": "Enter how many days a week the site uses electricity, from 1 to 7.",
@@ -208,7 +208,7 @@
     "derived": "Estimated from your spend. Standing charges are not separated.",
     "import": "Import unit rate",
     "importHelp": "Pence or pounds per kilowatt-hour. A typical rate is filled in. Change it if your bill is different.",
-    "rateDefaults": "We've used a typical {import}p import and {export}p export rate. Change these if you know your own.",
+    "rateDefaults": "We've started with illustrative UK commercial rates ({import}p import, {export}p export) that you can change to match your bills.",
     "unitToggle": "Enter the rate in pence per kilowatt-hour",
     "export": "Export rate",
     "exportHelp": "A typical export rate is filled in and is used for exported electricity. Change it if you have been offered a different rate.",
@@ -280,7 +280,7 @@
       "Planning or permitted development.",
       "Metered half-hourly demand.",
       "A detailed shading survey.",
-      "A formal MCS-compliant design and performance estimate.",
+      "A formal engineering design and performance estimate.",
       "Final pricing."
     ],
     "cannotClose": "These are covered in a Lynx design consultation.",
@@ -347,14 +347,14 @@
     "cumulativeGross": "25-year gross saving (before installation cost)",
     "indicative": "Indicative cost",
     "figuresShort": "These figures are indicative and subject to a site survey, a structural assessment, half-hourly electricity data, grid connection (DNO) approval and, where applicable, landlord or freeholder consent. Final pricing is confirmed in a formal Lynx proposal.",
-    "figuresFull": "These figures are an indicative, high-level estimate only. They are subject to a site survey, a structural assessment of the roof, analysis of your half-hourly electricity data, grid connection (DNO) approval and, where applicable, landlord or freeholder consent. Prices exclude VAT, scaffolding and grid connection costs unless shown. Your final price and savings will be confirmed in a formal Lynx proposal.",
+    "figuresFull": "Final pricing and a site-specific savings estimate will be confirmed in a formal Lynx proposal.",
     "figuresTitle": "What these figures mean",
     "exampleBanner": "Indicative cost",
     "exampleBadge": "Indicative cost",
     "batteryTitle": "Consider adding a battery",
     "batteryAdd": "Add a battery",
     "batteryIntro": "More than a quarter of the generation is exported. A battery could store some of that surplus and use it later the same day. This is an option. The solar-only figures stay as they are.",
-    "batteryBelow": "Exported energy is within the usual share. You can still add a battery as an option.",
+    "batteryBelow": "Exported energy is 25% or less. You can still add a battery as an option.",
     "batterySize": "Usable capacity",
     "batterySizeHelp": "Suggested from the average daily export. You can change it. The cost is indicative.",
     "batteryShow": "Show solar and battery",
@@ -480,7 +480,7 @@
     "updated": "Indicative results updated."
   },
   "enquiry": {
-    "cta": "Get my free quote",
+    "cta": "Request a design consultation",
     "title": "Figures sent with this enquiry",
     "help": "These figures are sent with your enquiry. You can edit them before you submit.",
     "postcode": "Postcode",
@@ -530,7 +530,7 @@
     "cost": "Indicative cost per kWp by roof type",
     "costSource": "Lynx Sustainable Solutions indicative pricing",
     "rates": "Import and export rates",
-    "ratesDefault": "Default rates",
+    "ratesDefault": "Illustrative UK commercial rates (editable; replace with your actual tariff)",
     "ratesEntered": "Entered for this result",
     "carbon": "Grid carbon factor",
     "pvgis": "PVGIS yield",

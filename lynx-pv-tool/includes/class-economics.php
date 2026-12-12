@@ -26,7 +26,7 @@ class Lynx_Pv_Tool_Economics {
     const BATTERY_MIN_KWH = '5';
     const BATTERY_CAP_KWH = '200';
     const FIGURES_SHORT = 'These figures are indicative and subject to a site survey, a structural assessment, half-hourly electricity data, grid connection (DNO) approval and, where applicable, landlord or freeholder consent. Final pricing is confirmed in a formal Lynx proposal.';
-    const FIGURES_FULL = 'These figures are an indicative, high-level estimate only. They are subject to a site survey, a structural assessment of the roof, analysis of your half-hourly electricity data, grid connection (DNO) approval and, where applicable, landlord or freeholder consent. Prices exclude VAT, scaffolding and grid connection costs unless shown. Your final price and savings will be confirmed in a formal Lynx proposal.';
+    const FIGURES_FULL = 'Final pricing and a site-specific savings estimate will be confirmed in a formal Lynx proposal.';
     const JOURNEY_IDS = array('survey', 'structure', 'halfhourly', 'proposal', 'grid', 'install');
 
     /**

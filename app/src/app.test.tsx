@@ -17,7 +17,7 @@ function config(): PublicConfig {
     restUrl: '/wp-json/lynx-pv-tool/v1/',
     nonce: 'test',
     nonceHeader: 'X-WP-Nonce',
-    pluginVersion: '0.7.3',
+    pluginVersion: '0.7.4',
     assumptionsVersion: assumptions.version,
     copyVersion: copy.version,
     privacyNoticeUrl: 'https://lynxsustainablesolutions.co.uk/privacy/',
@@ -121,7 +121,7 @@ describe('tool shell', () => {
     const root = document.createElement('div');
     document.body.append(root);
     render(h(App, { config: config(), hero: false, title: '' }), root);
-    const quotes = [...root.querySelectorAll('button')].filter((button) => button.textContent?.includes('Get my free quote'));
+    const quotes = [...root.querySelectorAll('button')].filter((button) => button.textContent?.includes('Request a design consultation'));
     expect(quotes).toHaveLength(1);
     expect(quotes[0].closest('.lss-pvf-actions')).not.toBeNull();
     expect(root.querySelector('.lss-pvf-enquiry-cta')).toBeNull();

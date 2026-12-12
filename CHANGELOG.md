@@ -2,6 +2,12 @@
 
 Dates are UK time.
 
+## 0.7.4 — 12 December 2026
+
+* The enquiry button is "Request a design consultation". NZC Solar is named as a separate company, the trading name of NZC Portal Ltd.
+* The full figures note is "Final pricing and a site-specific savings estimate will be confirmed in a formal Lynx proposal." The 28p and 9p rates are labelled as illustrative rates the visitor can change.
+* The Playground blueprint installs `lynx-pv-tool-0.7.4.zip?v=0.7.4`.
+
 ## 0.7.3 — 12 December 2026
 
 * Aerial imagery is credited as "Esri, Vantor, Earthstar Geographics, and the GIS User Community". The Powered by Esri link stays. Tiles and that credit are served by this site.
