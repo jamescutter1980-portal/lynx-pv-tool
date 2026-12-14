@@ -266,4 +266,25 @@ describe('round 3', () => {
     expect(priced.cumulativeNetLow).not.toBeNull();
     expect(priced.gridApplies).toBe(false);
   });
+
+  it('does not change the figures when roof shading is full', () => {
+    const assumptions = assumptionsFile as AssumptionsFile;
+    const annual = 1000;
+    const yields = [{ eY: annual, monthly: Array.from({ length: 12 }, () => annual / 12), sdY: 10, radiationDb: 'PVGIS-SARAH3', yearMin: 2005, yearMax: 2023 }];
+    const base = {
+      ...initialState(),
+      lat: 53.38,
+      lon: -2.6,
+      planes: [{ ...initialState().planes[0], typedArea: '100', mount: 'pitched_tile', shading: 'not_assessed' as const, roofShading: 'none' as const }],
+    };
+    const flags = { showPayback: false, showCarbon: false };
+    const none = buildAssessment(base, assumptions, yields, flags, 0.235);
+    const full = buildAssessment({
+      ...base,
+      planes: [{ ...base.planes[0], roofShading: 'full' }],
+    }, assumptions, yields, flags, 0.235);
+    expect(full.annualKwh).toBe(none.annualKwh);
+    expect(full.kwp).toBe(none.kwp);
+    expect(full.year1Benefit).toBe(none.year1Benefit);
+  });
 });

@@ -415,7 +415,7 @@ class Lynx_Pv_Tool_Schema {
                     'country' => self::plain($site['country'] ?? '', 40),
                     'siteType' => $site_type,
                 ),
-                'design' => self::plain_structure($input['design'] ?? array()),
+                'design' => self::design_from($input['design'] ?? array()),
                 'energy' => self::plain_structure($input['energy'] ?? array()),
                 'results' => self::plain_structure($input['results'] ?? array()),
                 'enquiry' => self::enquiry_from($input['enquiry'] ?? array()),
@@ -427,6 +427,43 @@ class Lynx_Pv_Tool_Schema {
                 ),
             ),
         );
+    }
+
+    /**
+     * Roof shading is recorded and does not change the calculated figures.
+     * Anything other than none, partial or full is stored as none.
+     *
+     * @param mixed $input
+     * @return array<string, mixed>
+     */
+    public static function design_from($input) {
+        $design = self::plain_structure($input);
+        if (!is_array($design)) {
+            return array('roofShading' => array('none'));
+        }
+        $allowed = array('none', 'partial', 'full');
+        $picked = array();
+        $raw = $design['roofShading'] ?? array('none');
+        $values = is_array($raw) ? $raw : array($raw);
+        foreach ($values as $value) {
+            $key = self::key((string) $value);
+            $picked[] = in_array($key, $allowed, true) ? $key : 'none';
+        }
+        if ($picked === array()) {
+            $picked[] = 'none';
+        }
+        $design['roofShading'] = $picked;
+        if (isset($design['planes']) && is_array($design['planes'])) {
+            foreach ($design['planes'] as $index => $plane) {
+                if (!is_array($plane)) {
+                    continue;
+                }
+                $shade = self::key((string) ($plane['roofShading'] ?? 'none'));
+                $plane['roofShading'] = in_array($shade, $allowed, true) ? $shade : 'none';
+                $design['planes'][$index] = $plane;
+            }
+        }
+        return $design;
     }
 
     /**
@@ -450,6 +487,7 @@ class Lynx_Pv_Tool_Schema {
             'costRange' => self::plain($raw['costRange'] ?? '', 80),
             'battery' => self::plain($raw['battery'] ?? '', 40),
             'profile' => self::plain($raw['profile'] ?? '', 80),
+            'shading' => self::plain($raw['shading'] ?? '', 80),
         );
     }
 

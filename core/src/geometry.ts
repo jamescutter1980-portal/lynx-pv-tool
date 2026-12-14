@@ -259,11 +259,148 @@ export interface AreaResult {
   selfIntersects: boolean;
 }
 
+export interface InsetOutcome {
+  status: 'applied' | 'collapsed' | 'unchanged';
+  ring: LonLat[];
+  areaM2: number;
+}
+
+function signedLocalArea(local: Array<[number, number]>): number {
+  let sum = ZERO;
+  const count = local.length;
+  for (let index = ZERO; index < count; index += ONE) {
+    const current = local[index];
+    const next = local[(index + ONE) % count];
+    sum += current[ZERO] * next[ONE] - next[ZERO] * current[ONE];
+  }
+  return sum / TWO;
+}
+
+function lineCross(ax: number, ay: number, bx: number, by: number): number {
+  return ax * by - ay * bx;
+}
+
+function distanceToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared <= EPSILON) {
+    return Math.hypot(px - ax, py - ay);
+  }
+  const raw = ((px - ax) * dx + (py - ay) * dy) / lengthSquared;
+  const t = Math.max(ZERO, Math.min(ONE, raw));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+
+function dedupeLocal(points: Array<[number, number]>): Array<[number, number]> {
+  const kept: Array<[number, number]> = [];
+  for (const point of points) {
+    const previous = kept[kept.length - ONE];
+    if (!previous || Math.hypot(point[ZERO] - previous[ZERO], point[ONE] - previous[ONE]) > BOUNDARY_EPS_M) {
+      kept.push(point);
+    }
+  }
+  if (kept.length > ONE) {
+    const first = kept[ZERO];
+    const last = kept[kept.length - ONE];
+    if (Math.hypot(first[ZERO] - last[ZERO], first[ONE] - last[ONE]) <= BOUNDARY_EPS_M) {
+      kept.pop();
+    }
+  }
+  return kept;
+}
+
 /**
- * Setbacks stay at zero while the Lynx design allowance is null.
- * The caller must label that path "no design allowance applied yet".
- * A positive setback is applied only when Matt has supplied one. If the
- * inset cannot be trusted, usable area stays null rather than a guessed figure.
+ * Move every edge inward by setbackM. A convex corner uses the meeting point of
+ * the offset edges. A concave corner whose meeting point falls outside the
+ * outline is bevelled, still setbackM from both edges. A result that crosses
+ * itself or has no area has collapsed.
+ */
+export function insetPolygon(ring: LonLat[], setbackM: number): InsetOutcome {
+  const open = normaliseRing(ring);
+  const gross = planAreaM2(open);
+  if (!Number.isFinite(setbackM) || setbackM <= ZERO) {
+    return { status: 'unchanged', ring: open, areaM2: gross };
+  }
+  if (open.length < MIN_VERTEX_COUNT) {
+    return { status: 'collapsed', ring: [], areaM2: ZERO };
+  }
+  const origin = ringCentroid(open);
+  if (!origin) {
+    return { status: 'collapsed', ring: [], areaM2: ZERO };
+  }
+  let local = toLocalRing(open, origin);
+  if (signedLocalArea(local) < ZERO) {
+    local = local.slice().reverse();
+  }
+  const count = local.length;
+  const offset: Array<{ start: [number, number]; end: [number, number]; dir: [number, number] }> = [];
+  for (let index = ZERO; index < count; index += ONE) {
+    const start = local[index];
+    const end = local[(index + ONE) % count];
+    const dx = end[ZERO] - start[ZERO];
+    const dy = end[ONE] - start[ONE];
+    const length = Math.hypot(dx, dy);
+    if (length <= EPSILON) {
+      return { status: 'collapsed', ring: [], areaM2: ZERO };
+    }
+    const inwardX = -dy / length;
+    const inwardY = dx / length;
+    offset.push({
+      start: [start[ZERO] + inwardX * setbackM, start[ONE] + inwardY * setbackM],
+      end: [end[ZERO] + inwardX * setbackM, end[ONE] + inwardY * setbackM],
+      dir: [dx / length, dy / length],
+    });
+  }
+  const nextLocal: Array<[number, number]> = [];
+  for (let index = ZERO; index < count; index += ONE) {
+    const previous = offset[(index + count - ONE) % count];
+    const current = offset[index];
+    const cross = lineCross(previous.dir[ZERO], previous.dir[ONE], current.dir[ZERO], current.dir[ONE]);
+    let point: [number, number] | null = null;
+    if (Math.abs(cross) > EPSILON) {
+      const qx = current.start[ZERO] - previous.start[ZERO];
+      const qy = current.start[ONE] - previous.start[ONE];
+      const t = lineCross(qx, qy, current.dir[ZERO], current.dir[ONE]) / cross;
+      point = [previous.start[ZERO] + previous.dir[ZERO] * t, previous.start[ONE] + previous.dir[ONE] * t];
+    }
+    if (point && pointInRing(point[ZERO], point[ONE], local)) {
+      nextLocal.push(point);
+    } else {
+      nextLocal.push(previous.end);
+      nextLocal.push(current.start);
+    }
+  }
+  const unique = dedupeLocal(nextLocal);
+  if (unique.length < MIN_VERTEX_COUNT || signedLocalArea(unique) <= EPSILON) {
+    return { status: 'collapsed', ring: [], areaM2: ZERO };
+  }
+  const inset = unique.map((point) => fromLocalMetres(point[ZERO], point[ONE], origin[ZERO], origin[ONE]));
+  if (ringSelfIntersects(inset)) {
+    return { status: 'collapsed', ring: [], areaM2: ZERO };
+  }
+  const area = planAreaM2(inset);
+  if (!Number.isFinite(area) || area <= EPSILON || area >= gross) {
+    return { status: 'collapsed', ring: [], areaM2: ZERO };
+  }
+  const clear = unique.every((point) => {
+    let nearest = Number.POSITIVE_INFINITY;
+    for (let index = ZERO; index < count; index += ONE) {
+      const start = local[index];
+      const end = local[(index + ONE) % count];
+      nearest = Math.min(nearest, distanceToSegment(point[ZERO], point[ONE], start[ZERO], start[ONE], end[ZERO], end[ONE]));
+    }
+    return nearest + BOUNDARY_EPS_M >= setbackM;
+  });
+  if (!clear) {
+    return { status: 'collapsed', ring: [], areaM2: ZERO };
+  }
+  return { status: 'applied', ring: inset, areaM2: area };
+}
+
+/**
+ * A traced outline is inset by the setback. A typed area has no shape, so it
+ * is not reduced. A collapsed inset does not invent a smaller area.
  */
 export function describeArea(ring: LonLat[] | null, typedAreaM2: number | null, pitchDeg: number, edgeSetbackM: number | null): AreaResult {
   const selfIntersects = ring ? ringSelfIntersects(ring) : false;
@@ -290,11 +427,30 @@ export function describeArea(ring: LonLat[] | null, typedAreaM2: number | null, 
       selfIntersects,
     };
   }
+  if (ring && !selfIntersects) {
+    const inset = insetPolygon(ring, edgeSetbackM);
+    if (inset.status === 'applied') {
+      return {
+        planM2: plan,
+        slopeM2: slope,
+        usableM2: inset.areaM2,
+        allowance: 'applied',
+        selfIntersects,
+      };
+    }
+    return {
+      planM2: plan,
+      slopeM2: slope,
+      usableM2: null,
+      allowance: 'unconfirmed',
+      selfIntersects,
+    };
+  }
   return {
     planM2: plan,
     slopeM2: slope,
     usableM2: null,
-    allowance: 'unconfirmed',
+    allowance: 'none',
     selfIntersects,
   };
 }

@@ -12,6 +12,8 @@ export interface PlaneDraft {
   outlineClosed: boolean;
   /** Flat roofs only. South-facing or east/west, both at the flat-roof pitch. */
   flatLayout?: 'south' | 'eastWest';
+  /** Recorded with the lead. It does not change generation. */
+  roofShading?: 'none' | 'partial' | 'full';
 }
 
 export interface ToolState {
@@ -68,6 +70,12 @@ export interface ToolState {
   ref: string;
 }
 
+export type RoofShading = 'none' | 'partial' | 'full';
+
+export function roofShadingOf(value: string | undefined): RoofShading {
+  return value === 'partial' || value === 'full' ? value : 'none';
+}
+
 export const DEFAULT_PITCH = '35';
 export const DEFAULT_ORIENTATION = '180';
 
@@ -99,6 +107,7 @@ export function emptyPlane(id: string): PlaneDraft {
     vertices: [],
     outlineClosed: false,
     flatLayout: 'south',
+    roofShading: 'none',
   };
 }
 

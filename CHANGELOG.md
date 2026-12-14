@@ -2,6 +2,13 @@
 
 Dates are UK time.
 
+## 0.8.2 — 14 December 2026
+
+* Expected system life is shown as 20 to 25 years. The analysis period stays at 25 years. Panel degradation stays at 0.5 percent a year, labelled as an industry assumption and not a Lynx warranty.
+* A traced roof is inset by a 0.5 m edge setback before the area is sized. The distance can be edited. A typed area says the setback is applied at design stage.
+* Shading on the roof is None, Partial or Full. It is stored with the lead and does not change the figures.
+* The Playground blueprint installs `lynx-pv-tool-0.8.2.zip?v=0.8.2`.
+
 ## 0.8.1 — 14 December 2026
 
 * The fourth operating profile is labelled "Evening-peak profile". The stored value stays `domestic`.

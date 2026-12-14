@@ -709,8 +709,11 @@ class PluginTest extends TestCase {
             'address' => '1 High Street',
             'email' => 'ada@example.com',
         );
+        $input['design'] = array('roofShading' => array('partial', 'banana'), 'kwpTotal' => 18);
         $ok = Lynx_Pv_Tool_Schema::validate_lead($input, $now, $bounds, $hashes, true, $secret);
         $this->assertTrue($ok['ok']);
+        $this->assertSame(array('partial', 'none'), $ok['payload']['design']['roofShading']);
+        $this->assertSame(18, $ok['payload']['design']['kwpTotal']);
         $this->assertSame('WA11RW', $ok['payload']['enquiry']['postcode']);
         $this->assertSame('Warrington borough', $ok['payload']['enquiry']['area']);
         $this->assertSame('Pitched roof, tile', $ok['payload']['enquiry']['roofType']);

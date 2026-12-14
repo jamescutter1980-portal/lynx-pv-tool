@@ -1,4 +1,4 @@
-import { assess, compassToPvgis, combineHalfYields, layoutModules, longestEdgeBearing, moduleFromAssumptions, numberFrom, parsePvgis, planAreaM2, type AssumptionsFile, type Assessment, type ModuleSize, type ShadeLevel } from '../../core/src/index';
+import { assess, compassToPvgis, combineHalfYields, insetPolygon, layoutModules, longestEdgeBearing, moduleFromAssumptions, numberFrom, parsePvgis, planAreaM2, type AssumptionsFile, type Assessment, type ModuleSize, type ShadeLevel } from '../../core/src/index';
 import type { PlaneDraft, ToolState } from './state';
 
 export interface YieldQuery {
@@ -24,6 +24,8 @@ export interface PlanePrep {
   queries: YieldQuery[];
   suggestion: number | null;
   referenceOnly: boolean;
+  /** Traced outlines are inset. A typed area is not reduced. */
+  setback: 'none' | 'applied' | 'collapsed' | 'design-stage';
 }
 
 function pitched(mount: string): boolean {
@@ -58,7 +60,12 @@ export function panelDensity(setting: number | null, assumptions: AssumptionsFil
   return { kwpPerM2: null, workingDefault: false };
 }
 
-export function preparePlanes(state: ToolState, assumptions: AssumptionsFile, densityKwpPerM2: number | null = null): PlanePrep[] {
+export function preparePlanes(
+  state: ToolState,
+  assumptions: AssumptionsFile,
+  densityKwpPerM2: number | null = null,
+  edgeSetbackM?: number | null,
+): PlanePrep[] {
   const baseModule = moduleFromAssumptions(
     numberFrom(assumptions, 'module.widthMm'),
     numberFrom(assumptions, 'module.heightMm'),
@@ -71,15 +78,33 @@ export function preparePlanes(state: ToolState, assumptions: AssumptionsFile, de
   const tech = 'crystSi' as const;
   const horizon = numberFrom(assumptions, 'pvgis.useHorizon') ?? 1;
   const userTotal = numberOrNull(state.userKwp);
+  const setback = edgeSetbackM === undefined ? numberFrom(assumptions, 'layout.edgeSetbackM') : edgeSetbackM;
   const areas = state.planes.map((plane) => (plane.mode === 'draw' && plane.vertices.length >= 3 ? planAreaM2(plane.vertices) : numberOrNull(plane.typedArea)));
   const areaSum = areas.reduce<number>((sum, value) => sum + (value ?? 0), 0);
 
   return state.planes.map((plane, index) => {
-    const area = areas[index];
+    const gross = areas[index];
     const ring = plane.mode === 'draw' && plane.vertices.length >= 3 ? plane.vertices : null;
     const eastWest = !pitched(plane.mount) && plane.flatLayout === 'eastWest';
     const module = flatModule(baseModule, assumptions, !pitched(plane.mount), eastWest);
-    const layout = ring ? layoutModules(ring, [], numberOrNull(plane.orientation) ?? 180, module, guard) : null;
+    let area = gross;
+    let layoutRing = ring;
+    let setbackStatus: PlanePrep['setback'] = 'none';
+    if (ring && setback !== null && setback > 0) {
+      const inset = insetPolygon(ring, setback);
+      if (inset.status === 'collapsed') {
+        area = null;
+        layoutRing = null;
+        setbackStatus = 'collapsed';
+      } else if (inset.status === 'applied') {
+        area = inset.areaM2;
+        layoutRing = inset.ring;
+        setbackStatus = 'applied';
+      }
+    } else if (!ring && gross !== null && gross > 0 && setback !== null && setback > 0) {
+      setbackStatus = 'design-stage';
+    }
+    const layout = layoutRing ? layoutModules(layoutRing, [], numberOrNull(plane.orientation) ?? 180, module, guard) : null;
     let kwp = layout && layout.kwp !== null ? layout.kwp : null;
     if (kwp === null && userTotal !== null && userTotal > 0 && area && areaSum > 0) {
       kwp = state.planes.length === 1 ? userTotal : userTotal * (area / areaSum);
@@ -124,6 +149,7 @@ export function preparePlanes(state: ToolState, assumptions: AssumptionsFile, de
       queries,
       suggestion: ring ? longestEdgeBearing(ring) : null,
       referenceOnly: query !== null && !sizeKnown,
+      setback: setbackStatus,
     };
   });
 }
@@ -208,7 +234,7 @@ export function buildAssessment(
   yields: Array<Record<string, unknown> | null>,
   flags: { showPayback: boolean; showCarbon: boolean },
   densityKwpPerM2: number | null = null,
-  usageOverride?: Partial<UsageDefaults> & { nearShadeNone?: number | null; exportShare?: number | null },
+  usageOverride?: Partial<UsageDefaults> & { nearShadeNone?: number | null; exportShare?: number | null; edgeSetbackM?: number | null },
 ): Assessment {
   const usage = usageDefaultsFrom(assumptions, usageOverride);
   const shade = usageOverride?.nearShadeNone;
@@ -232,7 +258,7 @@ export function buildAssessment(
           },
         },
       };
-  const prepared = preparePlanes(state, file, densityKwpPerM2);
+  const prepared = preparePlanes(state, file, densityKwpPerM2, usageOverride?.edgeSetbackM);
   const load = annualLoad(state);
   return assess({
     assumptions: file,

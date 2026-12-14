@@ -26,7 +26,7 @@ import {
   type EnquiryDraft,
   type SourceInput,
 } from './enquiry';
-import { emptyPlane, defaultedFields, focusTargetForError, initialState, loadDraft, planePitchDefault, saveDraft, siteCanContinue, withRateDefaults, withUsageDefaults, type PlaneDraft, type ToolState } from './state';
+import { emptyPlane, defaultedFields, focusTargetForError, initialState, loadDraft, planePitchDefault, roofShadingOf, saveDraft, siteCanContinue, withRateDefaults, withUsageDefaults, type PlaneDraft, type ToolState } from './state';
 
 const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
 
@@ -282,7 +282,8 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
     }));
   }, [assumptions, economics.importPence, economics.exportPence, economics.profileDays, economics.profileStart, economics.profileEnd, economics.profileWeekend]);
   const density = useMemo(() => panelDensity(economics.kwpPerM2, assumptions), [economics.kwpPerM2, assumptions]);
-  const prepared = useMemo(() => preparePlanes(state, assumptions, density.kwpPerM2), [state, assumptions, density.kwpPerM2]);
+  const edgeSetbackM = economics.edgeSetbackM ?? numberFrom(assumptions, 'layout.edgeSetbackM');
+  const prepared = useMemo(() => preparePlanes(state, assumptions, density.kwpPerM2, edgeSetbackM), [state, assumptions, density.kwpPerM2, edgeSetbackM]);
   const blocked = shadeBlocks(state, assumptions);
   const signature = JSON.stringify({
     lat: state.lat,
@@ -422,8 +423,9 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       weekendPercent: economics.profileWeekend ?? undefined,
       nearShadeNone: economics.nearShadeNoneFactor ?? undefined,
       exportShare: economics.exportShare,
+      edgeSetbackM,
     }),
-    [state, assumptions, yieldRows, config.flags, density.kwpPerM2, economics.profileDays, economics.profileStart, economics.profileEnd, economics.profileWeekend, economics.nearShadeNoneFactor, economics.exportShare],
+    [state, assumptions, yieldRows, config.flags, density.kwpPerM2, economics.profileDays, economics.profileStart, economics.profileEnd, economics.profileWeekend, economics.nearShadeNoneFactor, economics.exportShare, edgeSetbackM],
   );
   const [money, setMoney] = useState<ProjectResult>(() => blankProject());
   const quoteKey = JSON.stringify({
@@ -575,6 +577,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       batteryKwh: batteryShown && state.batteryOn && battery?.scenario ? battery.scenario.capacityKwh : null,
       batteryOffLabel: text(copy, 'enquiry.batteryOff'),
       profile: text(copy, `profiles.${state.operatingProfile || 'weekday'}`),
+      shading: state.planes.map((plane) => text(copy, roofShadingOf(plane.roofShading) === 'partial' ? 'plane.shadePartial' : roofShadingOf(plane.roofShading) === 'full' ? 'plane.shadeFull' : 'plane.shadeNone')).join(', '),
     });
   }
 
@@ -735,7 +738,12 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
           country: state.country,
           siteType: state.siteType,
         },
-        design: { kwpTotal: view.kwp, loss: state.lossPercent, planes: prepared.map((plane) => ({ area: plane.area, kwp: plane.kwp, modules: plane.moduleCount, mount: plane.draft.mount })) },
+        design: {
+          kwpTotal: view.kwp,
+          loss: state.lossPercent,
+          roofShading: state.planes.map((plane) => roofShadingOf(plane.roofShading)),
+          planes: prepared.map((plane) => ({ area: plane.area, kwp: plane.kwp, modules: plane.moduleCount, mount: plane.draft.mount, roofShading: roofShadingOf(plane.draft.roofShading) })),
+        },
         energy: { annualKwh: load.kwh, source: load.source, importRate: rateInPounds(state.importRate, state.usePence), exportRate: state.exportRate },
         results: { eYear: view.annualKwh, specificYield: view.specificYield, saving1: view.year1Benefit, payback: view.paybackYears },
         enquiry: enquiryBody(state.enquiryTouched ? state.enquiry : currentEnquiry()),
@@ -1101,7 +1109,19 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                       {(['not_assessed', 'little', 'some', 'significant'] as const).map((level) => <option key={level} value={level}>{text(copy, `shading.${level}`)}</option>)}
                     </select>
                   </Field>
-                  <p>{text(copy, 'plane.allowance')} {text(copy, 'plane.usable')}</p>
+                  <Field id={`roof-shading-${index}`} label={text(copy, 'plane.roofShading')}>
+                    <select id={`roof-shading-${index}`} value={roofShadingOf(plane.roofShading)} onChange={(event) => patchPlane(index, { roofShading: roofShadingOf(event.currentTarget.value) })}>
+                      {(['none', 'partial', 'full'] as const).map((level) => <option key={level} value={level}>{text(copy, level === 'none' ? 'plane.shadeNone' : level === 'partial' ? 'plane.shadePartial' : 'plane.shadeFull')}</option>)}
+                    </select>
+                  </Field>
+                  {roofShadingOf(plane.roofShading) === 'none' ? null : <p>{text(copy, 'plane.shadeNote')}</p>}
+                  <p>{prepared[index]?.setback === 'collapsed'
+                    ? text(copy, 'plane.setbackCollapsed', { setback: formatNumber(edgeSetbackM ?? 0, 1) })
+                    : prepared[index]?.setback === 'applied'
+                      ? text(copy, 'plane.setbackApplied', { setback: formatNumber(edgeSetbackM ?? 0, 1) })
+                      : prepared[index]?.setback === 'design-stage'
+                        ? text(copy, 'plane.setbackTyped', { setback: formatNumber(edgeSetbackM ?? 0, 1) })
+                        : `${text(copy, 'plane.allowance')} ${text(copy, 'plane.usable')}`}</p>
                   <p>{prepared[index]?.moduleCount === null || prepared[index]?.moduleCount === undefined ? text(copy, 'plane.module') : text(copy, 'results.moduleCount', { count: prepared[index]?.moduleCount ?? 0 })}</p>
                   {state.planes.length > 1 ? <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => patch({ planes: state.planes.filter((_, planeIndex) => planeIndex !== index) })}>{text(copy, 'plane.remove')}</button> : null}
                 </fieldset>
@@ -1231,6 +1251,9 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               <p>{text(copy, 'energy.profileRecorded', { name: text(copy, `profiles.${state.operatingProfile || 'weekday'}`) })}</p>
               <p>{text(copy, 'energy.exportShare', { percent: formatNumber((economics.exportShare ?? numberFrom(assumptions, 'profile.exportShare') ?? 0) * 100, 0) })}</p>
               <p>{text(copy, 'profiles.halfHourly')}</p>
+              {state.planes.some((plane) => roofShadingOf(plane.roofShading) !== 'none') ? <p>{text(copy, 'plane.shadeNote')}</p> : null}
+              {prepared.some((plane) => plane.setback === 'collapsed') ? <p>{text(copy, 'plane.setbackCollapsed', { setback: formatNumber(edgeSetbackM ?? 0, 1) })}</p> : null}
+              {prepared.some((plane) => plane.setback === 'design-stage') ? <p>{text(copy, 'plane.setbackTyped', { setback: formatNumber(edgeSetbackM ?? 0, 1) })}</p> : null}
               {costLine ? <p className="lss-pvf-cost-line">{costLine}</p> : null}
               <SummaryStrip
                 copy={copy}
@@ -1400,6 +1423,9 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 </Field>
                 <Field id="enquiry-profile" label={text(copy, 'enquiry.profile')}>
                   <input id="enquiry-profile" value={state.enquiry.profile} onInput={(event) => patchEnquiry(setState, { profile: event.currentTarget.value })} />
+                </Field>
+                <Field id="enquiry-shading" label={text(copy, 'plane.roofShading')}>
+                  <input id="enquiry-shading" value={state.enquiry.shading} onInput={(event) => patchEnquiry(setState, { shading: event.currentTarget.value })} />
                 </Field>
                 {state.enquiry.showBattery ? (
                   <Field id="enquiry-battery" label={text(copy, 'enquiry.battery')}>

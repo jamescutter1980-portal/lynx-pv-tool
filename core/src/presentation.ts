@@ -1,7 +1,7 @@
 import { numberFrom, usableString, type AssumptionsFile } from './assumptions';
 import { PERCENT } from './math';
 
-export type AssumptionLineId = 'losses' | 'technology' | 'horizon' | 'pitched' | 'flat' | 'escalation' | 'carbon' | 'unset' | 'module' | 'exportShare' | 'grid' | 'flatSouth' | 'flatEastWest' | 'halfHourly' | 'density';
+export type AssumptionLineId = 'losses' | 'technology' | 'horizon' | 'pitched' | 'flat' | 'escalation' | 'carbon' | 'unset' | 'module' | 'exportShare' | 'grid' | 'flatSouth' | 'flatEastWest' | 'halfHourly' | 'density' | 'systemLife';
 
 export interface AssumptionLine {
   id: AssumptionLineId;
@@ -50,6 +50,7 @@ export function assumptionLines(file: AssumptionsFile): AssumptionLine[] {
   }
   lines.push({ id: 'grid', value: null });
   lines.push({ id: 'halfHourly', value: null });
+  lines.push({ id: 'systemLife', value: null });
   const flatTilt = numberFrom(file, 'layout.flatTiltSouthDeg');
   const southGap = numberFrom(file, 'layout.flatSouthRowGapMm');
   if (flatTilt !== null && southGap !== null) {
@@ -60,9 +61,10 @@ export function assumptionLines(file: AssumptionsFile): AssumptionLine[] {
   if (flatTilt !== null && eastWestGap !== null && longEdge !== null) {
     lines.push({ id: 'flatEastWest', value: eastWestGap, extra: longEdge, text: flatTilt === null ? '' : String(flatTilt) });
   }
-  const unset = ['module.widthMm', 'layout.edgeSetbackM', 'capex.bands', 'shading.little'];
+  const setback = numberFrom(file, 'layout.edgeSetbackM');
+  const unset = ['module.widthMm', 'capex.bands', 'shading.little'];
   if (unset.some((key) => numberFrom(file, key) === null)) {
-    lines.push({ id: 'unset', value: null });
+    lines.push({ id: 'unset', value: setback });
   }
   return lines;
 }

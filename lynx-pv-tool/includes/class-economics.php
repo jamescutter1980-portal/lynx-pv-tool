@@ -80,6 +80,7 @@ class Lynx_Pv_Tool_Economics {
             'kwp_per_m2' => '0.235',
             'export_percent' => '10',
             'battery_enabled' => '0',
+            'edge_setback_m' => '0.5',
             'import_pence' => '28',
             'export_pence' => '9',
             'near_shade_none_factor' => '1',
@@ -178,6 +179,7 @@ class Lynx_Pv_Tool_Economics {
             'kwpPerM2' => self::number_or_null($settings['kwp_per_m2'] ?? ''),
             'exportShare' => (self::number_or_null($settings['export_percent'] ?? '') ?? 10) / 100,
             'batteryEnabled' => !empty($settings['battery_enabled']) && (string) $settings['battery_enabled'] !== '0',
+            'edgeSetbackM' => self::number_or_null($settings['edge_setback_m'] ?? '') ?? 0.5,
             'importPence' => self::number_or_null($settings['import_pence'] ?? ''),
             'exportPence' => self::number_or_null($settings['export_pence'] ?? ''),
             'selfPercent' => self::number_or_null($settings['self_percent'] ?? ''),
@@ -319,6 +321,7 @@ class Lynx_Pv_Tool_Economics {
         $clean['export_percent'] = $keep('export_percent') ?? self::fallback_decimal($input['export_percent'] ?? '', 0, 100, '10');
         $kept_battery = $keep('battery_enabled');
         $clean['battery_enabled'] = $kept_battery !== null ? (((string) $kept_battery === '1') ? '1' : '0') : (empty($input['battery_enabled']) ? '0' : '1');
+        $clean['edge_setback_m'] = $keep('edge_setback_m') ?? self::fallback_decimal($input['edge_setback_m'] ?? '', 0, 5, '0.5');
         $clean['import_pence'] = $keep('import_pence') ?? self::pence_or_default($input['import_pence'] ?? '', '28');
         $clean['export_pence'] = $keep('export_pence') ?? self::pence_or_default($input['export_pence'] ?? '', '9');
         $clean['near_shade_none_factor'] = $keep('near_shade_none_factor') ?? self::fallback_decimal($input['near_shade_none_factor'] ?? '', 0, 1, '1');

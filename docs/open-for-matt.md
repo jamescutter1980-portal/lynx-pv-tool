@@ -147,7 +147,17 @@ Copy for the claims check, added with the 14 December 2026 engineering answers:
 * "The used-on-site and exported areas use the same export share as the rest of the result. The shape follows the PVGIS monthly total. This is not an hourly PVGIS series."
 * "Degrees from horizontal. A pitched roof starts at 35. A flat roof starts at 10."
 * "Kilowatt-peak. Type it if you know it. If you leave it blank, the panel density set for this tool turns the roof area into a system size."
-* "Module size, edge setbacks and near-shading allowances: to be confirmed by Lynx. Final pricing is confirmed in a formal Lynx proposal."
+* "Expected system life: 20 to 25 years."
+* "Module size and near-shading allowances: to be confirmed by Lynx. An edge setback of {value} m is applied. Final pricing is confirmed in a formal Lynx proposal."
+* "Shading on the roof"
+* "None"
+* "Partial"
+* "Full"
+* "Shading will be assessed by Lynx at survey and may reduce generation."
+* "This roof is too small after a {setback} m edge setback."
+* "A {setback} m edge setback is applied at design stage."
+* "System size uses the outline after a {setback} m edge setback."
+* "Panel degradation: {value} percent a year. This is an industry assumption for crystalline silicon, not a Lynx warranty. Year 1 is not degraded."
 * "Operating profile: {name}."
 * "Flat-roof layout: {name}."
 * "Flat-roof layout"
@@ -183,9 +193,9 @@ Answers applied in 0.8.0.
 
 ## Still open, for Nick
 
-* **Module degradation per year.** Not given. The editable field stays at 0.5 percent, labelled as a common crystalline-silicon assumption.
-* **System lifetime.** Not given. The editable analysis period stays at 25 years.
-* **East/West spacing.** Nick's words were "200mm spacing, 100mm spacing on the long edge". Those are stored as `layout.flatEastWestSpacingMm` 200 and `layout.flatEastWestLongEdgeMm` 100, both editable, for him to confirm which measurement is which.
-* **Edge setbacks and near-shading allowances.** Not given. They stay empty and editable.
+* **Module degradation per year.** Not given as a Lynx warranty. The editable field stays at 0.5 percent a year, labelled as an industry assumption and not a Lynx warranty.
+* **System lifetime.** Expected system life is shown as 20 to 25 years. The analysis period stays at 25 years and is editable. A single warranty life was not given.
+* **East/West spacing.** Nick's words were "200mm spacing, 100mm spacing on the long edge". Those stay as `layout.flatEastWestSpacingMm` 200 and `layout.flatEastWestLongEdgeMm` 100, both editable, until he confirms which measurement is which.
+* **Near-shading allowances.** Not given, so the None / Partial / Full choice is recorded with the lead and does not change the figures. Partial or Full shows that Lynx will assess shading at survey.
 * **Half-hourly data upload.** Not built. The page says "Have half-hourly data? Share it at consultation for a more accurate result."
 * **Batteries, carports and ground-mount.** Future. Battery code remains, and the public panel is off. There is no carport or ground-mount option. With a fixed 10 percent export, the battery offer that waits for export over 25 percent does not appear on its own.

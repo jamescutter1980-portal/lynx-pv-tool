@@ -37,6 +37,7 @@ export interface Economics {
   journey?: Array<{ id: string; sentence: string; timing: string }>;
   exportShare?: number | null;
   batteryEnabled?: boolean;
+  edgeSetbackM?: number | null;
 }
 
 export function economicsFrom(config: PublicConfig): Economics {

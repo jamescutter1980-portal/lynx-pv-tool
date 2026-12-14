@@ -6,7 +6,7 @@ import { numberFrom, type AssumptionsFile } from '../src/assumptions';
 import { spreadDailyLoad, balanceSeries, typicalDayBalance } from '../src/balance';
 import { rateConfidence } from '../src/confidence';
 import { bandForSize, escalated, projectCosts, resolvePayback, yearOne, type CostBand } from '../src/finance';
-import { compassToPvgis, describeArea, fromLocalMetres, planAreaM2, pvgisToCompass, ringSelfIntersects, slopeAreaM2 } from '../src/geometry';
+import { compassToPvgis, describeArea, fromLocalMetres, insetPolygon, planAreaM2, pvgisToCompass, ringSelfIntersects, slopeAreaM2 } from '../src/geometry';
 import { layoutModules } from '../src/layout';
 import { HALF_TURN_DEG, ZERO } from '../src/math';
 import { applyNearShade, kwpForDemand, parsePvgis, specificYield, trimModulesToDemand, withinRelative } from '../src/yield';
@@ -32,6 +32,23 @@ describe('geometry', () => {
     expect(area.slopeM2).toBeCloseTo(200, 5);
     expect(area.usableM2).toBeNull();
     expect(area.allowance).toBe('none');
+  });
+
+  it('insets a traced outline by the edge setback and collapses a roof that cannot take it', () => {
+    const origin: [number, number] = [-2.59, 53.39];
+    const corners = (points: Array<[number, number]>) => points.map(([x, y]) => fromLocalMetres(x, y, origin[0], origin[1]));
+    const square = insetPolygon(corners([[0, 0], [10, 0], [10, 10], [0, 10]]), 0.5);
+    expect(square.status).toBe('applied');
+    expect(square.areaM2).toBeGreaterThan(80);
+    expect(square.areaM2).toBeLessThan(82);
+    const tooSmall = insetPolygon(corners([[0, 0], [0.8, 0], [0.8, 0.8], [0, 0.8]]), 0.5);
+    expect(tooSmall.status).toBe('collapsed');
+    expect(tooSmall.areaM2).toBe(0);
+    const concave = insetPolygon(corners([[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]]), 0.5);
+    expect(concave.status).toBe('applied');
+    expect(concave.areaM2).toBeGreaterThan(0);
+    expect(concave.areaM2).toBeLessThan(planAreaM2(corners([[0, 0], [10, 0], [10, 4], [4, 4], [4, 10], [0, 10]])));
+    expect(ringSelfIntersects(concave.ring)).toBe(false);
   });
 
   it('measures a local rectangle close to its metric area', () => {

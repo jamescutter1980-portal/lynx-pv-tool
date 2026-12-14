@@ -1,5 +1,5 @@
 {
-  "version": "0.8.1",
+  "version": "0.8.2",
   "locale": "en-GB",
   "toolName": "Solar PV feasibility and design tool",
   "brandName": "Lynx Sustainable Solutions",
@@ -179,6 +179,14 @@
     "defaults": "Tilt and direction start at 35 degrees and south (180). These are starting values. Change them if this roof is different.",
     "suggest": "Use the longest edge as a starting point",
     "shading": "Near shading",
+    "roofShading": "Shading on the roof",
+    "shadeNone": "None",
+    "shadePartial": "Partial",
+    "shadeFull": "Full",
+    "shadeNote": "Shading will be assessed by Lynx at survey and may reduce generation.",
+    "setbackCollapsed": "This roof is too small after a {setback} m edge setback.",
+    "setbackTyped": "A {setback} m edge setback is applied at design stage.",
+    "setbackApplied": "System size uses the outline after a {setback} m edge setback.",
     "plan": "Plan area",
     "slope": "Sloped area",
     "allowance": "No design allowance applied yet.",
@@ -327,7 +335,8 @@
       "halfHourly": "Have half-hourly data? Share it at consultation for a more accurate result.",
       "escalation": "Price change: today's prices. A yearly change is still to be confirmed by Lynx.",
       "carbon": "Carbon factor: {value} kg CO2e per kWh (DESNZ 2025, 2023 grid data)",
-      "unset": "Module size, edge setbacks and near-shading allowances: to be confirmed by Lynx. Final pricing is confirmed in a formal Lynx proposal."
+      "systemLife": "Expected system life: 20 to 25 years.",
+      "unset": "Module size and near-shading allowances: to be confirmed by Lynx. An edge setback of {value} m is applied. Final pricing is confirmed in a formal Lynx proposal."
     },
     "source": "Source",
     "showTable": "Show as table",
@@ -414,7 +423,7 @@
     "exportSetting": "Export price set for this tool: {value} pence per kWh.",
     "inflationSetting": "Prices change by {value} percent a year.",
     "omSetting": "Operation and maintenance: {value} pounds per kWp per year, rising with the price change.",
-    "degradationSetting": "Panel degradation: {value} percent a year. This is an industry assumption for crystalline silicon, not a Lynx measurement. Year 1 is not degraded.",
+    "degradationSetting": "Panel degradation: {value} percent a year. This is an industry assumption for crystalline silicon, not a Lynx warranty. Year 1 is not degraded.",
     "yearsSetting": "Analysis period: {value} years. This is not a Lynx warranty.",
     "carbonAnnual": "Carbon dioxide equivalent avoided in year 1",
     "carbonLife": "Carbon dioxide equivalent avoided over the analysis period",
@@ -518,7 +527,8 @@
     "cost": "Indicative cost",
     "battery": "Battery",
     "batteryOff": "No battery",
-    "profile": "Operating profile"
+    "profile": "Operating profile",
+    "shading": "Shading on the roof"
   },
   "journey": {
     "title": "What happens next",

@@ -110,13 +110,13 @@
       "approvedBy": null
     },
     "layout.edgeSetbackM": {
-      "value": null,
+      "value": 0.5,
       "unit": "m",
-      "source": "Lynx engineering design allowance (PVF-Q15)",
+      "source": "Lynx design figure, N. Kennedy, Dec 2026. Modules stay this far from every roof edge.",
       "sourceUrl": null,
-      "retrieved": null,
-      "status": "tbc",
-      "approvedBy": null
+      "retrieved": "2026-12-14",
+      "status": "confirmed",
+      "approvedBy": "N. Kennedy"
     },
     "layout.obstructionSetbackM": {
       "value": null,

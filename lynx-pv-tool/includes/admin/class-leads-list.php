@@ -137,6 +137,10 @@ class Lynx_Pv_Tool_Leads_List {
         echo '<tr><th scope="row">' . esc_html__('NZC Solar referral', 'lynx-pv-tool') . '</th><td>' . esc_html(!empty($row['nzc']) ? 'recorded, not sent' : 'no') . '</td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Wording hash', 'lynx-pv-tool') . '</th><td><code>' . esc_html((string) $row['wording_hash']) . '</code></td></tr>';
         echo '<tr><th scope="row">' . esc_html__('Privacy notice version', 'lynx-pv-tool') . '</th><td>' . esc_html((string) $row['privacy_notice_version']) . '</td></tr>';
+        $design = is_array($row['payload']['design'] ?? null) ? $row['payload']['design'] : array();
+        $shades = $design['roofShading'] ?? array();
+        $shade_text = is_array($shades) ? implode(', ', array_map('strval', $shades)) : (string) $shades;
+        echo '<tr><th scope="row">' . esc_html__('Shading on the roof', 'lynx-pv-tool') . '</th><td>' . esc_html($shade_text !== '' ? $shade_text : 'none') . '</td></tr>';
         echo '</tbody></table>';
         echo '<h2>' . esc_html__('Submitted assessment', 'lynx-pv-tool') . '</h2>';
         echo '<pre class="lynx-pv-tool-json">' . esc_html((string) wp_json_encode($row['payload'], JSON_PRETTY_PRINT)) . '</pre>';
@@ -178,7 +182,7 @@ class Lynx_Pv_Tool_Leads_List {
         if ($out === false) {
             exit;
         }
-        fputcsv($out, array('ref', 'created_at', 'name', 'organisation', 'role', 'email', 'phone', 'marketing_opt_in', 'nzc_referral_opt_in', 'postcode', 'site_type', 'kwp', 'annual_kwh'));
+        fputcsv($out, array('ref', 'created_at', 'name', 'organisation', 'role', 'email', 'phone', 'marketing_opt_in', 'nzc_referral_opt_in', 'postcode', 'site_type', 'kwp', 'annual_kwh', 'roof_shading'));
         foreach ($rows as $row) {
             $payload = is_array($row['payload']) ? $row['payload'] : array();
             $contact = is_array($payload['contact'] ?? null) ? $payload['contact'] : array();
@@ -199,6 +203,7 @@ class Lynx_Pv_Tool_Leads_List {
                 $site['siteType'] ?? '',
                 $design['kwpTotal'] ?? '',
                 $energy['annualKwh'] ?? '',
+                is_array($design['roofShading'] ?? null) ? implode(', ', array_map('strval', $design['roofShading'])) : (string) ($design['roofShading'] ?? ''),
             );
             // What a visitor typed must open as text in a spreadsheet, never as a formula.
             fputcsv($out, array_map(array('Lynx_Pv_Tool_Schema', 'csv_cell'), $cells));
