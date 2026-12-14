@@ -4,6 +4,7 @@ export * from './layout';
 export * from './yield';
 export * from './balance';
 export * from './finance';
+export * from './battery';
 export * from './confidence';
 export * from './assess';
 export * from './presentation';

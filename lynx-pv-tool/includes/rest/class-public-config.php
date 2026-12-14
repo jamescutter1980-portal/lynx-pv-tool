@@ -38,6 +38,7 @@ class Lynx_Pv_Tool_Public_Config {
             'copyVersion' => (string) ($copy['version'] ?? ''),
             'privacyNoticeUrl' => (string) ($settings['privacy_notice_url'] ?? ''),
             'privacyNoticeVersion' => (string) ($settings['privacy_notice_version'] ?? ''),
+            'termsOfUseUrl' => trim((string) ($settings['terms_of_use_url'] ?? '')),
             'consultationUrl' => (string) ($settings['consultation_url'] ?? ''),
             'contactPath' => (string) ($settings['contact_path'] ?? '/contact/'),
             'toolTitle' => $title,
@@ -57,6 +58,15 @@ class Lynx_Pv_Tool_Public_Config {
             'copy' => $copy,
             'economics' => Lynx_Pv_Tool_Economics::public_payload($settings),
             'routes' => is_array($context['routes'] ?? null) ? $context['routes'] : array(),
+            'turnstileSiteKey' => trim((string) ($settings['turnstile_site_key'] ?? '')),
+            'demoMode' => !empty($settings['demo_mode']),
+            'tiles' => Lynx_Pv_Tool_Tiles::public_config(
+                Lynx_Pv_Tool_Tiles::os_key(),
+                Lynx_Pv_Tool_Tiles::esri_key(),
+                time(),
+                rtrim((string) ($context['restUrl'] ?? ''), '/') . '/tiles',
+                Lynx_Pv_Tool_Tiles::secret()
+            ),
         );
     }
 

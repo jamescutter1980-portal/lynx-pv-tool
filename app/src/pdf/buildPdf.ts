@@ -4,13 +4,13 @@ import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf
 const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;
 const MARGIN = 36;
-const DARK = rgb(14 / 255, 26 / 255, 20 / 255);
-const GREEN = rgb(101 / 255, 188 / 255, 70 / 255);
-const PALE = rgb(226 / 255, 237 / 255, 191 / 255);
+const DARK = rgb(60 / 255, 60 / 255, 59 / 255);
+const GREEN = rgb(82 / 255, 209 / 255, 30 / 255);
+const PALE = rgb(242 / 255, 242 / 255, 242 / 255);
 const WHITE = rgb(1, 1, 1);
-const MUTED = rgb(51 / 255, 51 / 255, 51 / 255);
-const RED = rgb(140 / 255, 47 / 255, 47 / 255);
-const GRID = rgb(213 / 255, 221 / 255, 212 / 255);
+const MUTED = rgb(87 / 255, 87 / 255, 86 / 255);
+const DEEP = rgb(27 / 255, 122 / 255, 14 / 255);
+const GRID = rgb(141 / 255, 141 / 255, 142 / 255);
 
 type Fonts = { regular: PDFFont; semibold: PDFFont; bold: PDFFont };
 type IconName = 'sun' | 'bolt' | 'pound' | 'leaf';
@@ -22,8 +22,10 @@ export interface PdfReport {
   siteLine: string;
   dateLine: string;
   indicative: string;
+  figuresNote: string;
   example: boolean;
   exampleBadge: string;
+  demoBanner: string;
   glanceTitle: string;
   glance: Array<{ label: string; value: string }>;
   kpis: Array<{ label: string; value: string | null; hint: string; icon: IconName }>;
@@ -40,6 +42,7 @@ export interface PdfReport {
   costsTitle: string;
   costsEmpty: string;
   costs: Array<{ label: string; value: string; icon: IconName }>;
+  costNotes: string[];
   cashflow: Array<{ year: number; cumulative: number }> | null;
   breakevenYear: number | null;
   breakevenMark: string;
@@ -55,7 +58,9 @@ export interface PdfReport {
   contactTitle: string;
   contactLines: string[];
   disclaimer: string;
+  followUp: string;
   footer: string;
+  batteryLines?: string[];
   fonts: { regular: ArrayBuffer; semibold: ArrayBuffer; bold: ArrayBuffer };
   logoOnDark?: ArrayBuffer;
   logoOnLight?: ArrayBuffer;
@@ -95,13 +100,25 @@ function drawCover(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
   page.drawText(input.preparedLabel, { x: MARGIN, y: 708, size: 9, font: fonts.semibold, color: GREEN });
   page.drawText(input.preparedFor, { x: MARGIN, y: 688, size: 14, font: fonts.bold, color: WHITE });
   page.drawText(input.dateLine, { x: MARGIN, y: 668, size: 11, font: fonts.regular, color: WHITE });
-  if (input.example) badge(page, MARGIN, 640, input.exampleBadge, fonts.semibold);
+  if (input.followUp) {
+    page.drawText(input.followUp, { x: MARGIN, y: 648, size: 12, font: fonts.semibold, color: WHITE });
+  }
+  if (input.demoBanner) {
+    page.drawText(input.demoBanner, { x: MARGIN, y: 630, size: 11, font: fonts.semibold, color: WHITE });
+  }
+  if (input.example) badge(page, MARGIN, input.demoBanner ? 604 : 624, input.exampleBadge, fonts.semibold);
 
   const gap = 10;
   const cardW = (PAGE_WIDTH - MARGIN * 2 - gap * 3) / 4;
+  const cardH = 132;
   const cardTop = 560;
-  input.kpis.slice(0, 4).forEach((kpi, index) => {
-    kpiCard(page, MARGIN + index * (cardW + gap), cardTop, cardW, 132, kpi, fonts);
+  const cover = input.kpis.slice(0, 4);
+  const valueSize = cover.reduce((size, kpi) => {
+    if (!kpi.value) return size;
+    return Math.min(size, fitSize(kpi.value, fonts.bold, cardW - 24, 16));
+  }, 16);
+  cover.forEach((kpi, index) => {
+    kpiCard(page, MARGIN + index * (cardW + gap), cardTop, cardW, cardH, kpi, fonts, valueSize);
   });
 
   const artTop = 400;
@@ -121,7 +138,7 @@ function drawCover(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
 }
 
 function drawEnergy(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImage) {
-  let top = pageHeading(page, input.energyTitle, fonts, logo, false, '');
+  let top = pageHeading(page, input.energyTitle, fonts, logo, false, '', input.demoBanner);
   if (input.monthly && input.monthly.length === 12) {
     page.drawText(input.monthlyTitle, { x: MARGIN, y: top, size: 12, font: fonts.semibold, color: DARK });
     const base = top - 186;
@@ -137,13 +154,18 @@ function drawEnergy(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFIma
   kpiCard(page, MARGIN + cardW + gap, top, cardW, 86, { label: input.generationLabel, value: input.generationValue, hint: '', icon: 'bolt' }, fonts);
   top -= 108;
   page.drawText('Assumptions', { x: MARGIN, y: top, size: 12, font: fonts.semibold, color: DARK });
-  drawTable(page, input.assumptions.map(pair), top - 16, fonts, 72);
+  drawTable(page, input.assumptions.map(pair), top - 16, fonts, 48);
 }
 
 function drawCosts(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImage) {
-  let top = pageHeading(page, input.costsTitle, fonts, logo, input.example, input.exampleBadge);
+  let top = pageHeading(page, input.costsTitle, fonts, logo, input.example, input.exampleBadge, input.demoBanner);
   page.drawText(input.indicative, { x: MARGIN, y: top, size: 10, font: fonts.semibold, color: DARK });
-  top -= 18;
+  top -= 16;
+  wrap(input.figuresNote || '', fonts.regular, 8, PAGE_WIDTH - MARGIN * 2).forEach((line) => {
+    page.drawText(line, { x: MARGIN, y: top, size: 8, font: fonts.regular, color: DARK });
+    top -= 10;
+  });
+  top -= 8;
   if (input.costs.length === 0) {
     roundRect(page, MARGIN, top, PAGE_WIDTH - MARGIN * 2, 78, 16, PALE);
     wrap(input.costsEmpty, fonts.regular, 13, PAGE_WIDTH - MARGIN * 2 - 28).forEach((line, index) => {
@@ -161,7 +183,20 @@ function drawCosts(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
     });
     top -= 2 * (cardH + gap) + 8;
   }
-  if (input.cashflow && input.cashflow.length > 1) {
+  if (input.batteryLines && input.batteryLines.length) {
+    page.drawText('Solar and battery', { x: MARGIN, y: top, size: 12, font: fonts.semibold, color: DARK });
+    top -= 8;
+    top = drawTable(page, input.batteryLines.map(pair), top, fonts, 78);
+    top -= 8;
+  }
+  if (input.costNotes.length) {
+    top = drawTable(page, input.costNotes.map((note) => {
+      const split = note.indexOf(':');
+      return split > 0 ? { label: note.slice(0, split), value: note.slice(split + 1).trim() } : { label: note, value: '' };
+    }), top, fonts, 80);
+    top -= 12;
+  }
+  if (input.cashflow && input.cashflow.length > 1 && top > 280) {
     page.drawText(input.cashTitle, { x: MARGIN, y: top, size: 12, font: fonts.semibold, color: DARK });
     top -= 14;
     wrap(input.cashHelp, fonts.regular, 8, PAGE_WIDTH - MARGIN * 2).slice(0, 2).forEach((line) => {
@@ -179,7 +214,7 @@ function drawCosts(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
 }
 
 function drawClose(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImage) {
-  let top = pageHeading(page, input.environmentTitle, fonts, logo, false, '');
+  let top = pageHeading(page, input.environmentTitle, fonts, logo, false, '', input.demoBanner);
   if (input.carbonLines.length === 0) {
     roundRect(page, MARGIN, top, PAGE_WIDTH - MARGIN * 2, 64, 16, PALE);
     page.drawText(input.carbonHidden, { x: MARGIN + 16, y: top - 36, size: 12, font: fonts.regular, color: DARK });
@@ -196,7 +231,7 @@ function drawClose(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
         page.drawText(line, { x: MARGIN, y: top, size: 8, font: fonts.regular, color: MUTED });
         top -= 11;
       });
-      top -= 8;
+      top -= 18;
     }
   }
   page.drawText(input.nextTitle, { x: MARGIN, y: top, size: 14, font: fonts.bold, color: DARK });
@@ -215,6 +250,10 @@ function drawClose(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
     });
   });
   top -= cardH + 18;
+  if (input.followUp) {
+    page.drawText(input.followUp, { x: MARGIN, y: top, size: 12, font: fonts.semibold, color: DARK });
+    top -= 22;
+  }
   const bandH = 78;
   roundRect(page, MARGIN, top, PAGE_WIDTH - MARGIN * 2, bandH, 16, DARK);
   page.drawText(input.contactTitle, { x: MARGIN + 16, y: top - 24, size: 13, font: fonts.bold, color: WHITE });
@@ -229,7 +268,7 @@ function drawClose(page: PDFPage, input: PdfReport, fonts: Fonts, logo?: PDFImag
   });
 }
 
-function pageHeading(page: PDFPage, title: string, fonts: Fonts, logo: PDFImage | undefined, showBadge: boolean, badgeText: string): number {
+function pageHeading(page: PDFPage, title: string, fonts: Fonts, logo: PDFImage | undefined, showBadge: boolean, badgeText: string, demoBanner: string): number {
   if (logo) {
     const width = 108;
     const height = (logo.height / logo.width) * width;
@@ -239,17 +278,22 @@ function pageHeading(page: PDFPage, title: string, fonts: Fonts, logo: PDFImage 
   page.drawText(title, { x: MARGIN, y: titleY, size: 20, font: fonts.bold, color: DARK });
   page.drawRectangle({ x: MARGIN, y: titleY - 8, width: 64, height: 3, color: GREEN });
   if (showBadge) badge(page, 300, titleY + 16, badgeText, fonts.semibold);
-  return titleY - 28;
+  let next = titleY - 28;
+  if (demoBanner) {
+    page.drawText(demoBanner, { x: MARGIN, y: next, size: 10, font: fonts.semibold, color: DARK });
+    next -= 16;
+  }
+  return next;
 }
 
-function kpiCard(page: PDFPage, x: number, top: number, width: number, height: number, kpi: { label: string; value: string | null; hint: string; icon: IconName }, fonts: Fonts) {
+function kpiCard(page: PDFPage, x: number, top: number, width: number, height: number, kpi: { label: string; value: string | null; hint: string; icon: IconName }, fonts: Fonts, valueSize?: number) {
   roundRect(page, x, top, width, height, 16, PALE);
   drawIcon(page, kpi.icon, x + 12, top - 14, GREEN, fonts.bold);
   wrap(kpi.label, fonts.semibold, 8, width - 36).slice(0, 2).forEach((line, index) => {
     page.drawText(line, { x: x + 32, y: top - 22 - index * 10, size: 8, font: fonts.semibold, color: MUTED });
   });
   if (kpi.value) {
-    const size = fitSize(kpi.value, fonts.bold, width - 24, 28);
+    const size = valueSize ?? fitSize(kpi.value, fonts.bold, width - 24, 16);
     wrap(kpi.value, fonts.bold, size, width - 24).slice(0, 2).forEach((line, index) => {
       page.drawText(line, { x: x + 12, y: top - 58 - index * (size + 2), size, font: fonts.bold, color: DARK });
     });
@@ -264,21 +308,24 @@ function drawBars(page: PDFPage, values: number[], labels: string[], base: numbe
   const left = MARGIN + 46;
   const plotW = PAGE_WIDTH - MARGIN - left;
   const plotH = 150;
-  const max = Math.max(...values, 1);
+  const ticks = axisTicks(Math.max(...values, 1));
+  const max = ticks[ticks.length - 1] || 1;
   const slot = plotW / values.length;
-  [0, 0.5, 1].forEach((share) => {
-    const value = max * share;
+  ticks.forEach((value) => {
     const y = base + (value / max) * plotH;
-    page.drawLine({ start: { x: left, y }, end: { x: left + plotW, y }, thickness: 0.6, color: GRID });
+    page.drawLine({ start: { x: left, y }, end: { x: left + plotW, y }, thickness: 0.6, color: GRID, opacity: 0.3 });
     page.drawText(grouped(value), { x: MARGIN, y: y - 3, size: 7, font: fonts.regular, color: MUTED });
   });
+  const peak = values.reduce((best, value, index) => (value > values[best] ? index : best), 0);
   values.forEach((value, index) => {
     const bar = (value / max) * plotH;
-    const x = left + index * slot + 4;
-    page.drawRectangle({ x, y: base, width: Math.max(slot - 10, 6), height: bar, color: GREEN });
+    const barW = Math.max(slot * 0.62, 6);
+    const x = left + index * slot + (slot - barW) / 2;
+    page.drawRectangle({ x, y: base, width: barW, height: bar * 0.45, color: DEEP });
+    page.drawRectangle({ x, y: base + bar * 0.45, width: barW, height: bar * 0.55, color: GREEN });
     page.drawText(labels[index] ?? '', { x, y: base - 12, size: 7, font: fonts.regular, color: DARK });
-    if (value >= max * 0.92) {
-      page.drawText(grouped(value), { x, y: base + bar + 3, size: 7, font: fonts.semibold, color: DARK });
+    if (index === peak) {
+      page.drawText(labels[index] ?? '', { x, y: base + bar + 4, size: 8, font: fonts.bold, color: DARK });
     }
   });
 }
@@ -288,52 +335,85 @@ function drawCashflow(page: PDFPage, points: Array<{ year: number; cumulative: n
   const plotW = PAGE_WIDTH - MARGIN - left;
   const plotH = 132;
   const values = points.map((point) => point.cumulative);
-  const min = Math.min(0, ...values);
-  const max = Math.max(0, ...values);
+  const ticks = moneyAxis(Math.min(0, ...values), Math.max(0, ...values));
+  const min = ticks[0] ?? 0;
+  const max = ticks[ticks.length - 1] ?? 1;
   const span = Math.max(max - min, 1);
   const last = Math.max(points[points.length - 1]?.year ?? 1, 1);
   const xFor = (year: number) => left + (year / last) * plotW;
   const yFor = (value: number) => base + ((value - min) / span) * plotH;
   const zero = yFor(0);
-  [min, 0, max].forEach((tick) => {
+  ticks.forEach((tick) => {
     const y = yFor(tick);
-    page.drawLine({ start: { x: left, y }, end: { x: left + plotW, y }, thickness: tick === 0 ? 1.1 : 0.5, color: tick === 0 ? DARK : GRID });
+    page.drawLine({ start: { x: left, y }, end: { x: left + plotW, y }, thickness: 0.6, color: GRID, opacity: 0.3 });
     page.drawText(moneyTick(tick), { x: MARGIN, y: y - 3, size: 7, font: fonts.regular, color: MUTED });
   });
+  const above = cashPolygon(points, xFor, yFor, zero, 'above');
+  const below = cashPolygon(points, xFor, yFor, zero, 'below');
+  if (below) page.drawSvgPath(below, { x: 0, y: 0, color: GRID, opacity: 0.15 });
+  if (above) page.drawSvgPath(above, { x: 0, y: 0, color: GREEN, opacity: 0.45 });
   for (let index = 1; index < points.length; index += 1) {
     const previous = points[index - 1];
     const point = points[index];
-    fillBand(page, xFor(previous.year), yFor(previous.cumulative), previous.cumulative, xFor(point.year), yFor(point.cumulative), point.cumulative, zero);
     page.drawLine({
       start: { x: xFor(previous.year), y: yFor(previous.cumulative) },
       end: { x: xFor(point.year), y: yFor(point.cumulative) },
       thickness: 1.4,
-      color: DARK,
+      color: DEEP,
     });
   }
   [0, 5, 10, 15, 20, 25].filter((year) => year <= last).forEach((year) => {
     page.drawText(String(year), { x: xFor(year) - 4, y: base - 12, size: 7, font: fonts.regular, color: DARK });
   });
+  const end = points[points.length - 1];
+  if (end) {
+    page.drawText(`${moneyTick(end.cumulative)} at year ${end.year}`, { x: xFor(end.year) - 78, y: yFor(end.cumulative) + 8, size: 8, font: fonts.bold, color: DARK });
+  }
   if (breakeven !== null) {
     const x = xFor(breakeven);
-    page.drawLine({ start: { x, y: base }, end: { x, y: base + plotH }, thickness: 1.2, color: GREEN });
-    page.drawText(mark, { x: Math.min(x + 4, PAGE_WIDTH - MARGIN - 90), y: base + plotH - 12, size: 8, font: fonts.semibold, color: DARK });
+    page.drawLine({ start: { x, y: base }, end: { x, y: base + plotH }, thickness: 1.5, color: DARK, dashArray: [4, 3] });
+    page.drawText(mark, { x: Math.min(x + 6, PAGE_WIDTH - MARGIN - 90), y: base + plotH - 12, size: 8, font: fonts.bold, color: DARK });
   }
 }
 
-function fillBand(page: PDFPage, x1: number, y1: number, v1: number, x2: number, y2: number, v2: number, zero: number) {
-  const paint = (ax: number, ay: number, bx: number, by: number, above: boolean) => {
-    const path = `M ${ax} ${-ay} L ${bx} ${-by} L ${bx} ${-zero} L ${ax} ${-zero} Z`;
-    page.drawSvgPath(path, { x: 0, y: 0, color: above ? GREEN : RED });
+function cashPolygon(
+  points: Array<{ year: number; cumulative: number }>,
+  xFor: (year: number) => number,
+  yFor: (value: number) => number,
+  zero: number,
+  side: 'above' | 'below',
+): string {
+  const samples: Array<{ year: number; value: number }> = [];
+  points.forEach((point, index) => {
+    if (index > 0) {
+      const previous = points[index - 1];
+      if ((previous.cumulative >= 0) !== (point.cumulative >= 0) && previous.cumulative !== point.cumulative) {
+        const t = previous.cumulative / (previous.cumulative - point.cumulative);
+        samples.push({ year: previous.year + (point.year - previous.year) * t, value: 0 });
+      }
+    }
+    samples.push(point.year === undefined ? { year: 0, value: point.cumulative } : { year: point.year, value: point.cumulative });
+  });
+  const wanted = (value: number) => (side === 'above' ? value >= 0 : value <= 0);
+  let path = '';
+  let run: Array<{ year: number; value: number }> = [];
+  const flush = () => {
+    if (run.length < 2) {
+      run = [];
+      return;
+    }
+    const forward = run.map((sample, index) => `${index === 0 ? 'M' : 'L'} ${xFor(sample.year)} ${-yFor(sample.value)}`).join(' ');
+    const last = run[run.length - 1];
+    const first = run[0];
+    path += `${forward} L ${xFor(last.year)} ${-zero} L ${xFor(first.year)} ${-zero} Z `;
+    run = [];
   };
-  if ((v1 >= 0) === (v2 >= 0)) {
-    paint(x1, y1, x2, y2, v1 >= 0);
-    return;
-  }
-  const t = v1 / (v1 - v2);
-  const mx = x1 + (x2 - x1) * t;
-  paint(x1, y1, mx, zero, v1 >= 0);
-  paint(mx, zero, x2, y2, v2 >= 0);
+  samples.forEach((sample) => {
+    if (wanted(sample.value)) run.push(sample);
+    else flush();
+  });
+  flush();
+  return path.trim();
 }
 
 function drawTable(page: PDFPage, rows: Array<{ label: string; value: string }>, top: number, fonts: Fonts, floor: number): number {
@@ -421,11 +501,13 @@ function pair(sentence: string): { label: string; value: string } {
 }
 
 function stamp(page: PDFPage, footer: string, index: number, total: number, font: PDFFont) {
-  const lines = wrap(footer, font, 8, 420);
+  const lines = wrap(footer, font, 7, 440);
+  const lineHeight = 8;
+  const topLine = 14 + (lines.length - 1) * lineHeight;
   lines.forEach((line, lineIndex) => {
-    page.drawText(line, { x: MARGIN, y: 34 - lineIndex * 10, size: 8, font, color: MUTED });
+    page.drawText(line, { x: MARGIN, y: topLine - lineIndex * lineHeight, size: 7, font, color: MUTED });
   });
-  page.drawText(`Page ${index + 1} of ${total}`, { x: 500, y: 34, size: 8, font, color: MUTED });
+  page.drawText(`Page ${index + 1} of ${total}`, { x: 500, y: topLine, size: 7, font, color: MUTED });
 }
 
 function roundRect(page: PDFPage, x: number, top: number, width: number, height: number, radius: number, color: ReturnType<typeof rgb>) {
@@ -477,6 +559,38 @@ function fit(value: string, font: PDFFont, size: number, width: number): string 
 
 function grouped(value: number): string {
   return Math.round(value).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function axisTicks(max: number): number[] {
+  const pow = 10 ** Math.floor(Math.log10(Math.max(max, 1)));
+  for (const scale of [pow / 10, pow, pow * 10]) {
+    for (const base of [1, 2, 2.5, 5]) {
+      const step = base * scale;
+      if (!(step > 0)) continue;
+      const top = Math.ceil((max * 1.001) / step) * step;
+      const count = Math.round(top / step);
+      if (count >= 3 && count <= 5) return Array.from({ length: count + 1 }, (_, index) => step * index);
+    }
+  }
+  return [0, max];
+}
+
+function moneyAxis(min: number, max: number): number[] {
+  const rough = Math.max(max - min, 1) / 4;
+  const pow = 10 ** Math.floor(Math.log10(Math.max(rough, 1)));
+  let step = 10 * pow;
+  for (const base of [1, 2, 2.5, 5, 10]) {
+    if (base * pow >= rough) {
+      step = base * pow;
+      break;
+    }
+  }
+  const start = Math.floor(min / step) * step;
+  const end = Math.ceil(max / step) * step;
+  const ticks: number[] = [];
+  for (let value = start; value <= end + step * 0.01; value += step) ticks.push(Math.round(value));
+  if (min < 0 && max > 0 && !ticks.includes(0)) ticks.push(0);
+  return [...new Set(ticks)].sort((a, b) => a - b);
 }
 
 function moneyTick(value: number): string {

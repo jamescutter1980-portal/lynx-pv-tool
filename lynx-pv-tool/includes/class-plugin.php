@@ -53,8 +53,43 @@ class Lynx_Pv_Tool_Plugin {
         $installed = get_option('lynx_pv_tool_db_version');
         if ($installed !== LYNX_PV_TOOL_DB_VERSION) {
             self::install_tables();
+            $settings = get_option('lynx_pv_tool_settings', array());
+            if (is_array($settings)) {
+                update_option('lynx_pv_tool_settings', self::ship_confirmed_defaults($settings));
+            }
             update_option('lynx_pv_tool_db_version', LYNX_PV_TOOL_DB_VERSION);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $settings
+     * @return array<string, mixed>
+     */
+    public static function ship_confirmed_defaults($settings) {
+        if (trim((string) ($settings['carbon_kg_per_kwh'] ?? '')) === '') {
+            $settings['carbon_kg_per_kwh'] = Lynx_Pv_Tool_Economics::CARBON_FACTOR;
+            $settings['carbon_year'] = Lynx_Pv_Tool_Economics::CARBON_YEAR;
+            $settings['carbon_source'] = Lynx_Pv_Tool_Economics::CARBON_SOURCE;
+            $settings['show_carbon'] = 1;
+        }
+        if (trim((string) ($settings['retention_days'] ?? '')) === '') {
+            $settings['retention_days'] = 'indefinite';
+        }
+        if (($settings['indicative_roof_rates'] ?? '') !== '1') {
+            $rates = array(
+                'roof_gbp_tile_slate' => Lynx_Pv_Tool_Economics::ROOF_TILE,
+                'roof_gbp_trapezoidal' => Lynx_Pv_Tool_Economics::ROOF_TRAPEZOIDAL,
+                'roof_gbp_standing_seam' => Lynx_Pv_Tool_Economics::ROOF_STANDING,
+                'roof_gbp_flat' => Lynx_Pv_Tool_Economics::ROOF_FLAT,
+            );
+            foreach ($rates as $key => $value) {
+                if (trim((string) ($settings[$key] ?? '')) === '') {
+                    $settings[$key] = $value;
+                }
+            }
+            $settings['indicative_roof_rates'] = '1';
+        }
+        return $settings;
     }
 
     public static function install_tables() {

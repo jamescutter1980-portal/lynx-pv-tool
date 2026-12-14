@@ -18,6 +18,7 @@ export interface PublicConfig {
   copyVersion: string;
   privacyNoticeUrl: string;
   privacyNoticeVersion: string;
+  termsOfUseUrl?: string;
   consultationUrl: string;
   contactPath: string;
   toolTitle: string;
@@ -30,6 +31,9 @@ export interface PublicConfig {
   };
   contact: { email?: string; phone?: string };
   mapStyleUrl: string;
+  tiles?: import('./map/tiles').TileConfig;
+  turnstileSiteKey?: string;
+  demoMode?: boolean;
   wordingHashes: { privacy: string; marketing: string; nzc: string };
   fonts: { regular: string; semibold: string; bold: string };
   logos?: {

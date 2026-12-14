@@ -1,5 +1,5 @@
 {
-  "version": "0.2.0",
+  "version": "0.7.0",
   "assumptions": {
     "pvgis.lossPercent": {
       "value": 14,
@@ -46,14 +46,23 @@
       "status": "tbc",
       "approvedBy": null
     },
-    "module.wattPeak": {
-      "value": null,
-      "unit": "Wp",
-      "source": "Lynx standard module datasheet",
+    "module.name": {
+      "value": "Longi LR7-60HVD 540M or similar",
+      "unit": "",
+      "source": "Lynx design figure, N. Kennedy, Dec 2026",
       "sourceUrl": null,
-      "retrieved": null,
-      "status": "tbc",
-      "approvedBy": null
+      "retrieved": "2026-12-14",
+      "status": "confirmed",
+      "approvedBy": "N. Kennedy"
+    },
+    "module.wattPeak": {
+      "value": 540,
+      "unit": "Wp",
+      "source": "Lynx design figure, N. Kennedy, Dec 2026. Longi LR7-60HVD 540M or similar.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-14",
+      "status": "confirmed",
+      "approvedBy": "N. Kennedy"
     },
     "module.widthMm": {
       "value": null,
@@ -101,13 +110,13 @@
       "approvedBy": null
     },
     "layout.edgeSetbackM": {
-      "value": null,
+      "value": 0.5,
       "unit": "m",
-      "source": "Lynx engineering design allowance (PVF-Q15)",
+      "source": "Lynx design figure, N. Kennedy, Dec 2026. Modules stay this far from every roof edge.",
       "sourceUrl": null,
-      "retrieved": null,
-      "status": "tbc",
-      "approvedBy": null
+      "retrieved": "2026-12-14",
+      "status": "confirmed",
+      "approvedBy": "N. Kennedy"
     },
     "layout.obstructionSetbackM": {
       "value": null,
@@ -119,20 +128,47 @@
       "approvedBy": null
     },
     "layout.flatTiltSouthDeg": {
-      "value": null,
+      "value": 10,
       "unit": "°",
-      "source": "Lynx engineering flat-roof racking tilt (PVF-Q15)",
+      "source": "Lynx design figure, N. Kennedy, Dec 2026",
       "sourceUrl": null,
-      "retrieved": null,
+      "retrieved": "2026-12-14",
+      "status": "confirmed",
+      "approvedBy": "N. Kennedy"
+    },
+    "layout.flatTiltEastWestDeg": {
+      "value": 10,
+      "unit": "°",
+      "source": "Lynx design figure, N. Kennedy, Dec 2026",
+      "sourceUrl": null,
+      "retrieved": "2026-12-14",
+      "status": "confirmed",
+      "approvedBy": "N. Kennedy"
+    },
+    "layout.flatSouthRowGapMm": {
+      "value": 500,
+      "unit": "mm",
+      "source": "Lynx design figure, N. Kennedy, Dec 2026. 500 mm between rows, on the long edge of the modules.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-14",
+      "status": "confirmed",
+      "approvedBy": "N. Kennedy"
+    },
+    "layout.flatEastWestSpacingMm": {
+      "value": 200,
+      "unit": "mm",
+      "source": "Lynx design figure, N. Kennedy, Dec 2026. His words: 200mm spacing, 100mm spacing on the long edge. Stored as two editable values for him to confirm.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-14",
       "status": "tbc",
       "approvedBy": null
     },
-    "layout.flatTiltEastWestDeg": {
-      "value": null,
-      "unit": "°",
-      "source": "Lynx engineering flat-roof east-west tilt (PVF-Q15)",
+    "layout.flatEastWestLongEdgeMm": {
+      "value": 100,
+      "unit": "mm",
+      "source": "Lynx design figure, N. Kennedy, Dec 2026. His words: 200mm spacing, 100mm spacing on the long edge. Stored as two editable values for him to confirm.",
       "sourceUrl": null,
-      "retrieved": null,
+      "retrieved": "2026-12-14",
       "status": "tbc",
       "approvedBy": null
     },
@@ -146,13 +182,13 @@
       "approvedBy": null
     },
     "layout.workingKwpPerM2": {
-      "value": 0.18,
+      "value": 0.235,
       "unit": "kWp/m²",
-      "source": "Working default so a roof area can be turned into a system size and generation can be shown before a panel density is saved in the settings. 0.18 kWp per square metre is 180 watts per square metre, the same round figure as the example cost file. It is not a Lynx module layout. Matt Shaw to confirm.",
+      "source": "Lynx design figure, N. Kennedy, Dec 2026",
       "sourceUrl": null,
-      "retrieved": "2026-12-06",
-      "status": "tbc",
-      "approvedBy": null
+      "retrieved": "2026-12-14",
+      "status": "confirmed",
+      "approvedBy": "N. Kennedy"
     },
     "layout.performanceGuardCells": {
       "value": 20000,
@@ -218,13 +254,13 @@
       "approvedBy": null
     },
     "carbon.factor": {
-      "value": null,
+      "value": 0.177,
       "unit": "kgCO2e/kWh",
-      "source": "DESNZ GHG conversion factors (year to be confirmed)",
-      "sourceUrl": null,
-      "retrieved": null,
-      "status": "tbc",
-      "approvedBy": null
+      "source": "DESNZ greenhouse gas reporting conversion factors 2025. UK electricity generated, 0.177 kg CO2e per kWh. The 2025 factors use 2023 grid data and were published on 10 June 2025. Matt Shaw confirmed this figure is shown. It can be edited in the plugin settings.",
+      "sourceUrl": "https://www.gov.uk/government/publications/greenhouse-gas-reporting-conversion-factors-2025",
+      "retrieved": "2026-12-09",
+      "status": "confirmed",
+      "approvedBy": "Matt Shaw"
     },
     "tariff.escalation": {
       "value": 0,
@@ -433,6 +469,42 @@
       "status": "tbc",
       "approvedBy": null
     },
+    "profile.defaultDaysPerWeek": {
+      "value": 5,
+      "unit": "days",
+      "source": "Starting operating week used when the visitor has not entered one. Weekdays, 08:00 to 18:00. It can be changed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-09",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.defaultHourStart": {
+      "value": 8,
+      "unit": "hour",
+      "source": "Starting operating day. It can be changed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-09",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.defaultHourEnd": {
+      "value": 18,
+      "unit": "hour",
+      "source": "Starting operating day. It can be changed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-09",
+      "status": "tbc",
+      "approvedBy": null
+    },
+    "profile.defaultWeekendPercent": {
+      "value": 0,
+      "unit": "%",
+      "source": "Starting weekend use when the visitor has not entered one. Closed days. It can be changed.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-09",
+      "status": "tbc",
+      "approvedBy": null
+    },
     "profile.baseLoadFraction": {
       "value": null,
       "unit": "fraction",
@@ -442,12 +514,21 @@
       "status": "tbc",
       "approvedBy": null
     },
-    "profile.dayToDaySpread": {
-      "value": 0.6,
+    "profile.exportShare": {
+      "value": 0.1,
       "unit": "fraction",
-      "source": "Day-to-day spread used when generation is matched to load. Half the days of a month are taken at 1 plus this fraction of the month's average day and half at 1 minus it, because bright days export more and dull days generate less. 0.6 keeps the typical-day split within about 2 percentage points, on average, of an hour-by-hour match on five years of PVGIS hourly data (2016 to 2020) at five UK sites and facings: docs/self-consumption-check.md. Unset, every day is the average day. Lynx engineering to confirm.",
+      "source": "Lynx design figure, N. Kennedy, Dec 2026. 10 percent of generation is exported and 90 percent is used on site. Editable. It replaces the bright and dull day spread.",
       "sourceUrl": null,
-      "retrieved": "2026-12-05",
+      "retrieved": "2026-12-14",
+      "status": "confirmed",
+      "approvedBy": "N. Kennedy"
+    },
+    "profile.dayToDaySpread": {
+      "value": null,
+      "unit": "fraction",
+      "source": "Not used. N. Kennedy, Dec 2026, replaced the bright and dull day spread with profile.exportShare.",
+      "sourceUrl": null,
+      "retrieved": "2026-12-14",
       "status": "tbc",
       "approvedBy": null
     },

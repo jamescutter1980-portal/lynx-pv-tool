@@ -1,6 +1,10 @@
 # Self-consumption check
 
-The tool splits a year of generation into the part used on site and the part exported. It does that by matching typical days against the hours the visitor enters. It does not use an hourly PVGIS series.
+The tool no longer uses this day-by-day comparison for the figures a visitor sees. N. Kennedy, 14 December 2026, set a fixed export share of 10 percent (`profile.exportShare`). The notes below record the earlier comparison.
+
+## Earlier comparison
+
+The comparison below matched typical days against the hours a visitor entered. It did not use an hourly PVGIS series.
 
 This note records how that split compares with an hour-by-hour match, and why the method changed on 5 December 2026.
 

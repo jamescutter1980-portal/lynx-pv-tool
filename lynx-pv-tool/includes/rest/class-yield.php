@@ -1,6 +1,7 @@
 <?php
 /**
- * PVGIS 5.3 proxy. A failed call is never cached and never replaced with another figure.
+ * PVGIS 5.3 proxy. A failed call is never cached. It is replaced only in demo mode,
+ * with the bundled Warrington month, and that replacement is not cached.
  *
  * @package LynxPvTool
  */
@@ -27,6 +28,7 @@ class Lynx_Pv_Tool_Yield {
             return Lynx_Pv_Tool_Rest::error(Lynx_Pv_Tool_Content::text('api.pvgis'), 400, 'invalid_yield');
         }
         $bounds = Lynx_Pv_Tool_Schema::bounds_from(Lynx_Pv_Tool_Content::assumptions());
+        $demo = Lynx_Pv_Tool_Demo::enabled();
         $deadline = microtime(true) + self::BUDGET_SECONDS;
         $results = array();
         foreach ($planes as $plane) {
@@ -43,28 +45,34 @@ class Lynx_Pv_Tool_Yield {
             $material = Lynx_Pv_Tool_Schema::yield_cache_material($query);
             $key = Lynx_Pv_Tool_Cache::key(Lynx_Pv_Tool_Cache::YLD, $material);
             $cached = Lynx_Pv_Tool_Cache::get($key);
-            if (is_array($cached) && isset($cached['eY'])) {
+            if (is_array($cached) && isset($cached['eY']) && empty($cached['sample'])) {
                 $results[] = Lynx_Pv_Tool_Schema::scale_pvgis($cached, $requested_peak);
                 continue;
             }
             // A plane that is not cached costs a call to PVGIS. Each call is counted against the
             // visitor, and a request stops asking once its time is up, so one visitor cannot hold
             // the site's PHP workers. Planes already answered are cached, so asking again carries on.
-            if (microtime(true) >= $deadline) {
+            $parsed = null;
+            $blocked = microtime(true) >= $deadline;
+            if (!$blocked) {
+                $upstream = Lynx_Pv_Tool_Rest::limit('pvgis');
+                $blocked = $upstream instanceof WP_REST_Response;
+            }
+            if (!$blocked) {
+                $fetched = self::fetch(Lynx_Pv_Tool_Schema::pvgis_url($query), $deadline);
+                if (!empty($fetched['ok'])) {
+                    $parsed = $fetched['data'];
+                }
+            }
+            $chosen = Lynx_Pv_Tool_Demo::after_fetch($demo, $parsed);
+            if ($chosen === null) {
                 return Lynx_Pv_Tool_Rest::error(Lynx_Pv_Tool_Content::text('api.pvgis'), 502, 'pvgis_unavailable');
             }
-            $upstream = Lynx_Pv_Tool_Rest::limit('pvgis');
-            if ($upstream instanceof WP_REST_Response) {
-                return $upstream;
+            if (empty($chosen['sample'])) {
+                $chosen['request'] = $query;
+                Lynx_Pv_Tool_Cache::set($key, $chosen, Lynx_Pv_Tool_Cache::TTL);
             }
-            $fetched = self::fetch(Lynx_Pv_Tool_Schema::pvgis_url($query), $deadline);
-            if (empty($fetched['ok'])) {
-                return Lynx_Pv_Tool_Rest::error(Lynx_Pv_Tool_Content::text('api.pvgis'), 502, 'pvgis_unavailable');
-            }
-            $payload = $fetched['data'];
-            $payload['request'] = $query;
-            Lynx_Pv_Tool_Cache::set($key, $payload, Lynx_Pv_Tool_Cache::TTL);
-            $results[] = Lynx_Pv_Tool_Schema::scale_pvgis($payload, $requested_peak);
+            $results[] = Lynx_Pv_Tool_Schema::scale_pvgis($chosen, $requested_peak);
         }
         return new WP_REST_Response(array('planes' => $results), 200);
     }

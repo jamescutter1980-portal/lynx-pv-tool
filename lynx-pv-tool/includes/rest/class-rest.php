@@ -167,6 +167,15 @@ class Lynx_Pv_Tool_Rest {
         );
         register_rest_route(
             'lynx-pv-tool/v1',
+            '/tiles/(?P<layer>[a-z]+)/(?P<z>\d+)/(?P<x>\d+)/(?P<y>\d+)',
+            array(
+                'methods' => 'GET',
+                'callback' => array('Lynx_Pv_Tool_Tiles', 'serve'),
+                'permission_callback' => '__return_true',
+            )
+        );
+        register_rest_route(
+            'lynx-pv-tool/v1',
             '/cache/purge',
             array(
                 'methods' => 'POST',
@@ -277,7 +286,8 @@ class Lynx_Pv_Tool_Rest {
      * @return mixed
      */
     public static function no_store($result, $server, $request) {
-        if ($result instanceof WP_REST_Response && strpos($request->get_route(), '/lynx-pv-tool/') === 0) {
+        $route = $request->get_route();
+        if ($result instanceof WP_REST_Response && strpos($route, '/lynx-pv-tool/') === 0 && strpos($route, '/tiles/') !== 0 && strpos($route, '/lynx-pv-tool/v1/tiles/') === false) {
             $result->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
         }
         return $result;

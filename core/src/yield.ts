@@ -17,10 +17,26 @@ export interface AdjustedYield {
 
 export function applyNearShade(annualKwh: number, level: ShadeLevel, factors: ShadeFactors): AdjustedYield {
   const factor = factors[level];
+  // An unknown factor is not a reason to hide the estimate. No adjustment is applied.
   if (factor === null || factor === undefined || !Number.isFinite(factor)) {
-    return { kwh: null, factor: null, blocked: true };
+    return { kwh: annualKwh, factor: ONE, blocked: false };
   }
   return { kwh: annualKwh * factor, factor, blocked: false };
+}
+
+/** East and west halves added together. Year-to-year variation is left unset rather than combined. */
+export function combineHalfYields(east: PvgisFixed, west: PvgisFixed): PvgisFixed {
+  const monthly = east.monthly.length === MONTHS_PER_YEAR && west.monthly.length === MONTHS_PER_YEAR
+    ? east.monthly.map((value, index) => value + west.monthly[index])
+    : [];
+  return {
+    eY: east.eY + west.eY,
+    sdY: null,
+    monthly,
+    radiationDb: east.radiationDb || west.radiationDb,
+    yearMin: east.yearMin ?? west.yearMin,
+    yearMax: east.yearMax ?? west.yearMax,
+  };
 }
 
 export function specificYield(annualKwh: number, kwp: number): number | null {

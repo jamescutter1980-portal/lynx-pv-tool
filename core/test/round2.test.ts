@@ -77,7 +77,7 @@ describe('net and gross saving', () => {
     expect(net.cumulativeNetLow).toBeCloseTo(220 - 1500, 5);
     expect(net.cumulativeNetHigh).toBeCloseTo(220 - 1000, 5);
     const netLines = costLines(copy, economics(), net, state());
-    expect(netLines.cumulativeLabel).toBe('25-year net saving');
+    expect(netLines.cumulativeLabel).toBe('25-year net saving (after installation cost)');
     expect(netLines.cumulative).toContain('£');
     expect(netLines.showMoney).toBe(true);
   });
@@ -104,9 +104,33 @@ describe('one used-on-site share', () => {
     expect(result.split).toBe('profile');
     expect(result.selfKwh).toBeCloseTo(400, 5);
     expect(result.year1Saving).toBeCloseTo(400 * 0.2 + 600 * 0.05, 5);
-    const lines = costLines(copy, economics({ selfPercent: 10 }), result, state());
-    expect(lines.tariff.join(' ')).toContain('operating hours');
-    expect(lines.tariff.join(' ')).not.toContain('10 percent');
+    const lines = costLines(copy, economics({ selfPercent: 10, exportShare: 0.1 }), result, state());
+    expect(lines.tariff.join(' ')).toContain('We assume 10% of generation is exported');
+    expect(result.year1Saving).not.toBeCloseTo(1000 * 0.1 * 0.2 + 1000 * 0.9 * 0.05, 5);
+  });
+
+  it('changes the export sentence when the admin export share changes', () => {
+    const result = projectCosts({
+      annualKwh: 1000,
+      kwp: 10,
+      profileSelfKwh: 900,
+      profileExportKwh: 100,
+      selfPercent: null,
+      importGbp: 0.28,
+      exportGbp: 0.09,
+      inflationPercent: 0,
+      degradationPercent: 0,
+      years: 1,
+      omPerKwp: 0,
+      bands: edges.map((band) => ({ ...band, lowPerKwp: null, highPerKwp: null })),
+      userCapex: null,
+      carbonKgPerKwh: null,
+    });
+    const ten = costLines(copy, economics({ exportShare: 0.1 }), result, state()).tariff.join(' ');
+    const twenty = costLines(copy, economics({ exportShare: 0.2 }), result, state()).tariff.join(' ');
+    expect(ten).toContain('We assume 10% of generation is exported');
+    expect(twenty).toContain('We assume 20% of generation is exported');
+    expect(twenty).not.toContain('We assume 10% of generation is exported');
   });
 });
 
@@ -114,7 +138,7 @@ describe('figures before cost settings', () => {
   it('shows generation and used-on-site from the working density and leaves money out', () => {
     const density = panelDensity(null, assumptions);
     expect(density.workingDefault).toBe(true);
-    expect(density.kwpPerM2).toBeCloseTo(0.18, 5);
+    expect(density.kwpPerM2).toBeCloseTo(0.235, 5);
     const draft = state({
       lat: 53.39,
       lon: -2.59,
@@ -137,7 +161,7 @@ describe('figures before cost settings', () => {
       weekendUsePercent: '0',
     });
     const prepared = preparePlanes(draft, assumptions, density.kwpPerM2);
-    expect(prepared[0].kwp).toBeCloseTo(90, 5);
+    expect(prepared[0].kwp).toBeCloseTo(117.5, 5);
     expect(prepared[0].referenceOnly).toBe(false);
     const fixture = JSON.parse(readFileSync(new URL('./fixtures/pvgis-warrington-1kwp.json', import.meta.url), 'utf8'));
     const parsed = parsePvgis(fixture);
@@ -198,6 +222,9 @@ describe('figures before cost settings', () => {
       cumulativeNetLow: null,
       cumulativeNetHigh: null,
       savingBasis: 'none',
+      gridApplies: false,
+      gridGbp: null,
+      pricingBasis: 'none',
     }, draft);
     expect(lines.showMoney).toBe(false);
     expect(view.annualKwh).not.toBeNull();
