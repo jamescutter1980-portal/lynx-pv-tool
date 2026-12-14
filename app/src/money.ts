@@ -194,9 +194,8 @@ export function costLines(copy: CopyTree, economics: Economics, result: ProjectR
   }
   if (result.split === 'setting' && economics.selfPercent !== null) {
     tariff.push(text(copy, 'costs.selfSetting', { value: formatNumber(economics.selfPercent, 0) }));
-  } else if (result.split === 'profile') {
-    const percent = economics.exportShare === null || economics.exportShare === undefined ? null : economics.exportShare * 100;
-    tariff.push(percent === null ? text(copy, 'costs.selfProfile') : text(copy, 'energy.exportShare', { percent: formatNumber(percent, 0) }));
+  } else if (result.split === 'profile' && economics.exportShare !== null && economics.exportShare !== undefined) {
+    tariff.push(text(copy, 'costs.selfProfile', { percent: formatNumber(economics.exportShare * 100, 0) }));
   }
   const visitorImport = state.importRate.trim() !== '';
   if (visitorImport) {

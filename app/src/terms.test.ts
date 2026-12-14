@@ -17,7 +17,7 @@ function config(termsOfUseUrl = ''): PublicConfig {
     restUrl: '/wp-json/lynx-pv-tool/v1/',
     nonce: 'test',
     nonceHeader: 'X-WP-Nonce',
-    pluginVersion: '0.8.0',
+    pluginVersion: '0.8.1',
     assumptionsVersion: assumptions.version,
     copyVersion: copy.version as string,
     privacyNoticeUrl: 'https://lynxsustainablesolutions.co.uk/privacy/',

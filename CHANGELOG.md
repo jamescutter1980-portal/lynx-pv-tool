@@ -2,6 +2,13 @@
 
 Dates are UK time.
 
+## 0.8.1 — 14 December 2026
+
+* The fourth operating profile is labelled "Evening-peak profile". The stored value stays `domestic`.
+* The open-items line says module size, edge setbacks and near-shading allowances are to be confirmed, and that final pricing is confirmed in a formal Lynx proposal.
+* The export sentence uses the admin export share.
+* The Playground blueprint installs `lynx-pv-tool-0.8.1.zip?v=0.8.1`.
+
 ## 0.8.0 — 14 December 2026
 
 * Panel density is 0.235 kWp per square metre. Export is 10 percent of generation and used on site is 90 percent. Both are editable.

@@ -27,7 +27,7 @@ James Cutter confirmed on 2 December 2026 that this tool is commercial only. The
 | PVF-Q9 | Size-band prices still ship empty. They are only the fallback when a roof rate is empty. |
 | PVF-Q10 | O&M per kWp ships empty. The long-term total stays hidden until it is set. |
 | PVF-Q11 | Annual price change ships empty and is not treated as zero. No tariff is prefilled. |
-| PVF-Q12 | Four operating profiles: Weekday operations, 24/7 operations, 7-day operations, Domestic-style profile. The profile is stored, shown and sent with the enquiry. The used-on-site split is a fixed 10 percent export. |
+| PVF-Q12 | Four operating profiles: Weekday operations, 24/7 operations, 7-day operations, Evening-peak profile. The stored key stays `domestic`. The profile is stored, shown and sent with the enquiry. The used-on-site split is a fixed 10 percent export. |
 | PVF-Q13 | Module is Longi LR7-60HVD 540M or similar, 540 Wp. Width, height, degradation and lifetime were not given. Degradation stays 0.5 percent a year and the analysis period stays 25 years, both editable. |
 | PVF-Q14 | System losses start at 14, from the PVGIS example, status to be confirmed, and the visitor can edit them between 5 and 30. |
 | PVF-Q15 | Flat roofs are 10°. South-facing uses 500 mm between rows on the long edge. East/West stores 200 mm and 100 mm as editable values. Edge setbacks and near-shading factors stay empty. |
@@ -125,7 +125,7 @@ Copy for the claims check, added with the 14 December 2026 engineering answers:
 * "Weekday operations"
 * "24/7 operations"
 * "7-day operations"
-* "Domestic-style profile"
+* "Evening-peak profile"
 * "Operating profile"
 * "Have half-hourly data? Share it at consultation for a more accurate result."
 * "We assume {percent}% of generation is exported. Your actual split depends on your half-hourly demand and will be confirmed at consultation."
@@ -147,7 +147,7 @@ Copy for the claims check, added with the 14 December 2026 engineering answers:
 * "The used-on-site and exported areas use the same export share as the rest of the result. The shape follows the PVGIS monthly total. This is not an hourly PVGIS series."
 * "Degrees from horizontal. A pitched roof starts at 35. A flat roof starts at 10."
 * "Kilowatt-peak. Type it if you know it. If you leave it blank, the panel density set for this tool turns the roof area into a system size."
-* "Module size, edge setbacks, near-shading allowances and prices: to be confirmed by Lynx."
+* "Module size, edge setbacks and near-shading allowances: to be confirmed by Lynx. Final pricing is confirmed in a formal Lynx proposal."
 * "Operating profile: {name}."
 * "Flat-roof layout: {name}."
 * "Flat-roof layout"
@@ -176,7 +176,7 @@ Answers applied in 0.8.0.
 * Panel density is 0.235 kWp per square metre, editable, sourced as Lynx design figure, N. Kennedy, Dec 2026.
 * Export is 10 percent of generation. Used on site is 90 percent. The share is editable.
 * Module is Longi LR7-60HVD 540M or similar, 540 Wp.
-* Operating profiles are Weekday operations, 24/7 operations, 7-day operations and Domestic-style profile.
+* Operating profiles are Weekday operations, 24/7 operations, 7-day operations and Evening-peak profile. The stored value stays `domestic`. Matt has the final say on the label "Evening-peak profile". The shape is Nick's load shape. The tool stays commercial only.
 * Flat roofs are 10°. South-facing rows are 500 mm apart on the long edge. East/West uses two PVGIS halves, azimuth -90 and +90.
 * The battery panel is off on the public tool until an administrator turns it on.
 * Grid connection names G98, G99 and G100. No DC/AC ratio.

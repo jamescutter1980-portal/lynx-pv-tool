@@ -104,9 +104,33 @@ describe('one used-on-site share', () => {
     expect(result.split).toBe('profile');
     expect(result.selfKwh).toBeCloseTo(400, 5);
     expect(result.year1Saving).toBeCloseTo(400 * 0.2 + 600 * 0.05, 5);
-    const lines = costLines(copy, economics({ selfPercent: 10 }), result, state());
-    expect(lines.tariff.join(' ')).toContain('exported');
+    const lines = costLines(copy, economics({ selfPercent: 10, exportShare: 0.1 }), result, state());
+    expect(lines.tariff.join(' ')).toContain('We assume 10% of generation is exported');
     expect(result.year1Saving).not.toBeCloseTo(1000 * 0.1 * 0.2 + 1000 * 0.9 * 0.05, 5);
+  });
+
+  it('changes the export sentence when the admin export share changes', () => {
+    const result = projectCosts({
+      annualKwh: 1000,
+      kwp: 10,
+      profileSelfKwh: 900,
+      profileExportKwh: 100,
+      selfPercent: null,
+      importGbp: 0.28,
+      exportGbp: 0.09,
+      inflationPercent: 0,
+      degradationPercent: 0,
+      years: 1,
+      omPerKwp: 0,
+      bands: edges.map((band) => ({ ...band, lowPerKwp: null, highPerKwp: null })),
+      userCapex: null,
+      carbonKgPerKwh: null,
+    });
+    const ten = costLines(copy, economics({ exportShare: 0.1 }), result, state()).tariff.join(' ');
+    const twenty = costLines(copy, economics({ exportShare: 0.2 }), result, state()).tariff.join(' ');
+    expect(ten).toContain('We assume 10% of generation is exported');
+    expect(twenty).toContain('We assume 20% of generation is exported');
+    expect(twenty).not.toContain('We assume 10% of generation is exported');
   });
 });
 

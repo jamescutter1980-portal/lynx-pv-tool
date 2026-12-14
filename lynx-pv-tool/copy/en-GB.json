@@ -1,5 +1,5 @@
 {
-  "version": "0.8.0",
+  "version": "0.8.1",
   "locale": "en-GB",
   "toolName": "Solar PV feasibility and design tool",
   "brandName": "Lynx Sustainable Solutions",
@@ -233,7 +233,7 @@
     "weekday": "Weekday operations",
     "always": "24/7 operations",
     "sevenday": "7-day operations",
-    "domestic": "Domestic-style profile",
+    "domestic": "Evening-peak profile",
     "halfHourly": "Have half-hourly data? Share it at consultation for a more accurate result."
   },
   "design": {
@@ -327,7 +327,7 @@
       "halfHourly": "Have half-hourly data? Share it at consultation for a more accurate result.",
       "escalation": "Price change: today's prices. A yearly change is still to be confirmed by Lynx.",
       "carbon": "Carbon factor: {value} kg CO2e per kWh (DESNZ 2025, 2023 grid data)",
-      "unset": "Module size, edge setbacks, near-shading allowances and prices: to be confirmed by Lynx."
+      "unset": "Module size, edge setbacks and near-shading allowances: to be confirmed by Lynx. Final pricing is confirmed in a formal Lynx proposal."
     },
     "source": "Source",
     "showTable": "Show as table",
@@ -408,7 +408,7 @@
     "breakevenYear": "The midpoint cash flow crosses zero in year {year}.",
     "yourCost": "using the cost you entered, which is not a Lynx price",
     "selfSetting": "Self-consumption assumption: {value} percent of annual generation.",
-    "selfProfile": "We assume 10% of generation is exported. Your actual split depends on your half-hourly demand and will be confirmed at consultation.",
+    "selfProfile": "We assume {percent}% of generation is exported. Your actual split depends on your half-hourly demand and will be confirmed at consultation.",
     "rateVisitor": "Import price: {value}, the rate you entered.",
     "rateSetting": "Import price set for this tool: {value} pence per kWh.",
     "exportSetting": "Export price set for this tool: {value} pence per kWh.",
