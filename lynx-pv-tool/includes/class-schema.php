@@ -449,6 +449,7 @@ class Lynx_Pv_Tool_Schema {
             'year1Saving' => self::plain($raw['year1Saving'] ?? '', 60),
             'costRange' => self::plain($raw['costRange'] ?? '', 80),
             'battery' => self::plain($raw['battery'] ?? '', 40),
+            'profile' => self::plain($raw['profile'] ?? '', 80),
         );
     }
 

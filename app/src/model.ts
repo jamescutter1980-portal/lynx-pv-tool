@@ -1,4 +1,4 @@
-import { assess, compassToPvgis, layoutModules, longestEdgeBearing, moduleFromAssumptions, numberFrom, planAreaM2, type AssumptionsFile, type Assessment, type ShadeLevel } from '../../core/src/index';
+import { assess, compassToPvgis, combineHalfYields, layoutModules, longestEdgeBearing, moduleFromAssumptions, numberFrom, parsePvgis, planAreaM2, type AssumptionsFile, type Assessment, type ModuleSize, type ShadeLevel } from '../../core/src/index';
 import type { PlaneDraft, ToolState } from './state';
 
 export interface YieldQuery {
@@ -21,6 +21,7 @@ export interface PlanePrep {
   gapsLabel: 'none' | 'configured' | null;
   layoutStatus: string;
   query: YieldQuery | null;
+  queries: YieldQuery[];
   suggestion: number | null;
   referenceOnly: boolean;
 }
@@ -58,7 +59,7 @@ export function panelDensity(setting: number | null, assumptions: AssumptionsFil
 }
 
 export function preparePlanes(state: ToolState, assumptions: AssumptionsFile, densityKwpPerM2: number | null = null): PlanePrep[] {
-  const module = moduleFromAssumptions(
+  const baseModule = moduleFromAssumptions(
     numberFrom(assumptions, 'module.widthMm'),
     numberFrom(assumptions, 'module.heightMm'),
     numberFrom(assumptions, 'module.wattPeak'),
@@ -76,6 +77,8 @@ export function preparePlanes(state: ToolState, assumptions: AssumptionsFile, de
   return state.planes.map((plane, index) => {
     const area = areas[index];
     const ring = plane.mode === 'draw' && plane.vertices.length >= 3 ? plane.vertices : null;
+    const eastWest = !pitched(plane.mount) && plane.flatLayout === 'eastWest';
+    const module = flatModule(baseModule, assumptions, !pitched(plane.mount), eastWest);
     const layout = ring ? layoutModules(ring, [], numberOrNull(plane.orientation) ?? 180, module, guard) : null;
     let kwp = layout && layout.kwp !== null ? layout.kwp : null;
     if (kwp === null && userTotal !== null && userTotal > 0 && area && areaSum > 0) {
@@ -89,20 +92,27 @@ export function preparePlanes(state: ToolState, assumptions: AssumptionsFile, de
     const mountValue = pitched(plane.mount) ? assumptions.assumptions['mounting.pitched']?.value : assumptions.assumptions['mounting.flat']?.value;
     const mounting = mountValue === 'free' || mountValue === 'building' ? mountValue : null;
     const sizeKnown = kwp !== null && kwp > 0;
-    const query: YieldQuery | null =
-      state.lat !== null && state.lon !== null && pitch !== null && orientation !== null && loss !== null && mounting && plane.mount
+    const peak = sizeKnown && kwp !== null ? kwp : 1;
+    const baseQuery: YieldQuery | null =
+      state.lat !== null && state.lon !== null && pitch !== null && loss !== null && mounting && plane.mount && (eastWest || orientation !== null)
         ? {
             lat: state.lat,
             lon: state.lon,
-            peakpower: sizeKnown && kwp !== null ? kwp : 1,
+            peakpower: peak,
             loss,
             angle: pitch,
-            aspect: compassToPvgis(orientation),
+            aspect: compassToPvgis(orientation ?? 180),
             mountingplace: mounting,
             pvtechchoice: tech,
             usehorizon: horizon,
           }
         : null;
+    const queries = eastWest && baseQuery
+      ? [yieldQuery(baseQuery, peak / 2, compassToPvgis(90)), yieldQuery(baseQuery, peak / 2, compassToPvgis(270))]
+      : baseQuery
+        ? [baseQuery]
+        : [];
+    const query = queries[0] ?? null;
     return {
       draft: plane,
       area,
@@ -111,10 +121,51 @@ export function preparePlanes(state: ToolState, assumptions: AssumptionsFile, de
       gapsLabel: layout?.gapsLabel ?? null,
       layoutStatus: layout?.status ?? (module ? 'no_geometry' : 'module_unconfigured'),
       query,
+      queries,
       suggestion: ring ? longestEdgeBearing(ring) : null,
       referenceOnly: query !== null && !sizeKnown,
     };
   });
+}
+
+function yieldQuery(base: YieldQuery, peakpower: number, aspect: number): YieldQuery {
+  return { ...base, peakpower, aspect };
+}
+
+/** Row spacing is applied once a module size exists. Until then the density sets the system size. */
+function flatModule(module: ModuleSize | null, assumptions: AssumptionsFile, flat: boolean, eastWest: boolean): ModuleSize | null {
+  if (!module || !flat) return module;
+  const mm = (key: string) => {
+    const value = numberFrom(assumptions, key);
+    return value !== null && value > 0 ? value / 1000 : module.gapYM;
+  };
+  if (eastWest) {
+    return {
+      ...module,
+      gapXM: mm('layout.flatEastWestSpacingMm'),
+      gapYM: mm('layout.flatEastWestLongEdgeMm'),
+    };
+  }
+  return { ...module, gapYM: mm('layout.flatSouthRowGapMm') };
+}
+
+/** Turn one east half and one west half back into a single plane yield. */
+export function collapsePlaneYields(prepared: PlanePrep[], rows: Array<Record<string, unknown> | null>): Array<Record<string, unknown> | null> {
+  const out: Array<Record<string, unknown> | null> = [];
+  let cursor = 0;
+  for (const plane of prepared) {
+    const count = Math.max(plane.queries.length, 1);
+    const slice = rows.slice(cursor, cursor + (plane.queries.length === 0 ? 0 : count));
+    cursor += plane.queries.length;
+    if (plane.queries.length === 2) {
+      const east = parsePvgis(slice[0]);
+      const west = parsePvgis(slice[1]);
+      out.push(east && west ? { ...combineHalfYields(east, west) } : null);
+    } else {
+      out.push(slice[0] ?? null);
+    }
+  }
+  return out;
 }
 
 /** Unknown near shading does not stop the estimate. No adjustment is applied instead. */
@@ -157,7 +208,7 @@ export function buildAssessment(
   yields: Array<Record<string, unknown> | null>,
   flags: { showPayback: boolean; showCarbon: boolean },
   densityKwpPerM2: number | null = null,
-  usageOverride?: Partial<UsageDefaults> & { nearShadeNone?: number | null },
+  usageOverride?: Partial<UsageDefaults> & { nearShadeNone?: number | null; exportShare?: number | null },
 ): Assessment {
   const usage = usageDefaultsFrom(assumptions, usageOverride);
   const shade = usageOverride?.nearShadeNone;
@@ -206,6 +257,7 @@ export function buildAssessment(
     hourStart: numberOrNull(state.hourStart) ?? usage.hourStart,
     hourEnd: numberOrNull(state.hourEnd) ?? usage.hourEnd,
     weekendUsePercent: numberOrNull(state.weekendUsePercent) ?? usage.weekendPercent,
+    exportShare: usageOverride?.exportShare === undefined ? numberFrom(file, 'profile.exportShare') : usageOverride.exportShare,
     userCapex: numberOrNull(state.userCapex),
     showPayback: flags.showPayback,
     showCarbon: flags.showCarbon,

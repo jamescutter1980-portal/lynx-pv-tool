@@ -197,7 +197,9 @@ class PluginTest extends TestCase {
         $this->assertStringContainsString('formal Lynx proposal', $config['economics']['figuresNote']);
         $this->assertStringNotContainsString('1500', $encoded);
         $this->assertStringNotContainsString('800', $encoded);
-        $this->assertNull($config['economics']['kwpPerM2']);
+        $this->assertEqualsWithDelta(0.235, $config['economics']['kwpPerM2'], 0.0001);
+        $this->assertEqualsWithDelta(0.1, $config['economics']['exportShare'], 0.0001);
+        $this->assertFalse($config['economics']['batteryEnabled']);
         $this->assertNull($config['economics']['omPerKwp']);
         $this->assertSame(0.177, $config['economics']['carbonKgPerKwh']);
         $this->assertSame(0.5, $config['economics']['degradationPercent']);

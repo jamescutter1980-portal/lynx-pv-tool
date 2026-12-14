@@ -1,5 +1,5 @@
 import { numberFrom, type AssumptionsFile } from './assumptions';
-import { typicalDayBalance, type BalanceResult } from './balance';
+import { fixedExportSplit, typicalDayBalance, type BalanceResult } from './balance';
 import { rateConfidence, type ConfidenceResult } from './confidence';
 import { resolvePayback } from './finance';
 import { yearOne } from './finance';
@@ -71,6 +71,8 @@ export function assess(input: {
   hourStart: number | null;
   hourEnd: number | null;
   weekendUsePercent: number | null;
+  /** Fraction of generation that is exported. When set, it replaces the day-by-day split. */
+  exportShare?: number | null;
   userCapex: number | null;
   showPayback: boolean;
   showCarbon: boolean;
@@ -193,7 +195,7 @@ export function assess(input: {
     monthlyKnown &&
     annualKwh !== null;
 
-  const balance = patternReady
+  const hourly = patternReady
     ? typicalDayBalance({
         monthlyGenerationKwh: monthly,
         annualGenerationKwh: annualKwh as number,
@@ -206,9 +208,14 @@ export function assess(input: {
           weekendUsePercent: input.weekendUsePercent as number,
         },
         baseLoadFraction: numberFrom(input.assumptions, 'profile.baseLoadFraction'),
-        dayToDaySpread: numberFrom(input.assumptions, 'profile.dayToDaySpread'),
+        dayToDaySpread: null,
       })
     : null;
+  const exportShare = input.exportShare === undefined ? numberFrom(input.assumptions, 'profile.exportShare') : input.exportShare;
+  const fixed = hourly && exportShare !== null ? fixedExportSplit(hourly.generationKwh, exportShare) : null;
+  const balance = hourly && fixed
+    ? { ...hourly, method: 'fixed-export-share' as const, selfConsumedKwh: fixed.selfConsumedKwh, exportedKwh: fixed.exportedKwh }
+    : hourly;
 
   const money =
     balance && input.importRate !== null

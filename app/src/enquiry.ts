@@ -11,6 +11,7 @@ export interface EnquiryFigures {
   year1Saving: string;
   costRange: string;
   battery: string;
+  profile: string;
 }
 
 export interface EnquiryDraft extends EnquiryFigures {
@@ -28,6 +29,7 @@ export function emptyEnquiry(): EnquiryDraft {
     year1Saving: '',
     costRange: '',
     battery: '',
+    profile: '',
     showBattery: false,
   };
 }
@@ -59,6 +61,7 @@ export function buildEnquiryFigures(input: {
   batteryOn: boolean;
   batteryKwh: number | null;
   batteryOffLabel: string;
+  profile: string;
 }): EnquiryDraft {
   const battery = !input.batteryShown
     ? ''
@@ -75,6 +78,7 @@ export function buildEnquiryFigures(input: {
     year1Saving: input.year1Saving.trim(),
     costRange: input.costRange.trim(),
     battery,
+    profile: input.profile.trim(),
     showBattery: input.batteryShown,
   };
 }
@@ -98,6 +102,7 @@ export function enquiryBody(draft: EnquiryDraft): EnquiryFigures {
     year1Saving: draft.year1Saving,
     costRange: draft.costRange,
     battery: draft.showBattery ? draft.battery : '',
+    profile: draft.profile,
   };
 }
 

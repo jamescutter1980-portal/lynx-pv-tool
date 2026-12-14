@@ -11,7 +11,7 @@ import { indicativeCostText, shownSplit, shownYear1 } from './resultFigures';
 import { termsHref } from './terms';
 import { list, text, type CopyTree } from './i18n';
 import type { MapHandle } from './map/createMap';
-import { annualLoad, buildAssessment, panelDensity, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
+import { annualLoad, buildAssessment, collapsePlaneYields, panelDensity, preparePlanes, rateInPounds, shadeBlocks, type YieldQuery } from './model';
 import type { TileConfig } from './map/tiles';
 import {
   buildEnquiryFigures,
@@ -51,6 +51,8 @@ function defaultSentences(copy: CopyTree, state: ToolState, loadAssumed: boolean
     if (item.id === 'import') return text(copy, 'results.defaultImport', { value: penceLabel(state.importRate || String(economics.importPence ?? 28), state.usePence) });
     if (item.id === 'export') return text(copy, 'results.defaultExport', { value: penceLabel(state.exportRate || String(economics.exportPence ?? 9), state.usePence) });
     if (item.id === 'use') return text(copy, 'results.defaultUse');
+    if (item.id === 'profile') return text(copy, 'results.defaultProfile', { name: text(copy, `profiles.${state.operatingProfile || 'weekday'}`) });
+    if (item.id === 'flatLayout') return text(copy, 'results.defaultFlat', { name: plane?.flatLayout === 'eastWest' ? text(copy, 'plane.flatEastWest') : text(copy, 'plane.flatSouth') });
     return text(copy, 'results.defaultDays', {
       days: state.daysPerWeek || String(economics.profileDays ?? 5),
       start: state.hourStart || String(economics.profileStart ?? 8),
@@ -298,8 +300,8 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   });
 
   useEffect(() => {
-    const queries = prepared.map((plane) => plane.query);
-    if (blocked || queries.some((query) => query === null)) {
+    const queries = prepared.flatMap((plane) => plane.queries);
+    if (blocked || prepared.some((plane) => plane.queries.length === 0)) {
       setYieldRows(prepared.map(() => null));
       setYieldStatus('idle');
       if (!blocked) {
@@ -314,7 +316,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       postYield(config, copy, ready, state, prepared.every((plane) => plane.referenceOnly))
         .then((rows) => {
           if (cancelled) return;
-          setYieldRows(rows);
+          setYieldRows(collapsePlaneYields(prepared, rows));
           setYieldStatus('ok');
           setYieldError('');
           setLive(text(copy, 'live.updated'));
@@ -419,8 +421,9 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       hourEnd: economics.profileEnd ?? undefined,
       weekendPercent: economics.profileWeekend ?? undefined,
       nearShadeNone: economics.nearShadeNoneFactor ?? undefined,
+      exportShare: economics.exportShare,
     }),
-    [state, assumptions, yieldRows, config.flags, density.kwpPerM2, economics.profileDays, economics.profileStart, economics.profileEnd, economics.profileWeekend, economics.nearShadeNoneFactor],
+    [state, assumptions, yieldRows, config.flags, density.kwpPerM2, economics.profileDays, economics.profileStart, economics.profileEnd, economics.profileWeekend, economics.nearShadeNoneFactor, economics.exportShare],
   );
   const [money, setMoney] = useState<ProjectResult>(() => blankProject());
   const quoteKey = JSON.stringify({
@@ -475,7 +478,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
   const figuresShort = economics.figuresNoteShort?.trim() || text(copy, 'costs.figuresShort');
   const figuresFull = economics.figuresNote?.trim() || text(copy, 'costs.figuresFull');
   const battery = useMemo(() => {
-    if (!view.balance || state.lat === null) return null;
+    if (economics.batteryEnabled !== true || !view.balance || state.lat === null) return null;
     const settings = batterySettings(economics);
     const offer = batteryOffer(view.balance.exportedKwh, view.balance.generationKwh, settings);
     const visitorImport = rateInPounds(state.importRate, state.usePence);
@@ -506,7 +509,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       economics,
     });
     return { offer, settings, scenario };
-  }, [view, state.lat, state.importRate, state.exportRate, state.usePence, state.daysPerWeek, state.hourStart, state.hourEnd, state.weekendUsePercent, state.batteryKwh, economics, money, assumptions]);
+  }, [view, state.lat, state.importRate, state.exportRate, state.usePence, state.daysPerWeek, state.hourStart, state.hourEnd, state.weekendUsePercent, state.batteryKwh, economics, money, assumptions, economics.batteryEnabled]);
   const load = annualLoad(state);
   const usageNudge = showUsageNudge(state.annualKwh, view.loadAssumed);
   const batteryShown = Boolean(battery && (battery.offer.triggered || state.batteryAsked || state.batteryOn));
@@ -571,6 +574,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
       batteryOn: state.batteryOn,
       batteryKwh: batteryShown && state.batteryOn && battery?.scenario ? battery.scenario.capacityKwh : null,
       batteryOffLabel: text(copy, 'enquiry.batteryOff'),
+      profile: text(copy, `profiles.${state.operatingProfile || 'weekday'}`),
     });
   }
 
@@ -612,21 +616,16 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
         const pitch = Number(plane.pitch);
         const pitchMax = numberFrom(assumptions, 'geometry.pitchMaxDeg') ?? 70;
         if (plane.pitch.trim() === '' || pitch < 0 || pitch > pitchMax) next[`pitch-${index}`] = text(copy, 'errors.pitch');
+        const eastWest = plane.mount.startsWith('flat') && plane.flatLayout === 'eastWest';
         const orientation = Number(plane.orientation);
-        if (plane.orientation.trim() === '' || orientation < 0 || orientation > 359) next[`orientation-${index}`] = text(copy, 'errors.orientation');
+        if (!eastWest && (plane.orientation.trim() === '' || orientation < 0 || orientation > 359)) next[`orientation-${index}`] = text(copy, 'errors.orientation');
       });
     }
     if (step === 3) {
       const rate = rateInPounds(state.importRate, state.usePence);
       const maxRate = numberFrom(assumptions, 'energy.importRateMax') ?? 2;
       if (rate === null || rate <= 0 || rate > maxRate) next.import = text(copy, 'errors.import');
-      const days = Number(state.daysPerWeek);
-      if (state.daysPerWeek.trim() === '' || days < 1 || days > 7) next.days = text(copy, 'errors.days');
-      const start = Number(state.hourStart);
-      const end = Number(state.hourEnd);
-      if (state.hourStart.trim() === '' || state.hourEnd.trim() === '' || start === end || start < 0 || end > 24) next.hours = text(copy, 'errors.hours');
-      const weekend = Number(state.weekendUsePercent);
-      if (state.weekendUsePercent.trim() === '' || weekend < 0 || weekend > 100) next.weekend = text(copy, 'errors.weekend');
+      if (!state.operatingProfile) next.profile = text(copy, 'errors.profile');
     }
     if (step === 4 && !state.ppaNeeded) next.ppa = text(copy, 'errors.ppa');
     return next;
@@ -789,6 +788,8 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
         { label: text(copy, 'plane.pitch'), value: plane?.pitch ? `${plane.pitch}°` : text(copy, 'tbc.consultation') },
         { label: text(copy, 'plane.mount'), value: plane?.mount ? text(copy, `mounts.${plane.mount}`) : text(copy, 'tbc.consultation') },
         { label: text(copy, 'results.size'), value: view.kwp === null ? text(copy, 'tbc.consultation') : `${formatNumber(view.kwp, 1)} kWp` },
+        { label: text(copy, 'profiles.label'), value: text(copy, `profiles.${state.operatingProfile || 'weekday'}`) },
+        { label: 'Module', value: text(copy, 'results.assumptionLines.module', { text: String(assumptions.assumptions['module.name']?.value ?? ''), value: String(numberFrom(assumptions, 'module.wattPeak') ?? '') }).replace(/^Module:\s*/, '') },
       ],
       kpis: [
         { label: text(copy, 'results.size'), value: view.kwp === null ? null : `${formatNumber(view.kwp, 1)} kWp`, hint: text(copy, 'tbc.consultation'), icon: 'sun' },
@@ -1041,7 +1042,12 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                       const mount = event.currentTarget.value;
                       const flatTilt = numberFrom(assumptions, 'layout.flatTiltSouthDeg');
                       const untouched = plane.pitch === planePitchDefault(flatTilt, plane.mount) || plane.pitch === planePitchDefault(null, plane.mount);
-                      patchPlane(index, { mount, pitch: untouched ? planePitchDefault(flatTilt, mount) : plane.pitch });
+                      const nextFlat = mount.startsWith('flat');
+                      patchPlane(index, {
+                        mount,
+                        pitch: untouched ? planePitchDefault(flatTilt, mount) : plane.pitch,
+                        flatLayout: nextFlat ? (plane.flatLayout || 'south') : plane.flatLayout,
+                      });
                     }}>
                       <option value="">{text(copy, 'plane.mountPlaceholder')}</option>
                       {Object.entries({
@@ -1055,13 +1061,39 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                       }).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                     </select>
                   </Field>
+                  {plane.mount.startsWith('flat') ? (
+                    <Field id={`flat-layout-${index}`} label={text(copy, 'plane.flatLayout')}>
+                      <select id={`flat-layout-${index}`} value={plane.flatLayout || 'south'} onChange={(event) => {
+                        const flatLayout = event.currentTarget.value === 'eastWest' ? 'eastWest' : 'south';
+                        const tilt = numberFrom(assumptions, flatLayout === 'eastWest' ? 'layout.flatTiltEastWestDeg' : 'layout.flatTiltSouthDeg');
+                        patchPlane(index, { flatLayout, pitch: tilt === null ? plane.pitch : String(tilt) });
+                      }}>
+                        <option value="south">{text(copy, 'plane.flatSouth')}</option>
+                        <option value="eastWest">{text(copy, 'plane.flatEastWest')}</option>
+                      </select>
+                    </Field>
+                  ) : null}
+                  {plane.mount.startsWith('flat') ? (
+                    <p>{plane.flatLayout === 'eastWest'
+                      ? text(copy, 'plane.flatEastWestNote', {
+                        tilt: formatNumber(numberFrom(assumptions, 'layout.flatTiltEastWestDeg') ?? 0, 0),
+                        spacing: formatNumber(numberFrom(assumptions, 'layout.flatEastWestSpacingMm') ?? 0, 0),
+                        longEdge: formatNumber(numberFrom(assumptions, 'layout.flatEastWestLongEdgeMm') ?? 0, 0),
+                      })
+                      : text(copy, 'plane.flatSouthNote', {
+                        tilt: formatNumber(numberFrom(assumptions, 'layout.flatTiltSouthDeg') ?? 0, 0),
+                        gap: formatNumber(numberFrom(assumptions, 'layout.flatSouthRowGapMm') ?? 0, 0),
+                      })}</p>
+                  ) : null}
                   <Field id={`pitch-${index}`} label={text(copy, 'plane.pitch')} help={text(copy, 'plane.pitchHelp')} error={errors[`pitch-${index}`]}>
                     <input id={`pitch-${index}`} inputMode="decimal" value={plane.pitch} onInput={(event) => patchPlane(index, { pitch: event.currentTarget.value })} />
                   </Field>
-                  <Field id={`orientation-${index}`} label={text(copy, 'plane.orientation')} help={text(copy, 'plane.orientationHelp')} error={errors[`orientation-${index}`]}>
-                    <input id={`orientation-${index}`} inputMode="decimal" value={plane.orientation} onInput={(event) => patchPlane(index, { orientation: event.currentTarget.value })} />
-                  </Field>
-                  {prepared[index]?.suggestion !== null && prepared[index]?.suggestion !== undefined ? (
+                  {plane.flatLayout === 'eastWest' && plane.mount.startsWith('flat') ? null : (
+                    <Field id={`orientation-${index}`} label={text(copy, 'plane.orientation')} help={text(copy, 'plane.orientationHelp')} error={errors[`orientation-${index}`]}>
+                      <input id={`orientation-${index}`} inputMode="decimal" value={plane.orientation} onInput={(event) => patchPlane(index, { orientation: event.currentTarget.value })} />
+                    </Field>
+                  )}
+                  {plane.flatLayout === 'eastWest' && plane.mount.startsWith('flat') ? null : prepared[index]?.suggestion !== null && prepared[index]?.suggestion !== undefined ? (
                     <button type="button" className="lss-pvf-btn lss-pvf-btn-secondary" onClick={() => patchPlane(index, { orientation: String(Math.round(prepared[index].suggestion ?? 0)) })}>{text(copy, 'plane.suggest')}</button>
                   ) : null}
                   <Field id={`shading-${index}`} label={text(copy, 'plane.shading')}>
@@ -1098,19 +1130,17 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               <Field id="export" label={text(copy, 'energy.export')} help={text(copy, 'energy.exportHelp')}>
                 <input id="export" inputMode="decimal" value={state.exportRate} onInput={(event) => patch({ exportRate: event.currentTarget.value })} />
               </Field>
-              <Field id="days" label={text(copy, 'energy.days')} error={errors.days}>
-                <input id="days" inputMode="numeric" value={state.daysPerWeek} onInput={(event) => patch({ daysPerWeek: event.currentTarget.value })} />
+              <Field id="profile" label={text(copy, 'profiles.label')} error={errors.profile}>
+                <select id="profile" value={state.operatingProfile} onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  const operatingProfile = value === 'always' || value === 'sevenday' || value === 'domestic' ? value : 'weekday';
+                  patch({ operatingProfile });
+                }}>
+                  {(['weekday', 'always', 'sevenday', 'domestic'] as const).map((id) => <option key={id} value={id}>{text(copy, `profiles.${id}`)}</option>)}
+                </select>
               </Field>
-              <Field id="start" label={text(copy, 'energy.start')} help={text(copy, 'energy.hoursHelp')} error={errors.hours}>
-                <input id="start" inputMode="numeric" value={state.hourStart} onInput={(event) => patch({ hourStart: event.currentTarget.value })} />
-              </Field>
-              <Field id="end" label={text(copy, 'energy.end')}>
-                <input id="end" inputMode="numeric" value={state.hourEnd} onInput={(event) => patch({ hourEnd: event.currentTarget.value })} />
-              </Field>
-              <Field id="weekend" label={text(copy, 'energy.weekend')} help={text(copy, 'energy.weekendHelp')} error={errors.weekend}>
-                <input id="weekend" inputMode="decimal" value={state.weekendUsePercent} onInput={(event) => patch({ weekendUsePercent: event.currentTarget.value })} />
-              </Field>
-              <p>{text(copy, 'energy.profile')}</p>
+              <p>{text(copy, 'profiles.halfHourly')}</p>
+              <p>{text(copy, 'energy.exportShare', { percent: formatNumber((economics.exportShare ?? numberFrom(assumptions, 'profile.exportShare') ?? 0) * 100, 0) })}</p>
             </section>
           ) : null}
           {state.step === 4 ? (
@@ -1126,9 +1156,7 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
               </Field>
               {state.userKwp.trim() === '' && density.kwpPerM2 !== null && view.kwp !== null ? (
                 <p>
-                  {density.workingDefault
-                    ? text(copy, 'design.workingDensity', { density: formatNumber(density.kwpPerM2, 2) })
-                    : text(copy, 'costs.sizeFromArea', { kwp: formatNumber(view.kwp, 1) })}
+                  {text(copy, 'design.workingDensity', { density: formatNumber(density.kwpPerM2, 3) })} {text(copy, 'costs.sizeFromArea', { kwp: formatNumber(view.kwp, 1) })}
                 </p>
               ) : null}
               <details>
@@ -1199,7 +1227,10 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 {lines.showMoney ? <Kpi icon="pound" label={text(copy, 'costs.year1')} value={year1Text} hint={text(copy, 'costs.notYet')} /> : null}
                 {lines.showMoney ? <Kpi icon="leaf" label={text(copy, 'costs.payback')} value={lines.payback} hint={text(copy, 'costs.notYet')} /> : null}
               </div>
-              {density.workingDefault && state.userKwp.trim() === '' && view.kwp !== null ? <p>{text(copy, 'design.workingDensity', { density: formatNumber(density.kwpPerM2 ?? 0, 2) })}</p> : null}
+              {density.workingDefault && state.userKwp.trim() === '' && view.kwp !== null ? <p>{text(copy, 'design.workingDensity', { density: formatNumber(density.kwpPerM2 ?? 0, 3) })}</p> : null}
+              <p>{text(copy, 'energy.profileRecorded', { name: text(copy, `profiles.${state.operatingProfile || 'weekday'}`) })}</p>
+              <p>{text(copy, 'energy.exportShare', { percent: formatNumber((economics.exportShare ?? numberFrom(assumptions, 'profile.exportShare') ?? 0) * 100, 0) })}</p>
+              <p>{text(copy, 'profiles.halfHourly')}</p>
               {costLine ? <p className="lss-pvf-cost-line">{costLine}</p> : null}
               <SummaryStrip
                 copy={copy}
@@ -1228,16 +1259,17 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                   title={text(copy, 'costs.chartMonthly')}
                   values={view.monthlyKwh}
                   labels={list(copy, 'costs.months')}
-                  load={view.balance?.monthlyLoadKwh}
                   money={(() => {
                     const importGbp = rateInPounds(state.importRate, state.usePence);
                     const exportGbp = rateInPounds(state.exportRate, state.usePence);
                     if (!view.balance || importGbp === null || exportGbp === null) return null;
-                    return monthlyMoney(view.balance.monthlyGenerationKwh.map((generation, index) => ({
+                    const rows = view.balance.monthlyGenerationKwh.map((generation, index) => ({
                       label: list(copy, 'costs.months')[index] ?? '',
                       generation,
                       load: view.balance?.monthlyLoadKwh[index] ?? 0,
-                    })), importGbp, exportGbp);
+                    }));
+                    const total = view.balance.selfConsumedKwh + view.balance.exportedKwh;
+                    return monthlyMoney(rows, importGbp, exportGbp, total > 0 ? view.balance.exportedKwh / total : null);
                   })()}
                   copy={copy}
                 />
@@ -1365,6 +1397,9 @@ export function App({ config, hero, title }: { config: PublicConfig; hero: boole
                 </Field>
                 <Field id="enquiry-cost" label={text(copy, 'enquiry.cost')}>
                   <input id="enquiry-cost" value={state.enquiry.costRange} onInput={(event) => patchEnquiry(setState, { costRange: event.currentTarget.value })} />
+                </Field>
+                <Field id="enquiry-profile" label={text(copy, 'enquiry.profile')}>
+                  <input id="enquiry-profile" value={state.enquiry.profile} onInput={(event) => patchEnquiry(setState, { profile: event.currentTarget.value })} />
                 </Field>
                 {state.enquiry.showBattery ? (
                   <Field id="enquiry-battery" label={text(copy, 'enquiry.battery')}>
@@ -1736,12 +1771,14 @@ function Charts({ copy, view, hideMonthly = false, importGbp = null, exportGbp =
   }));
   const splitSelf = selfKwh ?? view.balance.selfConsumedKwh;
   const splitExport = exportKwh ?? view.balance.exportedKwh;
+  const splitTotal = (splitSelf ?? 0) + (splitExport ?? 0);
+  const exportShare = splitTotal > 0 ? (splitExport ?? 0) / splitTotal : null;
   return (
     <>
       {hideMonthly ? null : (
-        <MonthlyChart title={text(copy, 'results.chartMonthly')} values={monthly.map((row) => row.generation)} labels={monthly.map((row) => row.label)} load={monthly.map((row) => row.load)} money={importGbp !== null && exportGbp !== null ? monthlyMoney(monthly, importGbp, exportGbp) : null} copy={copy} />
+        <MonthlyChart title={text(copy, 'results.chartMonthly')} values={monthly.map((row) => row.generation)} labels={monthly.map((row) => row.label)} money={importGbp !== null && exportGbp !== null ? monthlyMoney(monthly, importGbp, exportGbp, exportShare) : null} copy={copy} />
       )}
-      <DayChart title={text(copy, 'results.chartDay')} summary={text(copy, 'results.chartDaySummary')} summer={toDay(view.balance.summerDay)} winter={toDay(view.balance.winterDay)} copy={copy} battery={batteryHours} />
+      <DayChart title={text(copy, 'results.chartDay')} summary={text(copy, 'results.chartDaySummary')} summer={toDay(view.balance.summerDay)} winter={toDay(view.balance.winterDay)} copy={copy} battery={batteryHours} exportShare={exportShare} />
       <SplitDonut title={text(copy, 'results.chartSplit')} summary={`${text(copy, 'results.chartSplitSummary')} ${text(copy, 'results.year1Note')}`} selfKwh={splitSelf} exportKwh={splitExport} importGbp={importGbp} exportGbp={exportGbp} copy={copy} batteryKwh={batteryKwh} />
     </>
   );
@@ -1814,10 +1851,11 @@ function Turnstile({ siteKey, label, onToken }: { siteKey: string; label: string
 
 export function assumptionSentences(file: AssumptionsFile, copy: CopyTree): string[] {
   return assumptionLines(file).map((line: AssumptionLine) => {
-    if (line.id === 'losses' || line.id === 'escalation' || line.id === 'carbon') {
-      return text(copy, `results.assumptionLines.${line.id}`, { value: String(line.value ?? '') });
-    }
-    return text(copy, `results.assumptionLines.${line.id}`);
+    return text(copy, `results.assumptionLines.${line.id}`, {
+      value: line.value === null ? '' : String(line.value),
+      text: line.text ?? '',
+      extra: line.extra === null || line.extra === undefined ? '' : String(line.extra),
+    });
   }).filter((line) => line !== '' && !/[a-z]+\.[a-zA-Z]/.test(line));
 }
 

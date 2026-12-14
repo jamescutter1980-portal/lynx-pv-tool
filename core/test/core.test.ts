@@ -215,47 +215,50 @@ describe('energy balance', () => {
     expect(typicalDayBalance({ ...base })?.selfConsumedKwh).toBeCloseTo(alike?.selfConsumedKwh ?? 0, 6);
   });
 
-  it('stays close to an hour-by-hour match across UK sites, facings and operating patterns', () => {
-    const reference = JSON.parse(readFileSync(new URL('./fixtures/hourly-match-reference.json', import.meta.url), 'utf8')) as {
-      cases: Array<{
-        latitudeDeg: number;
-        pattern: { daysPerWeek: number; hourStart: number; hourEnd: number; weekendUsePercent: number };
-        baseLoadFraction: number | null;
-        annualLoadKwh: number;
-        monthlyGenerationKwh: number[];
-        annualGenerationKwh: number;
-        hourlySelfConsumedKwh: number;
-      }>;
-    };
-    // Whatever spread ships has to keep the method inside these limits.
-    const spread = numberFrom(assumptions, 'profile.dayToDaySpread');
-    expect(spread).not.toBeNull();
-    const pointsOut = (dayToDaySpread: number | null) =>
-      reference.cases.map((entry) => {
-        const result = typicalDayBalance({
-          monthlyGenerationKwh: entry.monthlyGenerationKwh,
-          annualGenerationKwh: entry.annualGenerationKwh,
-          annualLoadKwh: entry.annualLoadKwh,
-          latitudeDeg: entry.latitudeDeg,
-          pattern: entry.pattern,
-          baseLoadFraction: entry.baseLoadFraction,
-          dayToDaySpread,
-        });
-        return (((result?.selfConsumedKwh ?? 0) - entry.hourlySelfConsumedKwh) / entry.annualGenerationKwh) * 100;
-      });
-    const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
-    const worst = (values: number[]) => Math.max(...values.map((value) => Math.abs(value)));
-    expect(reference.cases.length).toBe(118);
-    // 60 of them have no use outside the stated hours, which is how the plugin ships.
-    expect(reference.cases.filter((entry) => entry.baseLoadFraction === null).length).toBe(60);
-    // Percentage points of annual generation, typical-day share used on site minus the hour-by-hour share.
-    const withSpread = pointsOut(spread);
-    expect(Math.abs(mean(withSpread))).toBeLessThan(1.5);
-    expect(worst(withSpread)).toBeLessThan(8);
-    // With every day alike the same method reads high: this is what the spread is for.
-    const alike = pointsOut(null);
-    expect(mean(alike)).toBeGreaterThan(4);
-    expect(worst(alike)).toBeGreaterThan(15);
+  it('uses the shipped export share for every operating pattern', () => {
+    const share = numberFrom(assumptions, 'profile.exportShare');
+    expect(share).toBeCloseTo(0.1, 5);
+    expect(numberFrom(assumptions, 'profile.dayToDaySpread')).toBeNull();
+    const parsed = parsePvgis(warrington);
+    const run = (daysPerWeek: number) => assess({
+      assumptions,
+      planes: [{
+        mount: 'pitched',
+        pitchDeg: 35,
+        compassDeg: 180,
+        shading: 'not_assessed',
+        ring: null,
+        typedAreaM2: 100,
+        exclusions: [],
+        kwp: 18,
+        moduleCount: null,
+        pvgis: {
+          eY: (parsed?.eY ?? 0) * 18,
+          sdY: parsed?.sdY ?? null,
+          monthly: (parsed?.monthly ?? []).map((value) => value * 18),
+          radiationDb: parsed?.radiationDb ?? '',
+          yearMin: parsed?.yearMin ?? null,
+          yearMax: parsed?.yearMax ?? null,
+        },
+      }],
+      latitude: 53.39,
+      annualLoadKwh: 20000,
+      importRate: 0.28,
+      exportRate: 0.09,
+      daysPerWeek,
+      hourStart: 0,
+      hourEnd: 24,
+      weekendUsePercent: 100,
+      userCapex: null,
+      showPayback: false,
+      showCarbon: false,
+    });
+    const weekday = run(5);
+    const always = run(7);
+    expect(weekday.balance?.method).toBe('fixed-export-share');
+    expect(always.balance?.selfConsumedKwh).toBeCloseTo(weekday.balance?.selfConsumedKwh ?? 0, 5);
+    expect(weekday.balance?.exportedKwh).toBeCloseTo((weekday.annualKwh ?? 0) * 0.1, 4);
+    expect((weekday.balance?.selfConsumedKwh ?? 0) + (weekday.balance?.exportedKwh ?? 0)).toBeCloseTo(weekday.annualKwh ?? 0, 4);
   });
 });
 
@@ -462,7 +465,9 @@ describe('assessment gating', () => {
     expect(view.omHidden).toBe(true);
     expect(view.allowance).toBe('none');
     expect(view.importSaving).not.toBeNull();
-    expect(view.balance?.method).toBe('typical-day-from-monthly');
+    expect(view.balance?.method).toBe('fixed-export-share');
+    expect(view.balance?.exportedKwh).toBeCloseTo((view.balance?.generationKwh ?? 0) * 0.1, 5);
+    expect(view.balance?.selfConsumedKwh).toBeCloseTo((view.balance?.generationKwh ?? 0) * 0.9, 5);
   });
 
   it('does not present a 1 kWp PVGIS total as the site annual generation when the system size is unknown', () => {

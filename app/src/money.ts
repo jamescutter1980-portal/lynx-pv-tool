@@ -35,6 +35,8 @@ export interface Economics {
   figuresNote?: string;
   checkedDates?: { cost: string; rates: string; carbon: string; pvgis: string; battery: string };
   journey?: Array<{ id: string; sentence: string; timing: string }>;
+  exportShare?: number | null;
+  batteryEnabled?: boolean;
 }
 
 export function economicsFrom(config: PublicConfig): Economics {
@@ -193,7 +195,8 @@ export function costLines(copy: CopyTree, economics: Economics, result: ProjectR
   if (result.split === 'setting' && economics.selfPercent !== null) {
     tariff.push(text(copy, 'costs.selfSetting', { value: formatNumber(economics.selfPercent, 0) }));
   } else if (result.split === 'profile') {
-    tariff.push(text(copy, 'costs.selfProfile'));
+    const percent = economics.exportShare === null || economics.exportShare === undefined ? null : economics.exportShare * 100;
+    tariff.push(percent === null ? text(copy, 'costs.selfProfile') : text(copy, 'energy.exportShare', { percent: formatNumber(percent, 0) }));
   }
   const visitorImport = state.importRate.trim() !== '';
   if (visitorImport) {

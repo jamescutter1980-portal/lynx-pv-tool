@@ -2,6 +2,13 @@
 
 Dates are UK time.
 
+## 0.8.0 — 14 December 2026
+
+* Panel density is 0.235 kWp per square metre. Export is 10 percent of generation and used on site is 90 percent. Both are editable.
+* The module line is Longi LR7-60HVD 540M or similar, 540 Wp. The visitor chooses Weekday operations, 24/7 operations, 7-day operations or a Domestic-style profile.
+* Flat roofs are 10°. South-facing and East/West are both offered. The battery panel is off until an administrator turns it on. Grid connection names G98, G99 and G100.
+* The Playground blueprint installs `lynx-pv-tool-0.8.0.zip?v=0.8.0`.
+
 ## 0.7.4 — 12 December 2026
 
 * The enquiry button is "Request a design consultation". NZC Solar is named as a separate company, the trading name of NZC Portal Ltd.

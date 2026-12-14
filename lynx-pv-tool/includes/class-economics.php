@@ -77,7 +77,9 @@ class Lynx_Pv_Tool_Economics {
     public static function setting_defaults() {
         $defaults = array(
             'costs_example' => '0',
-            'kwp_per_m2' => '',
+            'kwp_per_m2' => '0.235',
+            'export_percent' => '10',
+            'battery_enabled' => '0',
             'import_pence' => '28',
             'export_pence' => '9',
             'near_shade_none_factor' => '1',
@@ -174,6 +176,8 @@ class Lynx_Pv_Tool_Economics {
         return array(
             'example' => !empty($settings['costs_example']),
             'kwpPerM2' => self::number_or_null($settings['kwp_per_m2'] ?? ''),
+            'exportShare' => (self::number_or_null($settings['export_percent'] ?? '') ?? 10) / 100,
+            'batteryEnabled' => !empty($settings['battery_enabled']) && (string) $settings['battery_enabled'] !== '0',
             'importPence' => self::number_or_null($settings['import_pence'] ?? ''),
             'exportPence' => self::number_or_null($settings['export_pence'] ?? ''),
             'selfPercent' => self::number_or_null($settings['self_percent'] ?? ''),
@@ -311,7 +315,10 @@ class Lynx_Pv_Tool_Economics {
         };
         $flag = $keep('costs_example');
         $clean['costs_example'] = $flag !== null ? ($flag === '1' ? '1' : '0') : (empty($input['costs_example']) ? '0' : '1');
-        $clean['kwp_per_m2'] = $keep('kwp_per_m2') ?? self::decimal($input['kwp_per_m2'] ?? '', 0, 2);
+        $clean['kwp_per_m2'] = $keep('kwp_per_m2') ?? self::fallback_decimal($input['kwp_per_m2'] ?? '', 0, 2, '0.235');
+        $clean['export_percent'] = $keep('export_percent') ?? self::fallback_decimal($input['export_percent'] ?? '', 0, 100, '10');
+        $kept_battery = $keep('battery_enabled');
+        $clean['battery_enabled'] = $kept_battery !== null ? (((string) $kept_battery === '1') ? '1' : '0') : (empty($input['battery_enabled']) ? '0' : '1');
         $clean['import_pence'] = $keep('import_pence') ?? self::pence_or_default($input['import_pence'] ?? '', '28');
         $clean['export_pence'] = $keep('export_pence') ?? self::pence_or_default($input['export_pence'] ?? '', '9');
         $clean['near_shade_none_factor'] = $keep('near_shade_none_factor') ?? self::fallback_decimal($input['near_shade_none_factor'] ?? '', 0, 1, '1');

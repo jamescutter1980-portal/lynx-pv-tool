@@ -105,8 +105,8 @@ describe('one used-on-site share', () => {
     expect(result.selfKwh).toBeCloseTo(400, 5);
     expect(result.year1Saving).toBeCloseTo(400 * 0.2 + 600 * 0.05, 5);
     const lines = costLines(copy, economics({ selfPercent: 10 }), result, state());
-    expect(lines.tariff.join(' ')).toContain('operating hours');
-    expect(lines.tariff.join(' ')).not.toContain('10 percent');
+    expect(lines.tariff.join(' ')).toContain('exported');
+    expect(result.year1Saving).not.toBeCloseTo(1000 * 0.1 * 0.2 + 1000 * 0.9 * 0.05, 5);
   });
 });
 
@@ -114,7 +114,7 @@ describe('figures before cost settings', () => {
   it('shows generation and used-on-site from the working density and leaves money out', () => {
     const density = panelDensity(null, assumptions);
     expect(density.workingDefault).toBe(true);
-    expect(density.kwpPerM2).toBeCloseTo(0.18, 5);
+    expect(density.kwpPerM2).toBeCloseTo(0.235, 5);
     const draft = state({
       lat: 53.39,
       lon: -2.59,
@@ -137,7 +137,7 @@ describe('figures before cost settings', () => {
       weekendUsePercent: '0',
     });
     const prepared = preparePlanes(draft, assumptions, density.kwpPerM2);
-    expect(prepared[0].kwp).toBeCloseTo(90, 5);
+    expect(prepared[0].kwp).toBeCloseTo(117.5, 5);
     expect(prepared[0].referenceOnly).toBe(false);
     const fixture = JSON.parse(readFileSync(new URL('./fixtures/pvgis-warrington-1kwp.json', import.meta.url), 'utf8'));
     const parsed = parsePvgis(fixture);

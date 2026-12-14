@@ -231,9 +231,10 @@ describe('round 3', () => {
       assumptions,
       [{ eY: annual, monthly: Array.from({ length: 12 }, () => annual / 12), sdY: 400, radiationDb: 'PVGIS-SARAH3', yearMin: 2005, yearMax: 2023 }],
       { showPayback: true, showCarbon: true },
-      0.18,
+      0.235,
     );
-    expect(view.kwp).toBeCloseTo(18, 5);
+    expect(view.kwp).toBeCloseTo(23.5, 5);
+    expect(view.balance?.exportedKwh).toBeCloseTo((view.annualKwh ?? 0) * 0.1, 3);
     expect(view.annualKwh).toBeCloseTo(annual, 1);
     expect(view.specificYield).toBeGreaterThan(0);
     expect(view.loadAssumed).toBe(true);

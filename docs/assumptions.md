@@ -31,13 +31,13 @@ The visitor types annual kilowatt-hours, or a spend and a unit rate. Nothing is 
 
 Self-consumption uses typical days fitted to the PVGIS monthly totals, not an hourly PVGIS series. The PDF and the source chip say that. Generation outside the stated operating hours is exported. There is no night base load.
 
-A day's generation is a half-cosine from sunrise to sunset. Each month is balanced as two kinds of day in equal number, a bright day and a dull day, either side of the month's average day by `profile.dayToDaySpread` (0.6, still to be confirmed). The month's total stays the PVGIS figure. With that value cleared, every day is the average day and the share used on site reads high. The comparison with an hour-by-hour match is in [self-consumption-check.md](self-consumption-check.md).
+Used on site and exported use a fixed share. `profile.exportShare` is 0.10, so 10 percent of generation is exported and 90 percent is used on site. N. Kennedy set that on 14 December 2026. It is editable. The operating profile is stored with the result and does not change the share. The earlier bright and dull day comparison is in [self-consumption-check.md](self-consumption-check.md).
 
 Year-1 import saving is self-consumed kilowatt-hours times the visitor's import rate. Export income uses their export rate. Escalation is 0% ("today's prices") and is still marked to be confirmed, so it does not change year 1.
 
 The roof-type rates ship as indicative costs: tile or slate £800 per kWp, trapezoidal metal £650, standing seam £760, and flat £710. They can be edited. An empty roof field falls back to the size bands, which still ship empty. An empty price is not treated as zero. Operation and maintenance, inflation and the fixed self-consumption share still ship empty. Generation and the modelled used-on-site split are shown without those settings. The 25-year headline is the net saving after installation cost. The pounds-per-kWp bands are not sent to the browser. The server works out the cost and returns the result. A battery, when the visitor turns it on, is a separate scenario and does not change the solar-only split.
 
-A roof area with no typed system size uses `layout.workingKwpPerM2` (0.18, to be confirmed) so generation can be shown. A density saved in the settings replaces it. The page says when the working density is in use.
+A roof area with no typed system size uses `layout.workingKwpPerM2` (0.235 kWp per square metre, Lynx design figure, N. Kennedy, Dec 2026). A density saved in the settings replaces it. The settings field starts at 0.235.
 
 Money uses that modelled split. The self-consumption percentage in the settings is used only when the modelled split is not available. Where an installed cost is known, the multi-year total takes it off and is labelled a net saving. Where it is not, the total is labelled a gross saving before installation cost.
 

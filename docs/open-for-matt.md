@@ -27,16 +27,16 @@ James Cutter confirmed on 2 December 2026 that this tool is commercial only. The
 | PVF-Q9 | Size-band prices still ship empty. They are only the fallback when a roof rate is empty. |
 | PVF-Q10 | O&M per kWp ships empty. The long-term total stays hidden until it is set. |
 | PVF-Q11 | Annual price change ships empty and is not treated as zero. No tariff is prefilled. |
-| PVF-Q12 | No default operating profile. The visitor enters days and hours. The shape is flat across those hours and labelled as a Lynx method. |
-| PVF-Q13 | Module watt-peak, size and degradation are empty. No panel count is invented. |
+| PVF-Q12 | Four operating profiles: Weekday operations, 24/7 operations, 7-day operations, Domestic-style profile. The profile is stored, shown and sent with the enquiry. The used-on-site split is a fixed 10 percent export. |
+| PVF-Q13 | Module is Longi LR7-60HVD 540M or similar, 540 Wp. Width, height, degradation and lifetime were not given. Degradation stays 0.5 percent a year and the analysis period stays 25 years, both editable. |
 | PVF-Q14 | System losses start at 14, from the PVGIS example, status to be confirmed, and the visitor can edit them between 5 and 30. |
-| PVF-Q15 | Setbacks, flat-roof tilts, row spacing, gaps and near-shading factors are empty. Only "Not assessed" (factor 1, labelled) produces a yield adjustment. |
-| PVF-Q16 | Optional battery. It stays off until the visitor turns it on. The indicative price is £100 per kWh of usable capacity. Nick confirmed that figure. It stays editable. |
+| PVF-Q15 | Flat roofs are 10°. South-facing uses 500 mm between rows on the long edge. East/West stores 200 mm and 100 mm as editable values. Edge setbacks and near-shading factors stay empty. |
+| PVF-Q16 | The battery calculation stays in the plugin. The public panel is off until an administrator turns Show the optional battery on. |
 | PVF-Q17 | No lifetime. |
 | PVF-Q18 | James Cutter supplied the title-case lockup on 4 December 2026. This draft uses that transparent PNG on light backgrounds and the white lockup on dark backgrounds. The lowercase descriptor is not the default. Matt still signs the tool off before it goes live. |
 | PVF-Q19 | Comfortaa only. No second typeface. |
 | PVF-Q20 | Street map is Ordnance Survey OpenData (Light). Aerial imagery is Esri World Imagery. Both are fetched by the plugin. The PDF still has no map snapshot. |
-| PVF-Q21 | No G98/G99 notice and no DC/AC ratio. The approved disclaimer still says those assessments are not included. |
+| PVF-Q21 | Grid connection is described as subject to DNO approval under G98, G99 or G100. No DC/AC ratio. |
 | PVF-Q22 | PVGIS is credited as "Data and calculations based on PVGIS – © European Union, Joint Research Centre", with the database name and year span when that call returns them. postcodes.io attribution says the exact wording is still to be confirmed. |
 | PVF-Q23 | No anti-spam challenge. Honeypot and a three-second timing check only. |
 | PVF-Q24 | Privacy wording is the draft in the brief. Retention is empty, so there is no automatic purge. The plugin does not edit the privacy page. The privacy notice version setting starts empty. |
@@ -47,7 +47,7 @@ James Cutter confirmed on 2 December 2026 that this tool is commercial only. The
 | PVF-Q29 | Out of scope. The live calculator page was not changed. |
 | PVF-Q30 | JSON-LD is off. The word "free" is not used. |
 | PVF-Q31 | Carbon is off. The sentence "Carbon impact: Lynx can provide this at consultation." is shown. |
-| PVF-Q32 | No engineering accuracy review has been run. One part has been compared with an hour-by-hour match: the split of generation into used on site and exported (`docs/self-consumption-check.md`). That comparison led to the day-to-day spread of 0.6 in `assumptions.json`, which is still to be confirmed. |
+| PVF-Q32 | Nick Kennedy has answered the engineering questions recorded below. He will run the tool against a real Lynx design before launch. That check is a go-live gate. |
 
 The confidence labels use thresholds stored in `assumptions.json` with status "to be confirmed". Clearing those two values hides the rating.
 
@@ -120,6 +120,38 @@ Copy for the claims check, added with the results-first enquiry:
 * "Battery price"
 * "Terms of use"
 
+Copy for the claims check, added with the 14 December 2026 engineering answers:
+
+* "Weekday operations"
+* "24/7 operations"
+* "7-day operations"
+* "Domestic-style profile"
+* "Operating profile"
+* "Have half-hourly data? Share it at consultation for a more accurate result."
+* "We assume {percent}% of generation is exported. Your actual split depends on your half-hourly demand and will be confirmed at consultation."
+* "Operating profile: {name}. The used-on-site split uses the export assumption above. The profile is recorded for the consultation."
+* "The operating profile is recorded with this result and sent with the enquiry."
+* "System size uses a panel density of {density} kilowatt-peak per square metre. Lynx design figure, N. Kennedy, Dec 2026."
+* "Panel density: {value} kilowatt-peak per square metre. Lynx design figure, N. Kennedy, Dec 2026."
+* "Module: {text} ({value} Wp)."
+* "South-facing"
+* "East/West"
+* "South-facing: {tilt}° pitch, {gap} mm between rows on the long edge of the modules."
+* "East/West: {tilt}° pitch, {spacing} mm spacing, {longEdge} mm on the long edge."
+* "South-facing flat roof: {value}° pitch, {extra} mm between rows on the long edge of the modules."
+* "East/West flat roof: {text}° pitch, {value} mm spacing, {extra} mm on the long edge."
+* "Grid connection is subject to DNO approval under G98, G99 or G100 as applicable."
+* "An application to the distribution network operator for a grid connection. Grid connection is subject to DNO approval under G98, G99 or G100 as applicable."
+* "Distribution network operator application outcome under G98, G99 or G100."
+* "Each month shows generation from PVGIS. The year-1 pounds use the same export share as the rest of the result."
+* "The used-on-site and exported areas use the same export share as the rest of the result. The shape follows the PVGIS monthly total. This is not an hourly PVGIS series."
+* "Degrees from horizontal. A pitched roof starts at 35. A flat roof starts at 10."
+* "Kilowatt-peak. Type it if you know it. If you leave it blank, the panel density set for this tool turns the roof area into a system size."
+* "Module size, edge setbacks, near-shading allowances and prices: to be confirmed by Lynx."
+* "Operating profile: {name}."
+* "Flat-roof layout: {name}."
+* "Flat-roof layout"
+
 The enquiry button is "Request a design consultation". The word "free" is not used on a visitor-facing control.
 
 ## Go-live checklist
@@ -127,6 +159,7 @@ The enquiry button is "Request a design consultation". The word "free" is not us
 * **Terms of Use.** LSS Legal is drafting the public-page wording. Matt approves it. Paste the published URL into Terms of Use URL. Until that field has a URL, the link is hidden.
 * **Privacy notice.** Confirm the published privacy page is the URL in the settings.
 * **Map keys.** `LYNX_PV_TOOL_OS_KEY` and `LYNX_PV_TOOL_ESRI_KEY` in `wp-config.php` on staging, then on the live site only after go-live. The attribution lines above are still for Matt.
+* **Engineering check.** Nick Kennedy runs this tool against a real Lynx design and accepts the result before the public page goes live. Owner: Nick Kennedy.
 
 ## LSS Legal, December 2026
 
@@ -136,11 +169,23 @@ Notes from LSS Legal's draft at `/workspace/lss/legal/solar-pv-feasibility-tool-
 * **Northern Ireland.** Commercial use of `BT` postcodes needs a Land and Property Services licence. Matt to confirm whether the tool is Great Britain only or UK-wide.
 * **Live site housekeeping.** LSS Legal noted the live site still needs the company name and number, and the privacy notice needs its address and retention brought up to date. Owner: LSS Legal, then Matt.
 
-## Still open, for Nick / engineering
+## Nick Kennedy, 14 December 2026
 
-Not answered. Left as they are.
+Answers applied in 0.8.0.
 
-* Working panel density `layout.workingKwpPerM2` 0.18 kWp per square metre.
-* Module watt-peak, size and layout allowances.
-* Operating profile, including `profile.dayToDaySpread` 0.6.
-* Scope and grid connection.
+* Panel density is 0.235 kWp per square metre, editable, sourced as Lynx design figure, N. Kennedy, Dec 2026.
+* Export is 10 percent of generation. Used on site is 90 percent. The share is editable.
+* Module is Longi LR7-60HVD 540M or similar, 540 Wp.
+* Operating profiles are Weekday operations, 24/7 operations, 7-day operations and Domestic-style profile.
+* Flat roofs are 10°. South-facing rows are 500 mm apart on the long edge. East/West uses two PVGIS halves, azimuth -90 and +90.
+* The battery panel is off on the public tool until an administrator turns it on.
+* Grid connection names G98, G99 and G100. No DC/AC ratio.
+
+## Still open, for Nick
+
+* **Module degradation per year.** Not given. The editable field stays at 0.5 percent, labelled as a common crystalline-silicon assumption.
+* **System lifetime.** Not given. The editable analysis period stays at 25 years.
+* **East/West spacing.** Nick's words were "200mm spacing, 100mm spacing on the long edge". Those are stored as `layout.flatEastWestSpacingMm` 200 and `layout.flatEastWestLongEdgeMm` 100, both editable, for him to confirm which measurement is which.
+* **Edge setbacks and near-shading allowances.** Not given. They stay empty and editable.
+* **Half-hourly data upload.** Not built. The page says "Have half-hourly data? Share it at consultation for a more accurate result."
+* **Batteries, carports and ground-mount.** Future. Battery code remains, and the public panel is off. There is no carport or ground-mount option. With a fixed 10 percent export, the battery offer that waits for export over 25 percent does not appear on its own.

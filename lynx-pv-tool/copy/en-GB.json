@@ -1,5 +1,5 @@
 {
-  "version": "0.7.4",
+  "version": "0.8.0",
   "locale": "en-GB",
   "toolName": "Solar PV feasibility and design tool",
   "brandName": "Lynx Sustainable Solutions",
@@ -17,7 +17,7 @@
   "metaTitle": "Solar PV feasibility and design tool | Lynx Sustainable Solutions",
   "disclaimer": {
     "short": "This is an indicative estimate to help you decide whether to explore solar further. It is not a quote, a design or a guarantee of performance or savings.",
-    "full": "This report gives an indicative, desk-based estimate prepared automatically from the information you entered, open map and postcode data, and solar radiation data from PVGIS (European Commission Joint Research Centre). It does not include a site survey, structural or roof-condition assessment, fire and access review, detailed shading survey, Distribution Network Operator (G98/G99) assessment, planning review, formal engineering design or performance estimate, or a price. Actual generation and savings will vary with weather, equipment, design, installation, energy use and tariffs. Financial figures use the tariffs you entered at today's prices and are not financial advice. Lynx Sustainable Solutions accepts no liability for decisions made using this estimate alone. A Lynx design consultation is needed before any investment decision."
+    "full": "This report gives an indicative, desk-based estimate prepared automatically from the information you entered, open map and postcode data, and solar radiation data from PVGIS (European Commission Joint Research Centre). It does not include a site survey, structural or roof-condition assessment, fire and access review, detailed shading survey, Distribution Network Operator (G98, G99 or G100) assessment, planning review, formal engineering design or performance estimate, or a price. Grid connection is subject to DNO approval under G98, G99 or G100 as applicable. Actual generation and savings will vary with weather, equipment, design, installation, energy use and tariffs. Financial figures use the tariffs you entered at today's prices and are not financial advice. Lynx Sustainable Solutions accepts no liability for decisions made using this estimate alone. A Lynx design consultation is needed before any investment decision."
   },
   "privacy": {
     "sentence": "We'll use your details to respond to your request and prepare for a design consultation. See our privacy notice for how we handle your data and your rights.",
@@ -94,6 +94,7 @@
     "exportRange": "Enter an export rate of 0 or more, within the allowed limit, or leave it blank.",
     "days": "Enter how many days a week the site uses electricity, from 1 to 7.",
     "hours": "Enter the opening and closing hour of the operating day.",
+    "profile": "Choose an operating profile.",
     "weekend": "Enter weekend use as a percentage from 0 to 100, or 0 if the site is closed.",
     "ppa": "Choose yes or no.",
     "kwp": "Enter a system size in kilowatt-peak, or leave the yield until Lynx confirms the module.",
@@ -167,7 +168,12 @@
     "areaHelp": "Square metres, seen from above.",
     "mount": "Roof type",
     "pitch": "Pitch or module tilt",
-    "pitchHelp": "Degrees from horizontal. This starts at 35. Change it for this roof. Flat-roof racking tilt has not been set, so 35 is used until you change it.",
+    "pitchHelp": "Degrees from horizontal. A pitched roof starts at 35. A flat roof starts at 10.",
+    "flatLayout": "Flat-roof layout",
+    "flatSouth": "South-facing",
+    "flatEastWest": "East/West",
+    "flatSouthNote": "South-facing: {tilt}° pitch, {gap} mm between rows on the long edge of the modules.",
+    "flatEastWestNote": "East/West: {tilt}° pitch, {spacing} mm spacing, {longEdge} mm on the long edge.",
     "orientation": "Direction the plane faces",
     "orientationHelp": "Degrees clockwise from north. 0 is north and 180 is south. This starts at 180 (south). Change it for this roof.",
     "defaults": "Tilt and direction start at 35 degrees and south (180). These are starting values. Change them if this roof is different.",
@@ -218,7 +224,17 @@
     "hoursHelp": "Hours on a 24-hour clock. For example, 8 and 18.",
     "weekend": "Weekend use",
     "weekendHelp": "Percentage of a weekday's electricity use on days outside the operating week. Use 0 if those days are closed.",
-    "profile": "Load shape: flat across the operating hours you entered. No base-load share and no seasonal profile are applied. Both are still to be confirmed. This is a Lynx method, not metered data."
+    "profile": "The operating profile is recorded with this result and sent with the enquiry.",
+    "exportShare": "We assume {percent}% of generation is exported. Your actual split depends on your half-hourly demand and will be confirmed at consultation.",
+    "profileRecorded": "Operating profile: {name}. The used-on-site split uses the export assumption above. The profile is recorded for the consultation."
+  },
+  "profiles": {
+    "label": "Operating profile",
+    "weekday": "Weekday operations",
+    "always": "24/7 operations",
+    "sevenday": "7-day operations",
+    "domestic": "Domestic-style profile",
+    "halfHourly": "Have half-hourly data? Share it at consultation for a more accurate result."
   },
   "design": {
     "roof": "Use the available roof",
@@ -228,8 +244,8 @@
     "loss": "System losses",
     "lossHelp": "Prefilled from the PVGIS documentation example. PVGIS has no built-in default. Lynx engineering has not confirmed this value.",
     "kwp": "System size",
-    "kwpHelp": "Kilowatt-peak. Type it if you know it. If you leave it blank, a working panel density turns the roof area into a system size so generation can be shown. Lynx has not confirmed that density.",
-    "workingDensity": "System size uses a working panel density of {density} kilowatt-peak per square metre so generation can be shown. Lynx has not confirmed this density.",
+    "kwpHelp": "Kilowatt-peak. Type it if you know it. If you leave it blank, the panel density set for this tool turns the roof area into a system size.",
+    "workingDensity": "System size uses a panel density of {density} kilowatt-peak per square metre. Lynx design figure, N. Kennedy, Dec 2026.",
     "capex": "Your own cost figure",
     "capexHelp": "Optional, in pounds. Only if you want payback worked from a cost you supply. Lynx has not set a price.",
     "advanced": "Advanced settings",
@@ -258,6 +274,8 @@
     "defaultExport": "Export price: {value} per kWh. This is a starting value.",
     "defaultUse": "Annual electricity use: assumed equal to annual generation.",
     "defaultDays": "Operating week: {days} days, {start}:00 to {end}:00, weekend use {weekend} percent. These are starting values.",
+    "defaultProfile": "Operating profile: {name}.",
+    "defaultFlat": "Flat-roof layout: {name}.",
     "yieldContinue": "You can continue. Try the solar data again, or go on without a generation figure.",
     "savingUnknown": "A year-1 saving needs this site's annual generation. It is not worked out from a one kilowatt-peak yield.",
     "split": "Self-consumed and exported",
@@ -276,7 +294,7 @@
     "cannot": [
       "Structural capacity and roof condition.",
       "Fire and access strategy.",
-      "Distribution network operator application outcome.",
+      "Distribution network operator application outcome under G98, G99 or G100.",
       "Planning or permitted development.",
       "Metered half-hourly demand.",
       "A detailed shading survey.",
@@ -300,9 +318,16 @@
       "horizon": "Far shading: the PVGIS horizon. Near shading has not been assessed.",
       "pitched": "Pitched roofs: PVGIS building mounting (not confirmed by Lynx)",
       "flat": "Flat roofs: PVGIS racked mounting (not confirmed by Lynx)",
+      "density": "Panel density: {value} kilowatt-peak per square metre. Lynx design figure, N. Kennedy, Dec 2026.",
+      "module": "Module: {text} ({value} Wp).",
+      "exportShare": "We assume {value}% of generation is exported. Your actual split depends on your half-hourly demand and will be confirmed at consultation.",
+      "grid": "Grid connection is subject to DNO approval under G98, G99 or G100 as applicable.",
+      "flatSouth": "South-facing flat roof: {value}° pitch, {extra} mm between rows on the long edge of the modules.",
+      "flatEastWest": "East/West flat roof: {text}° pitch, {value} mm spacing, {extra} mm on the long edge.",
+      "halfHourly": "Have half-hourly data? Share it at consultation for a more accurate result.",
       "escalation": "Price change: today's prices. A yearly change is still to be confirmed by Lynx.",
       "carbon": "Carbon factor: {value} kg CO2e per kWh (DESNZ 2025, 2023 grid data)",
-      "unset": "Module type, design allowances and prices: to be confirmed by Lynx."
+      "unset": "Module size, edge setbacks, near-shading allowances and prices: to be confirmed by Lynx."
     },
     "source": "Source",
     "showTable": "Show as table",
@@ -315,8 +340,8 @@
     "chartSplitIntro": "How much of the generation is used on site.",
     "usedOnSite": "Used on site",
     "year1Note": "The year-1 saving is the used-on-site electricity at the import rate plus the exported electricity at the export rate.",
-    "chartMonthlySummary": "Each month shows generation from PVGIS and electricity use from the operating hours.",
-    "chartDaySummary": "Fitted to the PVGIS monthly total. This is not an hourly PVGIS series.",
+    "chartMonthlySummary": "Each month shows generation from PVGIS. The year-1 pounds use the same export share as the rest of the result.",
+    "chartDaySummary": "The used-on-site and exported areas use the same export share as the rest of the result. The shape follows the PVGIS monthly total. This is not an hourly PVGIS series.",
     "chartSplitSummary": "Used on site is the overlap of generation and the operating hours. The rest is exported.",
     "month": "Month",
     "hour": "Hour",
@@ -383,7 +408,7 @@
     "breakevenYear": "The midpoint cash flow crosses zero in year {year}.",
     "yourCost": "using the cost you entered, which is not a Lynx price",
     "selfSetting": "Self-consumption assumption: {value} percent of annual generation.",
-    "selfProfile": "Self-consumption is taken from the operating hours you entered.",
+    "selfProfile": "We assume 10% of generation is exported. Your actual split depends on your half-hourly demand and will be confirmed at consultation.",
     "rateVisitor": "Import price: {value}, the rate you entered.",
     "rateSetting": "Import price set for this tool: {value} pence per kWh.",
     "exportSetting": "Export price set for this tool: {value} pence per kWh.",
@@ -492,7 +517,8 @@
     "year1": "Year-1 saving",
     "cost": "Indicative cost",
     "battery": "Battery",
-    "batteryOff": "No battery"
+    "batteryOff": "No battery",
+    "profile": "Operating profile"
   },
   "journey": {
     "title": "What happens next",
@@ -515,7 +541,7 @@
       },
       "grid": {
         "title": "Grid (DNO) application",
-        "sentence": "An application to the distribution network operator for a grid connection."
+        "sentence": "An application to the distribution network operator for a grid connection. Grid connection is subject to DNO approval under G98, G99 or G100 as applicable."
       },
       "install": {
         "title": "Installation and commissioning",

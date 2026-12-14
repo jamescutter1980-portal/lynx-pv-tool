@@ -245,22 +245,34 @@ export function compactGbp(value: number): string {
   return `${sign}£${formatNumber(abs, 0)}`;
 }
 
-/** Monthly £ from the existing generation and use series. Not a new tariff. */
-export function monthlyMoney(rows: ChartRow[], importGbp: number, exportGbp: number): number[] {
+function sharedSplit(generation: number, exportShare: number): { self: number; exported: number } {
+  const share = Math.min(1, Math.max(0, exportShare));
+  const exported = generation * share;
+  return { self: generation - exported, exported };
+}
+
+/** Monthly £ from the fixed export share when one is passed, otherwise from generation overlapping use. */
+export function monthlyMoney(rows: ChartRow[], importGbp: number, exportGbp: number, exportShare?: number | null): number[] {
   return rows.map((row) => {
-    const self = Math.min(row.generation, row.load);
-    const exported = Math.max(row.generation - row.load, 0);
-    return self * importGbp + exported * exportGbp;
+    const parts = exportShare === null || exportShare === undefined
+      ? { self: Math.min(row.generation, row.load), exported: Math.max(row.generation - row.load, 0) }
+      : sharedSplit(row.generation, exportShare);
+    return parts.self * importGbp + parts.exported * exportGbp;
   });
 }
 
-export function dayBands(rows: ChartRow[]): Array<{ self: number; exported: number; use: number; generation: number }> {
-  return rows.map((row) => ({
-    generation: row.generation,
-    use: row.load,
-    self: Math.min(row.generation, row.load),
-    exported: Math.max(row.generation - row.load, 0),
-  }));
+export function dayBands(rows: ChartRow[], exportShare?: number | null): Array<{ self: number; exported: number; use: number; generation: number }> {
+  return rows.map((row) => {
+    const parts = exportShare === null || exportShare === undefined
+      ? { self: Math.min(row.generation, row.load), exported: Math.max(row.generation - row.load, 0) }
+      : sharedSplit(row.generation, exportShare);
+    return {
+      generation: row.generation,
+      use: row.load,
+      self: parts.self,
+      exported: parts.exported,
+    };
+  });
 }
 
 export function splitShare(selfKwh: number, exportKwh: number): { selfPct: number; exportPct: number } {
@@ -519,6 +531,7 @@ export function DayChart({
   winter,
   copy,
   battery = null,
+  exportShare = null,
 }: {
   title: string;
   summary: string;
@@ -526,6 +539,7 @@ export function DayChart({
   winter: ChartRow[];
   copy: CopyTree;
   battery?: { summer: { charge: number[]; discharge: number[] }; winter: { charge: number[]; discharge: number[] } } | null;
+  exportShare?: number | null;
 }) {
   const reveal = useReveal();
   const parallax = useParallax(reveal.reduced);
@@ -534,8 +548,9 @@ export function DayChart({
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [readout, setReadout] = useState('');
   const rows = season === 'summer' ? summer : winter;
-  const bands = dayBands(rows);
-  const ticks = niceTicks(Math.max(1, ...dayBands(summer).map((band) => Math.max(band.generation, band.use)), ...dayBands(winter).map((band) => Math.max(band.generation, band.use))));
+  const fixed = exportShare !== null && exportShare !== undefined;
+  const bands = dayBands(rows, exportShare);
+  const ticks = niceTicks(Math.max(1, ...dayBands(summer, exportShare).map((band) => Math.max(band.generation, band.self, band.exported)), ...dayBands(winter, exportShare).map((band) => Math.max(band.generation, band.self, band.exported))));
   const max = ticks[ticks.length - 1] || 1;
   const width = 640;
   const height = 280;
@@ -564,7 +579,7 @@ export function DayChart({
           items={[
             { id: 'self', label: text(copy, 'results.selfSeries'), colour: CHART_COLOURS.self },
             { id: 'export', label: text(copy, 'results.exportSeries'), colour: CHART_COLOURS.generation, opacity: DONUT_EXPORT_OPACITY },
-            { id: 'use', label: text(copy, 'results.loadSeries'), colour: CHART_COLOURS.demand },
+            ...(fixed ? [] : [{ id: 'use', label: text(copy, 'results.loadSeries'), colour: CHART_COLOURS.demand }]),
             ...(battery ? [
               { id: 'charge', label: text(copy, 'costs.batteryCharge'), colour: CHART_COLOURS.battery },
               { id: 'discharge', label: text(copy, 'costs.batteryDischarge'), colour: CHART_COLOURS.battery, opacity: 0.45 },
@@ -591,7 +606,7 @@ export function DayChart({
             </g>
           ))}
           {(['summer', 'winter'] as const).map((name) => {
-            const set = dayBands(name === 'summer' ? summer : winter);
+            const set = dayBands(name === 'summer' ? summer : winter, exportShare);
             const shape = (pick: (band: (typeof set)[number]) => number) => {
               const edge = set.map((band, index) => `${index === 0 ? 'M' : 'L'} ${xFor(index)} ${yFor(pick(band))}`).join(' ');
               return `${edge} L ${xFor(Math.max(set.length - 1, 0))} ${yFor(0)} L ${xFor(0)} ${yFor(0)} Z`;
@@ -607,13 +622,15 @@ export function DayChart({
                 {battery && !hidden.discharge ? (name === 'summer' ? battery.summer : battery.winter).discharge.map((value, index) => (
                   value > 0 ? <rect key={`d-${index}`} x={xFor(index)} y={yFor(Math.min(set[index].generation + value, set[index].use))} width={plotW / 24} height={Math.max(0, yFor(set[index].generation) - yFor(Math.min(set[index].generation + value, set[index].use)))} fill={CHART_COLOURS.battery} opacity="0.4" /> : null
                 )) : null}
-                {!hidden.use ? <path d={stroke((band) => band.use)} fill="none" stroke={CHART_COLOURS.demand} stroke-width="2.5" filter="url(#lss-line-shade)" /> : null}
+                {!fixed && !hidden.use ? <path d={stroke((band) => band.use)} fill="none" stroke={CHART_COLOURS.demand} stroke-width="2.5" filter="url(#lss-line-shade)" /> : null}
               </g>
             );
           })}
           {bands.map((band, index) => {
             const hour = `${String(index).padStart(2, '0')}:00`;
-            const detail = `${hour}: ${formatNumber(band.generation, 1)} kW generated, ${formatNumber(band.use, 1)} kW used`;
+            const detail = fixed
+              ? `${hour}: ${formatNumber(band.generation, 1)} kW generated, ${formatNumber(band.self, 1)} kW used on site, ${formatNumber(band.exported, 1)} kW exported`
+              : `${hour}: ${formatNumber(band.generation, 1)} kW generated, ${formatNumber(band.use, 1)} kW used`;
             return (
               <rect
                 key={hour}

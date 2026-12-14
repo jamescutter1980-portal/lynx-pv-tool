@@ -1,10 +1,13 @@
 import { numberFrom, usableString, type AssumptionsFile } from './assumptions';
+import { PERCENT } from './math';
 
-export type AssumptionLineId = 'losses' | 'technology' | 'horizon' | 'pitched' | 'flat' | 'escalation' | 'carbon' | 'unset';
+export type AssumptionLineId = 'losses' | 'technology' | 'horizon' | 'pitched' | 'flat' | 'escalation' | 'carbon' | 'unset' | 'module' | 'exportShare' | 'grid' | 'flatSouth' | 'flatEastWest' | 'halfHourly' | 'density';
 
 export interface AssumptionLine {
   id: AssumptionLineId;
   value: number | null;
+  text?: string;
+  extra?: number | null;
 }
 
 /** Plain-language assumption rows. Identifiers here are copy keys, never shown to a visitor. */
@@ -32,7 +35,32 @@ export function assumptionLines(file: AssumptionsFile): AssumptionLine[] {
   if (carbon !== null) {
     lines.push({ id: 'carbon', value: carbon });
   }
-  const unset = ['module.wattPeak', 'module.widthMm', 'layout.edgeSetbackM', 'capex.bands', 'shading.little'];
+  const density = numberFrom(file, 'layout.workingKwpPerM2');
+  if (density !== null) {
+    lines.push({ id: 'density', value: density });
+  }
+  const moduleName = usableString(file.assumptions['module.name']);
+  const moduleWatt = numberFrom(file, 'module.wattPeak');
+  if (moduleName && moduleWatt !== null) {
+    lines.push({ id: 'module', value: moduleWatt, text: moduleName });
+  }
+  const exportShare = numberFrom(file, 'profile.exportShare');
+  if (exportShare !== null) {
+    lines.push({ id: 'exportShare', value: Math.round(exportShare * PERCENT) });
+  }
+  lines.push({ id: 'grid', value: null });
+  lines.push({ id: 'halfHourly', value: null });
+  const flatTilt = numberFrom(file, 'layout.flatTiltSouthDeg');
+  const southGap = numberFrom(file, 'layout.flatSouthRowGapMm');
+  if (flatTilt !== null && southGap !== null) {
+    lines.push({ id: 'flatSouth', value: flatTilt, extra: southGap });
+  }
+  const eastWestGap = numberFrom(file, 'layout.flatEastWestSpacingMm');
+  const longEdge = numberFrom(file, 'layout.flatEastWestLongEdgeMm');
+  if (flatTilt !== null && eastWestGap !== null && longEdge !== null) {
+    lines.push({ id: 'flatEastWest', value: eastWestGap, extra: longEdge, text: flatTilt === null ? '' : String(flatTilt) });
+  }
+  const unset = ['module.widthMm', 'layout.edgeSetbackM', 'capex.bands', 'shading.little'];
   if (unset.some((key) => numberFrom(file, key) === null)) {
     lines.push({ id: 'unset', value: null });
   }

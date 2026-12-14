@@ -10,6 +10,8 @@ export interface PlaneDraft {
   shading: 'not_assessed' | 'little' | 'some' | 'significant';
   vertices: Array<[number, number]>;
   outlineClosed: boolean;
+  /** Flat roofs only. South-facing or east/west, both at the flat-roof pitch. */
+  flatLayout?: 'south' | 'eastWest';
 }
 
 export interface ToolState {
@@ -34,6 +36,7 @@ export interface ToolState {
   hourStart: string;
   hourEnd: string;
   weekendUsePercent: string;
+  operatingProfile: 'weekday' | 'always' | 'sevenday' | 'domestic';
   sizing: 'roof' | 'match';
   kMatch: string;
   lossPercent: string;
@@ -95,6 +98,7 @@ export function emptyPlane(id: string): PlaneDraft {
     shading: 'not_assessed',
     vertices: [],
     outlineClosed: false,
+    flatLayout: 'south',
   };
 }
 
@@ -130,6 +134,7 @@ export function initialState(): ToolState {
     hourStart: '',
     hourEnd: '',
     weekendUsePercent: '',
+    operatingProfile: 'weekday',
     sizing: 'roof',
     kMatch: '',
     lossPercent: '',
@@ -194,12 +199,15 @@ export function defaultedFields(
   const items: DefaultedField[] = [];
   if (!plane || plane.shading === 'not_assessed') items.push({ id: 'shade', step: 2, field: 'shading-0' });
   if (!plane || plane.pitch.trim() === '' || plane.pitch === defaults.pitch) items.push({ id: 'tilt', step: 2, field: 'pitch-0' });
-  if (!plane || plane.orientation.trim() === '' || plane.orientation === defaults.orientation) items.push({ id: 'direction', step: 2, field: 'orientation-0' });
+  if (plane?.flatLayout !== 'eastWest' && (!plane || plane.orientation.trim() === '' || plane.orientation === defaults.orientation)) items.push({ id: 'direction', step: 2, field: 'orientation-0' });
   if (state.importRate.trim() === '' || state.importRate === defaults.importRate) items.push({ id: 'import', step: 3, field: 'import' });
   if (state.exportRate.trim() === '' || state.exportRate === defaults.exportRate) items.push({ id: 'export', step: 3, field: 'export' });
   if (loadAssumed || state.annualKwh.trim() === '') items.push({ id: 'use', step: 5, field: 'results-kwh' });
-  if (state.daysPerWeek.trim() === '' || state.daysPerWeek === defaults.days || state.hourStart === defaults.start || state.weekendUsePercent === defaults.weekend) {
-    items.push({ id: 'days', step: 3, field: 'days' });
+  if (!state.operatingProfile || state.operatingProfile === 'weekday') {
+    items.push({ id: 'profile', step: 3, field: 'profile' });
+  }
+  if (plane?.mount.startsWith('flat')) {
+    items.push({ id: 'flatLayout', step: 2, field: 'flat-layout-0' });
   }
   return items;
 }

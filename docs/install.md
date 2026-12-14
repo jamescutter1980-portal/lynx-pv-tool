@@ -4,19 +4,20 @@ These steps are for a **staging copy** or a local site. They are not permission 
 
 To click through the tool with no install of your own, open the WordPress Playground link in the repository README. It loads this branch's zip into a temporary site. Cost fields start empty. Who performs them is still open (likely the site maintainer named in the footer, PVF-Q28).
 
-The plugin is version 0.7.4. Demo mode is off. Turn it on only for a Playground or other offline demo. Acceptance testing is aimed at WordPress 7.1.5 and Divi 5.18.1. The header says `Requires at least: 6.6` so a local or staging stack on 6.6 or newer can still install it.
+The plugin is version 0.8.0. Demo mode is off. Turn it on only for a Playground or other offline demo. Acceptance testing is aimed at WordPress 7.1.5 and Divi 5.18.1. The header says `Requires at least: 6.6` so a local or staging stack on 6.6 or newer can still install it.
 
 ## Staging checklist
 
-1. Upload `lynx-pv-tool-0.7.4.zip` and activate it.
+1. Upload `lynx-pv-tool-0.8.0.zip` and activate it.
 2. In `wp-config.php`, set `LYNX_PV_TOOL_LEAD_KEY`, `LYNX_PV_TOOL_OS_KEY` (OS OpenData, Light street map) and `LYNX_PV_TOOL_ESRI_KEY` (Esri World Imagery). The browser never sees the map keys.
 3. In **Lynx PV Tool → General**, set the Privacy Notice URL. Leave Terms of Use URL empty until LSS Legal publishes that page, then paste it. The footer hides the terms link while the field is empty.
 4. In **Lynx PV Tool → Integrations**, paste the Cloudflare Turnstile site key and secret. Until both are saved, the form uses the honeypot and the timing check.
 5. On the staging page, open the map, switch on aerial imagery, and trace a roof. Then open the results and submit a test enquiry. Confirm the map tiles load and the enquiry stores a reference. Confirm the footer shows Privacy notice, and Terms of use only after that URL is saved.
+6. Before the public page goes live, Nick Kennedy runs the tool against a real Lynx design and accepts the result. That check is a go-live gate.
 
 1. Take a full backup of the staging site (files and database).
 2. Confirm staging is password-protected or otherwise closed, and that it sends `noindex`. Point the plugin's notification email at a test inbox, not a customer-facing inbox.
-3. In WordPress admin: Plugins → Add New → Upload Plugin → choose `lynx-pv-tool-0.7.4.zip` → Install Now → Activate.
+3. In WordPress admin: Plugins → Add New → Upload Plugin → choose `lynx-pv-tool-0.8.0.zip` → Install Now → Activate.
 4. If the host or a security plugin blocks plugin uploads, install via SFTP into `wp-content/plugins/lynx-pv-tool/` and then activate.
 5. Add the encryption key to `wp-config.php`:
 

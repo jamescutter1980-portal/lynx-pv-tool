@@ -27,7 +27,7 @@ export interface OperatingPattern {
 }
 
 export interface BalanceResult {
-  method: 'typical-day-from-monthly';
+  method: 'typical-day-from-monthly' | 'fixed-export-share';
   selfConsumedKwh: number;
   exportedKwh: number;
   loadKwh: number;
@@ -38,6 +38,21 @@ export interface BalanceResult {
   winterDay: { generation: number[]; load: number[] };
   baseLoadApplied: boolean;
   dayToDaySpread: number;
+}
+
+/**
+ * A fixed share of annual generation is exported. The rest is used on site.
+ * The share is an admin setting. It does not come from a day-by-day match.
+ */
+export function fixedExportSplit(generationKwh: number, exportShare: number): { selfConsumedKwh: number; exportedKwh: number } | null {
+  if (!Number.isFinite(generationKwh) || generationKwh < ZERO) {
+    return null;
+  }
+  if (!Number.isFinite(exportShare) || exportShare < ZERO || exportShare > ONE) {
+    return null;
+  }
+  const exportedKwh = generationKwh * exportShare;
+  return { selfConsumedKwh: generationKwh - exportedKwh, exportedKwh };
 }
 
 export function balanceSeries(generation: number[], load: number[]): { selfConsumed: number; exported: number } {

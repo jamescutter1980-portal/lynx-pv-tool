@@ -1,6 +1,6 @@
 === Lynx PV Feasibility Tool ===
 Contributors: lynxsustainablesolutions
-Stable tag: 0.7.4
+Stable tag: 0.8.0
 Requires at least: 6.6
 Tested up to: 7.1.5
 Requires PHP: 8.1
@@ -10,7 +10,7 @@ Indicative solar PV feasibility and design tool for commercial buildings, for th
 
 == Description ==
 
-Draft plugin, version 0.7.4. It is not approved for the live site. Matt Shaw is the only person who can approve the copy, the figures, the privacy wording and a go-live.
+Draft plugin, version 0.8.0. It is not approved for the live site. Matt Shaw is the only person who can approve the copy, the figures, the privacy wording and a go-live.
 
 Place `[lynx_pv_tool]` in a Divi Shortcode or Code module. The optional block `lynx-pv-tool/tool` saves the same shortcode.
 
@@ -41,6 +41,12 @@ The tool page can be cached as HTML only if the nonce is not a stale copy shared
 Turn off rocket-loader and "defer all JavaScript" on the tool page.
 
 == Changelog ==
+
+= 0.8.0 - 14 December 2026 =
+
+* Panel density is 0.235 kWp per square metre. Ten percent of generation is exported. The module line is Longi LR7-60HVD 540M or similar.
+* Flat roofs offer south-facing and east/west layouts at 10 degrees. The battery panel is off until an administrator turns it on.
+* The Playground install is `lynx-pv-tool-0.8.0.zip?v=0.8.0`.
 
 = 0.7.4 - 12 December 2026 =
 

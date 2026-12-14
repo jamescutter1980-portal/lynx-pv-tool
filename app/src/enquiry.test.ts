@@ -24,6 +24,7 @@ describe('enquiry figures', () => {
     batteryOn: true,
     batteryKwh: 20,
     batteryOffLabel: 'No battery',
+    profile: 'Weekday operations',
   });
 
   it('maps the result into the enquiry and leaves out address and contact fields', () => {
@@ -47,6 +48,7 @@ describe('enquiry figures', () => {
       'year1Saving',
       'costRange',
       'battery',
+      'profile',
     ]);
   });
 
@@ -82,8 +84,10 @@ describe('enquiry figures', () => {
       batteryOn: true,
       batteryKwh: 20,
       batteryOffLabel: 'No battery',
+      profile: '7-day operations',
     });
     expect(solarOnly.battery).toBe('');
+    expect(solarOnly.profile).toBe('7-day operations');
     expect(solarOnly.showBattery).toBe(false);
     expect(enquirySubmission('/tool/', solarOnly).body.enquiry.battery).toBe('');
     const off = buildEnquiryFigures({
@@ -99,6 +103,7 @@ describe('enquiry figures', () => {
       batteryOn: false,
       batteryKwh: 20,
       batteryOffLabel: 'No battery',
+      profile: '',
     });
     expect(off.battery).toBe('No battery');
     expect(off.kwp).toBe('');
